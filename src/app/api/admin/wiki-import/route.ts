@@ -148,7 +148,54 @@ function convertHtmlTableToMarkdown(tableHtml: string): string {
 }
 
 /**
- * 将 MediaWiki `action=parse` 返回的 HTML 转为整洁、保留表格、无空标题、不断句的 Markdown
+ * 按标签嵌套深度精准剥离匹配特定 class 的 HTML 块（避免正则遇到嵌套 <div>/<table> 时误删正文或残留半截标签）
+ */
+function removeBalancedBlocks(html: string, tagName: "div" | "table" | "span", classPattern: RegExp): string {
+  const openRe = new RegExp(`<${tagName}\\b([^>]*)>`, "gi");
+  const tokenRe = new RegExp(`<\\/?${tagName}\\b[^>]*>`, "gi");
+
+  let result = html;
+  let searchFrom = 0;
+
+  while (true) {
+    openRe.lastIndex = searchFrom;
+    const match = openRe.exec(result);
+    if (!match) break;
+
+    const attrs = match[1] ?? "";
+    const classMatch = attrs.match(/class="([^"]*)"/i);
+    if (!classMatch || !classPattern.test(classMatch[1])) {
+      searchFrom = openRe.lastIndex;
+      continue;
+    }
+
+    const startIdx = match.index;
+    let depth = 1;
+    let endIdx = result.length;
+
+    tokenRe.lastIndex = openRe.lastIndex;
+    while (depth > 0) {
+      const tok = tokenRe.exec(result);
+      if (!tok) break;
+      if (tok[0].startsWith(`</`)) {
+        depth -= 1;
+      } else if (!tok[0].endsWith("/>")) {
+        depth += 1;
+      }
+      if (depth === 0) {
+        endIdx = tokenRe.lastIndex;
+      }
+    }
+
+    result = result.slice(0, startIdx) + result.slice(endIdx);
+    searchFrom = startIdx;
+  }
+
+  return result;
+}
+
+/**
+ * 将 MediaWiki `action=parse` 返回的 HTML 转为完整、保留表格、无空标题、不断句的 Markdown
  */
 function convertWikiHtmlToMarkdown(
   rawHtml: string,
@@ -157,15 +204,23 @@ function convertWikiHtmlToMarkdown(
   pageUrl: string,
 ): string {
   let html = rawHtml
-    // 移除样式、脚本、目录、信息框、导航框、参考列表与编辑按钮
+    // 移除样式、脚本、上标脚注
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
     .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, "")
-    .replace(/<span[^>]*class="[^"]*mw-editsection[^"]*"[^>]*>[\s\S]*?<\/span>/gi, "")
-    .replace(/<div[^>]*class="[^"]*(?:navbox|reflist|refbegin|toc|hatnote|shortdescription|mbox|ambox|sistersitebox|thumb)[^"]*"[^>]*>[\s\S]*?<\/div>/gi, "");
+    .replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, "");
 
-  // 移除 infobox 表格（但保留正文 wikitable！）
-  html = html.replace(/<table[^>]*class="[^"]*(?:infobox|navbox|metadata|ambox|sidebar)[^"]*"[^>]*>[\s\S]*?<\/table>/gi, "");
+  // 按嵌套深度精准移除编辑按钮、信息框、导航框、参考列表、配图框与消歧义提示（绝不误伤正文）
+  html = removeBalancedBlocks(html, "span", /\bmw-editsection\b/i);
+  html = removeBalancedBlocks(
+    html,
+    "div",
+    /\b(?:navbox|reflist|refbegin|toc|hatnote|shortdescription|mbox|ambox|sistersitebox|thumb|gallery|mw-references-wrap)\b/i,
+  );
+  html = removeBalancedBlocks(
+    html,
+    "table",
+    /\b(?:infobox|navbox|metadata|ambox|sidebar|toccolours|mbox)\b/i,
+  );
 
   // 将正文 wikitable 转为 GFM 表格（用占位符避免后续剥离标签破坏）
   const tablePlaceholders: string[] = [];
@@ -176,11 +231,24 @@ function convertWikiHtmlToMarkdown(
     return `\n\n__WIKI_TABLE_${idx}__\n\n`;
   });
 
-  // 转换标题、段落与列表
+  // 转换标题、段落、引用与列表（保证所有标题独立成段，不粘连到上一段末尾）
   let md = html
-    .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, (_, inner) => `\n\n## ${stripTagsToText(inner)}\n\n`)
-    .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, (_, inner) => `\n\n### ${stripTagsToText(inner)}\n\n`)
-    .replace(/<h4[^>]*>([\s\S]*?)<\/h4>/gi, (_, inner) => `\n\n#### ${stripTagsToText(inner)}\n\n`)
+    .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, (_, inner) => {
+      const text = stripTagsToText(inner);
+      return text ? `\n\n## ${text}\n\n` : "\n\n";
+    })
+    .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, (_, inner) => {
+      const text = stripTagsToText(inner);
+      return text ? `\n\n### ${text}\n\n` : "\n\n";
+    })
+    .replace(/<h4[^>]*>([\s\S]*?)<\/h4>/gi, (_, inner) => {
+      const text = stripTagsToText(inner);
+      return text ? `\n\n#### ${text}\n\n` : "\n\n";
+    })
+    .replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, (_, inner) => {
+      const text = stripTagsToText(inner);
+      return text ? `\n\n> ${text}\n\n` : "";
+    })
     .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_, inner) => {
       const text = stripTagsToText(inner);
       return text ? `\n- ${text}` : "";
@@ -223,7 +291,6 @@ function convertWikiHtmlToMarkdown(
     const headingMatch = line.match(/^(#{2,4})\s+(.+)$/);
     if (headingMatch) {
       const curLevel = headingMatch[1].length;
-      // 往前探查：在遇到同级或更高级标题之前，是否存在至少一行非空正文？
       let hasBody = false;
       for (let j = i + 1; j < rawLines.length; j++) {
         const nextLine = rawLines[j].trim();
@@ -242,16 +309,29 @@ function convertWikiHtmlToMarkdown(
     pruned.push(line);
   }
 
-  // 优雅长度上限：按完整段落边界截断（绝不在句子中间截断出 ...）
-  const maxChars = 14000;
-  let body = "";
+  // 放宽至 80,000 字上限，完整保留长词条（如特朗普、乔布斯、马斯克等全部章节）
+  const maxChars = 80000;
+  const kept: string[] = [];
+  let charCount = 0;
   for (const line of pruned) {
-    if (body.length + line.length > maxChars && !line.startsWith("|")) {
+    if (charCount + line.length > maxChars && !line.startsWith("|")) {
       break;
     }
-    body += (body ? "\n" : "") + line;
+    kept.push(line);
+    charCount += line.length + 1;
   }
-  body = body.replace(/\n{3,}/g, "\n\n").trim();
+
+  // 剔除末尾可能残余的孤立空标题
+  while (kept.length > 0) {
+    const last = kept[kept.length - 1].trim();
+    if (!last || /^#{2,4}\s+/.test(last)) {
+      kept.pop();
+    } else {
+      break;
+    }
+  }
+
+  const body = kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 
   const reflectionPrompt: Record<ContentCollection, string> = {
     figures: "## 个人摘记与启发\n\n- （在此写下这位人物最打动你的思想、作品或人生转折…）",
