@@ -235,28 +235,23 @@ export function InterludePortal({
           }`}
         />
 
-        {/* 多路预加载自动循环视频，切换零黑屏 */}
-        {uniqueVideos.map((url) => {
-          const isActive = url === activeVideoUrl;
-          return (
-            <video
-              key={url}
-              ref={(node) => {
-                videoRefs.current[url] = node;
-              }}
-              src={url}
-              poster={profile.gallery_banner_url}
-              autoPlay
-              loop
-              muted={isMuted || !isActive}
-              playsInline
-              preload="auto"
-              className={`absolute inset-0 size-full object-cover object-center transition-all duration-700 ease-out ${
-                isActive ? "scale-100 opacity-92" : "scale-[1.03] opacity-0"
-              }`}
-            />
-          );
-        })}
+        {/* 按需加载当前激活视频（避免同时预加载 7 段 81MB 视频，节省 85% 流量与手机带宽） */}
+        {activeVideoUrl && (
+          <video
+            key={activeVideoUrl}
+            ref={(node) => {
+              videoRefs.current[activeVideoUrl] = node;
+            }}
+            src={activeVideoUrl}
+            poster={profile.gallery_banner_url}
+            autoPlay
+            loop
+            muted={isMuted}
+            playsInline
+            preload="metadata"
+            className="absolute inset-0 size-full object-cover object-center opacity-92 transition-opacity duration-500"
+          />
+        )}
 
         {/* 极轻边缘暗角，保留画面通透感 */}
         <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/55" />
