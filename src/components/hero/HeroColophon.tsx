@@ -98,6 +98,8 @@ export function HeroColophon({ profile, stats, galleryRef, onOpenReaderPass }: H
         <motion.img
           src={profile.hero_backdrop_url}
           alt=""
+          fetchPriority="high"
+          decoding="async"
           initial={{ scale: 1.07, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 1.6, ease: EASE }}
@@ -435,6 +437,8 @@ function PortraitCard({
           <img
             src={src}
             alt={`${name} 的视觉肖像`}
+            fetchPriority="high"
+            decoding="async"
             className="size-full object-cover transition-transform duration-700 hover:scale-[1.03] [filter:contrast(1.03)]"
           />
           {/* 电影感暗角 */}

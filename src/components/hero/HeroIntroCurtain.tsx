@@ -25,10 +25,23 @@ export function HeroIntroCurtain({ name, onFinish }: HeroIntroCurtainProps) {
       return;
     }
 
+    try {
+      if (window.sessionStorage.getItem("marsflier:intro-seen") === "1") {
+        const instant = window.setTimeout(() => {
+          setVisible(false);
+          onFinish?.();
+        }, 0);
+        return () => window.clearTimeout(instant);
+      }
+      window.sessionStorage.setItem("marsflier:intro-seen", "1");
+    } catch {
+      /* ignore */
+    }
+
     const timer = window.setTimeout(() => {
       setVisible(false);
       onFinish?.();
-    }, 1850);
+    }, 1350);
 
     const skip = () => {
       window.clearTimeout(timer);

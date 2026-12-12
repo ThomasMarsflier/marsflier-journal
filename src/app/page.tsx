@@ -1,11 +1,14 @@
-import { connection } from "next/server";
+import { cacheLife, cacheTag } from "next/cache";
 import { Suspense } from "react";
 import { JournalShell } from "@/components/home/JournalShell";
 import { getHomeData } from "@/lib/supabase/queries";
 import { fetchWeReadOverview } from "@/lib/weread";
 
-async function HomeContent() {
-  await connection();
+async function getCachedHomePayload() {
+  "use cache";
+  cacheLife({ revalidate: 60, stale: 300, expire: 3600 });
+  cacheTag("home-data");
+
   const [{ profile, entries, tracks }, weread] = await Promise.all([
     getHomeData(),
     fetchWeReadOverview("monthly"),
@@ -16,6 +19,12 @@ async function HomeContent() {
     { label: "藏书", value: weread.shelf.totalPublic },
     { label: "音乐", value: tracks.length },
   ];
+
+  return { profile, entries, tracks, weread, stats };
+}
+
+async function HomeContent() {
+  const { profile, entries, tracks, weread, stats } = await getCachedHomePayload();
 
   return (
     <JournalShell

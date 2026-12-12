@@ -26,7 +26,7 @@ async function callWeReadGateway<T>(
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
+    const timer = setTimeout(() => controller.abort(), 3500);
 
     const res = await fetch(WEREAD_GATEWAY, {
       method: "POST",
@@ -40,7 +40,6 @@ async function callWeReadGateway<T>(
         skill_version: SKILL_VERSION,
       }),
       signal: controller.signal,
-      cache: "no-store",
     });
     clearTimeout(timer);
 
