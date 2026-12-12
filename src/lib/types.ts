@@ -41,6 +41,8 @@ interface EntryBase {
   collection?: ContentCollection;
   /** 扩展元数据（人物档案 / 政见立场 / 提示词正文 / 技术栈 / 学科来源等） */
   meta?: Record<string, unknown>;
+  /** 点击展开时加载的高清原图（画廊列表仅加载轻量化 cover_url 缩略图） */
+  original_url?: string;
 }
 
 export interface EssayEntry extends EntryBase {
@@ -58,8 +60,6 @@ export interface ThoughtEntry extends EntryBase {
 export interface PhotoEntry extends EntryBase {
   type: "photo";
   cover_url: string;
-  /** 点击展开时加载的高清原图（画廊列表仅加载轻量化 cover_url 缩略图） */
-  original_url?: string;
   aspect: AspectRatio;
   location: string;
   camera?: string;

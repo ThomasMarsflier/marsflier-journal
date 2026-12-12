@@ -49,6 +49,7 @@ import {
   isContentCollection,
   resolveDbEntryCollection,
 } from "@/lib/collections";
+import { compressForGalleryCard, compressForLightbox } from "@/lib/image-compress";
 import { downloadTextFile, serializeEntryToMarkdown } from "@/lib/markdown-export";
 import { uploadToMediaBucket } from "@/lib/supabase/storage";
 import type {
@@ -156,6 +157,9 @@ export function MarkdownEditor({ initialEntry }: { initialEntry: DbEntry | null 
   const [excerpt, setExcerpt] = useState(initialEntry?.excerpt ?? prefillQuote.slice(0, 120));
   const [contentMd, setContentMd] = useState(initialEntry?.content_md ?? prefillBody);
   const [coverUrl, setCoverUrl] = useState(initialEntry?.cover_url ?? "");
+  const [originalCoverUrl, setOriginalCoverUrl] = useState(
+    typeof initialMeta.original_url === "string" ? initialMeta.original_url : "",
+  );
   const [coverTemplate, setCoverTemplate] = useState<CoverTemplate>(
     initialEntry?.cover_template === "editorial-minimal" ||
       initialEntry?.cover_template === "editorial-accent"
@@ -377,7 +381,12 @@ export function MarkdownEditor({ initialEntry }: { initialEntry: DbEntry | null 
   }, []);
 
   const buildMeta = useCallback((): Record<string, unknown> => {
-    const base: Record<string, unknown> = { collection };
+    const base: Record<string, unknown> = {
+      collection,
+      ...(originalCoverUrl.trim()
+        ? { original_url: originalCoverUrl.trim(), compressed_thumb: true }
+        : {}),
+    };
     if (collection === "media") {
       return {
         ...base,
@@ -462,6 +471,7 @@ export function MarkdownEditor({ initialEntry }: { initialEntry: DbEntry | null 
     studySubject,
     studySource,
     studyStatus,
+    originalCoverUrl,
   ]);
 
   const handleSave = (overrideStatus?: EntryStatus) => {
@@ -586,18 +596,28 @@ export function MarkdownEditor({ initialEntry }: { initialEntry: DbEntry | null 
     setTagDraft("");
   };
 
-  // 上传封面图
+  // 上传封面图（自动生成画廊轻量缩略图 ~120KB + 点击查看高清原图）
   const uploadCoverFile = async (file: File) => {
     setUploadingCover(true);
     try {
-      const res = await uploadToMediaBucket(file, "covers");
-      if (res.error) {
-        flash("err", res.error);
+      const [thumbFile, hdFile] = await Promise.all([
+        compressForGalleryCard(file, file.name),
+        compressForLightbox(file, file.name),
+      ]);
+      const [thumbRes, hdRes] = await Promise.all([
+        uploadToMediaBucket(thumbFile, "covers"),
+        uploadToMediaBucket(hdFile, "inline"),
+      ]);
+      if (thumbRes.error && hdRes.error) {
+        flash("err", thumbRes.error || hdRes.error || "封面上传失败");
         return;
       }
-      if (res.url) {
-        setCoverUrl(res.url);
-        flash("ok", res.fallbackLocal ? "封面图已保存到本地图床" : "封面图已上传到 Storage");
+      const nextThumb = thumbRes.url || hdRes.url || "";
+      const nextHd = hdRes.url || thumbRes.url || "";
+      if (nextThumb) {
+        setCoverUrl(nextThumb);
+        setOriginalCoverUrl(nextHd);
+        flash("ok", "封面已自动压缩为轻量缩略图（点击看高清）");
       }
     } finally {
       setUploadingCover(false);

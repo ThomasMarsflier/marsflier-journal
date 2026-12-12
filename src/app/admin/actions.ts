@@ -492,7 +492,7 @@ export async function updatePhotoCompressionAction(
 
   const { data: row, error: fetchErr } = await supabase
     .from("entries")
-    .select("id, title, content_md, meta")
+    .select("id, card_type, title, content_md, meta")
     .eq("id", id)
     .single();
   if (fetchErr || !row) return { error: fetchErr?.message || "未找到作品" };
@@ -504,18 +504,21 @@ export async function updatePhotoCompressionAction(
   currentMeta.original_url = originalUrl;
   currentMeta.compressed_thumb = true;
 
-  const nextContent =
-    typeof row.content_md === "string" && row.content_md.includes("![")
-      ? row.content_md.replace(/!\[([^\]]*)\]\([^)]+\)/, `![$1](${originalUrl})`)
-      : `![${row.title || "FRAMES"}](${originalUrl})`;
+  const updates: Record<string, unknown> = {
+    cover_url: thumbUrl,
+    meta: currentMeta,
+  };
+
+  if (row.card_type === "photo") {
+    updates.content_md =
+      typeof row.content_md === "string" && row.content_md.includes("![")
+        ? row.content_md.replace(/!\[([^\]]*)\]\([^)]+\)/, `![$1](${originalUrl})`)
+        : `![${row.title || "FRAMES"}](${originalUrl})`;
+  }
 
   const { data: updated, error: updateErr } = await supabase
     .from("entries")
-    .update({
-      cover_url: thumbUrl,
-      content_md: nextContent,
-      meta: currentMeta,
-    })
+    .update(updates)
     .eq("id", id)
     .select("*")
     .single<DbEntry>();
