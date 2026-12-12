@@ -367,3 +367,109 @@ export async function signOutAction() {
   }
   redirect("/login");
 }
+
+export type BatchEditableField =
+  | "location"
+  | "camera"
+  | "aspect_ratio"
+  | "status"
+  | "is_pinned"
+  | "add_tags"
+  | "replace_tags";
+
+export interface BatchUpdatePayload {
+  ids: string[];
+  field: BatchEditableField;
+  stringValue?: string;
+  boolValue?: boolean;
+  tagsValue?: string[];
+}
+
+/**
+ * 批量修改多篇作品（如 FRAMES 摄影集）的某一项指定属性。
+ * 严格校验管理员权限，修改后自动刷新首页与后台缓存。
+ */
+export async function batchUpdateEntriesFieldAction(payload: BatchUpdatePayload) {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error };
+
+  const ids = Array.from(new Set(payload.ids.filter(Boolean)));
+  if (ids.length === 0) {
+    return { error: "请先勾选至少一项作品。" };
+  }
+
+  if (payload.field === "add_tags" || payload.field === "location" || payload.field === "camera") {
+    const { data: rows, error: fetchErr } = await supabase
+      .from("entries")
+      .select("id, tags, meta")
+      .in("id", ids);
+    if (fetchErr) return { error: fetchErr.message };
+
+    if (payload.field === "add_tags") {
+      const incoming = (payload.tagsValue ?? []).map((t) => t.trim()).filter(Boolean);
+      if (incoming.length === 0) {
+        return { error: "请输入至少一个要追加的标签。" };
+      }
+      for (const row of rows ?? []) {
+        const existing = Array.isArray(row.tags) ? (row.tags as string[]) : [];
+        const merged = Array.from(new Set([...existing, ...incoming]));
+        const { error: uErr } = await supabase
+          .from("entries")
+          .update({ tags: merged })
+          .eq("id", row.id);
+        if (uErr) return { error: uErr.message };
+      }
+    } else {
+      const key = payload.field;
+      const val = (payload.stringValue ?? "").trim();
+      for (const row of rows ?? []) {
+        const currentMeta =
+          row.meta && typeof row.meta === "object" && !Array.isArray(row.meta)
+            ? { ...(row.meta as Record<string, unknown>) }
+            : {};
+        if (val) {
+          currentMeta[key] = val;
+        } else {
+          delete currentMeta[key];
+        }
+        const { error: uErr } = await supabase
+          .from("entries")
+          .update({ meta: currentMeta })
+          .eq("id", row.id);
+        if (uErr) return { error: uErr.message };
+      }
+    }
+  } else {
+    const updates: Record<string, unknown> = {};
+    if (payload.field === "aspect_ratio") {
+      updates.aspect_ratio = (payload.stringValue ?? "3:4") as AspectRatio;
+    } else if (payload.field === "status") {
+      const nextStatus = (payload.stringValue ?? "published") as EntryStatus;
+      updates.status = nextStatus;
+      if (nextStatus === "published") {
+        updates.published_at = new Date().toISOString();
+      }
+    } else if (payload.field === "is_pinned") {
+      updates.is_pinned = Boolean(payload.boolValue);
+    } else if (payload.field === "replace_tags") {
+      updates.tags = (payload.tagsValue ?? []).map((t) => t.trim()).filter(Boolean);
+    }
+
+    const { error: dbErr } = await supabase.from("entries").update(updates).in("id", ids);
+    if (dbErr) return { error: dbErr.message };
+  }
+
+  const { data: updatedRows } = await supabase
+    .from("entries")
+    .select("*")
+    .in("id", ids)
+    .returns<DbEntry[]>();
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return {
+    error: null,
+    updatedCount: ids.length,
+    updatedRows: updatedRows ?? [],
+  };
+}

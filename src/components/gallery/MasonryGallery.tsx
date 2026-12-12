@@ -351,6 +351,17 @@ export function MasonryGallery({
               </button>
             )}
 
+            {filter === "photo" && isAdmin && (
+              <Link
+                href="/admin?collection=photo"
+                title="进入后台批量导入照片或批量编辑摄影属性"
+                className="liquid-glass-surface liquid-glass-btn inline-flex items-center gap-2 rounded-full border-accent/40 px-3.5 py-2 text-[12.5px] text-accent hover:bg-accent hover:text-[#171412]"
+              >
+                <Feather className="size-3.5" strokeWidth={1.7} />
+                <span>批量导入 / 编辑</span>
+              </Link>
+            )}
+
             {filter === "photo" && photoEntries.length > 0 && (
               <button
                 type="button"

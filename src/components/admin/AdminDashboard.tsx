@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  Check,
+  CheckSquare,
   ChevronDown,
   Download,
   Edit3,
@@ -8,25 +10,31 @@ import {
   EyeOff,
   FileText,
   Globe,
+  Images,
   Pin,
   Plus,
   Search,
+  SlidersHorizontal,
+  Square,
   Trash2,
   Upload,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
+  batchUpdateEntriesFieldAction,
   deleteEntryAction,
   saveEntryAction,
   toggleEntryPinAction,
   toggleEntryStatusAction,
+  type BatchEditableField,
 } from "@/app/admin/actions";
 import {
   DouyinImportModal,
   type ImportedDouyinDraft,
 } from "@/components/admin/DouyinImportModal";
+import { PhotoBatchImportModal } from "@/components/admin/PhotoBatchImportModal";
 import {
   WikiImportModal,
   type ImportedWikiDraft,
@@ -57,6 +65,65 @@ export function AdminDashboard({ initialEntries }: { initialEntries: DbEntry[] }
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const [douyinOpen, setDouyinOpen] = useState(false);
   const [wikiOpen, setWikiOpen] = useState(false);
+  const [photoBatchOpen, setPhotoBatchOpen] = useState(false);
+
+  // 批量属性编辑状态（支持 FRAMES 摄影及任意集锦）
+  const [batchMode, setBatchMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchField, setBatchField] = useState<BatchEditableField>("location");
+  const [batchStringVal, setBatchStringVal] = useState("");
+  const [batchBoolVal, setBatchBoolVal] = useState(true);
+  const [batchSaving, setBatchSaving] = useState(false);
+
+  // 支持从前台 FRAMES 快捷入口带 ?collection=photo 自动定位到 FRAMES
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const col = params.get("collection");
+    if (col && col in COLLECTION_MAP) {
+      const timer = window.setTimeout(() => {
+        setCollectionFilter(col as ContentCollection);
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, []);
+
+  const toggleSelectId = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleApplyBatchEdit = async () => {
+    if (selectedIds.length === 0 || batchSaving) return;
+    setBatchSaving(true);
+    try {
+      const tagsValue =
+        batchField === "add_tags" || batchField === "replace_tags"
+          ? batchStringVal
+              .split(/[,，\s]+/)
+              .map((t) => t.trim())
+              .filter(Boolean)
+          : undefined;
+      const res = await batchUpdateEntriesFieldAction({
+        ids: selectedIds,
+        field: batchField,
+        stringValue: batchStringVal,
+        boolValue: batchBoolVal,
+        tagsValue,
+      });
+      if (res.error) {
+        notify(`批量修改失败：${res.error}`);
+        return;
+      }
+      if (res.updatedRows && res.updatedRows.length > 0) {
+        const byId = new Map(res.updatedRows.map((r) => [r.id, r]));
+        setEntries((prev) => prev.map((e) => byId.get(e.id) ?? e));
+      }
+      notify(`已成功批量更新 ${res.updatedCount ?? selectedIds.length} 项作品属性`);
+      setBatchStringVal("");
+      setSelectedIds([]);
+    } finally {
+      setBatchSaving(false);
+    }
+  };
   const [toast, setToast] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -306,6 +373,17 @@ export function AdminDashboard({ initialEntries }: { initialEntries: DbEntry[] }
                     type="button"
                     onClick={() => {
                       setToolsMenuOpen(false);
+                      setPhotoBatchOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2.5 text-left text-[13px] text-ink transition-colors hover:bg-canvas"
+                  >
+                    <Images className="size-4 text-accent" strokeWidth={1.6} />
+                    <span>FRAMES 批量导入照片</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setToolsMenuOpen(false);
                       setWikiOpen(true);
                     }}
                     className="flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2.5 text-left text-[13px] text-ink transition-colors hover:bg-canvas"
@@ -426,13 +504,25 @@ export function AdminDashboard({ initialEntries }: { initialEntries: DbEntry[] }
               </div>
             </div>
 
-            <Link
-              href={`/admin/editor?collection=${activeCollectionMeta.key}`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-accent/45 bg-card px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-accent transition-colors hover:bg-accent hover:text-[#171412]"
-            >
-              <Plus className="size-3.5" />
-              <span>Create in {activeCollectionMeta.title}</span>
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {activeCollectionMeta.key === "photo" && (
+                <button
+                  type="button"
+                  onClick={() => setPhotoBatchOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-[12px] font-medium text-canvas transition-colors hover:bg-accent hover:text-[#171412]"
+                >
+                  <Images className="size-3.5" />
+                  <span>批量导入照片</span>
+                </button>
+              )}
+              <Link
+                href={`/admin/editor?collection=${activeCollectionMeta.key}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-accent/45 bg-card px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-accent transition-colors hover:bg-accent hover:text-[#171412]"
+              >
+                <Plus className="size-3.5" />
+                <span>Create in {activeCollectionMeta.title}</span>
+              </Link>
+            </div>
           </div>
         )}
       </section>
@@ -457,20 +547,148 @@ export function AdminDashboard({ initialEntries }: { initialEntries: DbEntry[] }
           ))}
         </div>
 
-        <div className="relative flex items-center sm:w-72">
-          <Search
-            className="pointer-events-none absolute left-3.5 size-3.5 text-muted"
-            strokeWidth={1.6}
-          />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索标题、标签或集锦…"
-            className="w-full rounded-full border border-subtle bg-card/70 py-2 pl-9 pr-4 text-[13px] text-ink placeholder:text-muted/60 focus:border-accent/50 focus:outline-none"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setBatchMode((prev) => {
+                if (prev) setSelectedIds([]);
+                return !prev;
+              });
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[12.5px] transition-colors",
+              batchMode
+                ? "border-accent bg-accent/15 font-medium text-accent"
+                : "border-subtle bg-card/70 text-muted hover:border-accent/45 hover:text-ink",
+            )}
+          >
+            <SlidersHorizontal className="size-3.5" />
+            <span>{batchMode ? "退出批量编辑" : "批量编辑属性"}</span>
+          </button>
+
+          <div className="relative flex items-center sm:w-64">
+            <Search
+              className="pointer-events-none absolute left-3.5 size-3.5 text-muted"
+              strokeWidth={1.6}
+            />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索标题、标签或集锦…"
+              className="w-full rounded-full border border-subtle bg-card/70 py-2 pl-9 pr-4 text-[13px] text-ink placeholder:text-muted/60 focus:border-accent/50 focus:outline-none"
+            />
+          </div>
         </div>
       </section>
+
+      {/* 批量属性编辑工作条（选中任意作品后可一次性修改某一项指定属性） */}
+      {batchMode && (
+        <section className="flex flex-wrap items-center gap-2.5 rounded-[20px] border border-accent/35 bg-accent/[0.06] px-5 py-3.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (selectedIds.length === filtered.length) {
+                setSelectedIds([]);
+              } else {
+                setSelectedIds(filtered.map((e) => e.id));
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-card px-3 py-1.5 text-[12px] text-ink hover:border-accent"
+          >
+            {selectedIds.length === filtered.length && filtered.length > 0 ? (
+              <CheckSquare className="size-3.5 text-accent" />
+            ) : (
+              <Square className="size-3.5 text-muted" />
+            )}
+            <span>全选当前 ({filtered.length})</span>
+          </button>
+
+          <span className="font-mono text-[11.5px] text-accent">
+            已选 {selectedIds.length} 项
+          </span>
+
+          <select
+            value={batchField}
+            onChange={(e) => {
+              const next = e.target.value as BatchEditableField;
+              setBatchField(next);
+              if (next === "aspect_ratio") setBatchStringVal("3:4");
+              else if (next === "status") setBatchStringVal("published");
+              else setBatchStringVal("");
+            }}
+            className="rounded-full border border-subtle bg-card px-3.5 py-1.5 text-[12.5px] text-ink focus:border-accent focus:outline-none"
+          >
+            <option value="location">修改属性：拍摄地点 (Location)</option>
+            <option value="camera">修改属性：相机 / 胶片 (Camera)</option>
+            <option value="aspect_ratio">修改属性：画面比例 (Aspect Ratio)</option>
+            <option value="add_tags">修改属性：追加标签 (Add Tags)</option>
+            <option value="replace_tags">修改属性：替换标签 (Replace Tags)</option>
+            <option value="status">修改属性：发布状态 (Status)</option>
+            <option value="is_pinned">修改属性：置顶状态 (Pin)</option>
+          </select>
+
+          {batchField === "aspect_ratio" ? (
+            <select
+              value={batchStringVal || "3:4"}
+              onChange={(e) => setBatchStringVal(e.target.value)}
+              className="rounded-full border border-subtle bg-card px-3.5 py-1.5 text-[12.5px] text-ink focus:border-accent focus:outline-none"
+            >
+              {(["3:4", "4:3", "1:1", "2:3", "3:2", "16:9", "9:16"] as const).map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          ) : batchField === "status" ? (
+            <select
+              value={batchStringVal || "published"}
+              onChange={(e) => setBatchStringVal(e.target.value)}
+              className="rounded-full border border-subtle bg-card px-3.5 py-1.5 text-[12.5px] text-ink focus:border-accent focus:outline-none"
+            >
+              <option value="published">已发布 (Published)</option>
+              <option value="draft">草稿 (Draft)</option>
+              <option value="hidden">已隐藏 (Hidden)</option>
+            </select>
+          ) : batchField === "is_pinned" ? (
+            <select
+              value={batchBoolVal ? "true" : "false"}
+              onChange={(e) => setBatchBoolVal(e.target.value === "true")}
+              className="rounded-full border border-subtle bg-card px-3.5 py-1.5 text-[12.5px] text-ink focus:border-accent focus:outline-none"
+            >
+              <option value="true">设为置顶</option>
+              <option value="false">取消置顶</option>
+            </select>
+          ) : (
+            <input
+              type="text"
+              value={batchStringVal}
+              onChange={(e) => setBatchStringVal(e.target.value)}
+              placeholder={
+                batchField === "location"
+                  ? "输入统一拍摄地点（留空则清除）"
+                  : batchField === "camera"
+                    ? "输入统一相机/胶片（留空则清除）"
+                    : "输入标签，多个用逗号分隔"
+              }
+              className="min-w-[200px] flex-1 rounded-full border border-subtle bg-card px-3.5 py-1.5 text-[12.5px] text-ink focus:border-accent focus:outline-none"
+            />
+          )}
+
+          <button
+            type="button"
+            disabled={selectedIds.length === 0 || batchSaving}
+            onClick={() => {
+              void handleApplyBatchEdit();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-[12.5px] font-medium text-canvas hover:bg-accent hover:text-[#171412] disabled:opacity-50"
+          >
+            <Check className="size-3.5" />
+            <span>{batchSaving ? "正在应用…" : `应用到已选 ${selectedIds.length} 项`}</span>
+          </button>
+        </section>
+      )}
 
       {/* 宽松大气的作品目录列表 */}
       <section className="overflow-hidden rounded-[24px] border border-subtle bg-card/85 shadow-card">
@@ -516,6 +734,20 @@ export function AdminDashboard({ initialEntries }: { initialEntries: DbEntry[] }
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-4">
+                    {batchMode && (
+                      <button
+                        type="button"
+                        onClick={() => toggleSelectId(entry.id)}
+                        aria-label={`选择 ${entry.title || entry.slug}`}
+                        className="shrink-0 text-accent"
+                      >
+                        {selectedIds.includes(entry.id) ? (
+                          <CheckSquare className="size-5" />
+                        ) : (
+                          <Square className="size-5 text-muted/60" />
+                        )}
+                      </button>
+                    )}
                     <span className="grid size-10 shrink-0 place-items-center rounded-[12px] border border-subtle bg-canvas text-accent">
                       <CollectionIcon collection={colKey} className="size-4" />
                     </span>
@@ -640,6 +872,16 @@ export function AdminDashboard({ initialEntries }: { initialEntries: DbEntry[] }
         onClose={() => setDouyinOpen(false)}
         onImport={handleImportDouyinDraft}
         confirmLabel="导入为草稿并进入编辑"
+      />
+
+      <PhotoBatchImportModal
+        open={photoBatchOpen}
+        onClose={() => setPhotoBatchOpen(false)}
+        onImported={(created) => {
+          setEntries((prev) => [...created, ...prev]);
+          setCollectionFilter("photo");
+          notify(`已成功批量导入 ${created.length} 张摄影作品到 FRAMES`);
+        }}
       />
 
       <WikiImportModal
