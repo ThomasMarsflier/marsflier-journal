@@ -214,6 +214,7 @@ export interface FavoriteTrack {
   external_url?: string | null;
   mood?: string | null;
   note?: string | null;
+  playlist_name?: string | null;
   is_pinned: boolean;
   created_at: string;
 }

@@ -2,12 +2,16 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Check,
   Disc3,
   ExternalLink,
+  FolderPlus,
   Headphones,
   Heart,
+  ListMusic,
   Music2,
   Pause,
+  Pencil,
   Play,
   Plus,
   Search,
@@ -64,6 +68,14 @@ export function MusicPanel({
   const [collectingCuratorTrack, setCollectingCuratorTrack] = useState(false);
   const [collectNotice, setCollectNotice] = useState<string | null>(null);
 
+  // 馆主自定义多歌单
+  const [curatorPlaylist, setCuratorPlaylist] = useState<string>("__all__");
+  const [customCuratorPlaylists, setCustomCuratorPlaylists] = useState<string[]>([]);
+  const [creatingCuratorPl, setCreatingCuratorPl] = useState(false);
+  const [newCuratorPlName, setNewCuratorPlName] = useState("");
+  const [renamingCuratorPl, setRenamingCuratorPl] = useState(false);
+  const [renameCuratorDraft, setRenameCuratorDraft] = useState("");
+
   const [tracks, setTracks] = useState<FavoriteTrack[]>(initialTracks);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(
     globalMusic.activeTrack?.id ?? initialTracks[0]?.id ?? null,
@@ -91,6 +103,66 @@ export function MusicPanel({
       active = false;
     };
   }, []);
+
+  const curatorPlaylists = useMemo(() => {
+    const set = new Set<string>();
+    for (const t of tracks) {
+      set.add(t.playlist_name?.trim() || "默认歌单");
+    }
+    if (set.size === 0) set.add("默认歌单");
+    for (const name of customCuratorPlaylists) set.add(name);
+    return Array.from(set);
+  }, [tracks, customCuratorPlaylists]);
+
+  const handleCreateCuratorPlaylist = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newCuratorPlName.trim().slice(0, 32);
+    if (!cleaned) return;
+    setCustomCuratorPlaylists((prev) => (prev.includes(cleaned) ? prev : [...prev, cleaned]));
+    setCuratorPlaylist(cleaned);
+    setNewCuratorPlName("");
+    setCreatingCuratorPl(false);
+  };
+
+  const handleRenameCuratorPlaylist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextName = renameCuratorDraft.trim().slice(0, 32);
+    if (!nextName || curatorPlaylist === "__all__" || nextName === curatorPlaylist) {
+      setRenamingCuratorPl(false);
+      return;
+    }
+    const oldName = curatorPlaylist;
+    const res = await fetch("/api/admin/music/playlist", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "rename", oldName, newName: nextName }),
+    });
+    if (res.ok) {
+      setCustomCuratorPlaylists((prev) => prev.map((p) => (p === oldName ? nextName : p)));
+      setTracks((prev) =>
+        prev.map((t) =>
+          (t.playlist_name?.trim() || "默认歌单") === oldName ? { ...t, playlist_name: nextName } : t,
+        ),
+      );
+      setCuratorPlaylist(nextName);
+    }
+    setRenamingCuratorPl(false);
+  };
+
+  const handleMoveTrackToPlaylist = async (trackId: string, targetPlaylist: string) => {
+    const res = await fetch("/api/admin/music/playlist", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "move", trackId, newName: targetPlaylist }),
+    });
+    if (res.ok) {
+      setTracks((prev) =>
+        prev.map((t) => (t.id === trackId ? { ...t, playlist_name: targetPlaylist } : t)),
+      );
+      setCollectNotice(`已移入馆主歌单「${targetPlaylist}」`);
+      window.setTimeout(() => setCollectNotice(null), 2200);
+    }
+  };
 
   const handleCollectActiveToGuest = async () => {
     if (!activeTrack) return;
@@ -200,6 +272,9 @@ export function MusicPanel({
   const filteredTracks = useMemo(() => {
     const q = localQuery.trim().toLowerCase();
     return tracks.filter((t) => {
+      if (curatorPlaylist !== "__all__" && (t.playlist_name?.trim() || "默认歌单") !== curatorPlaylist) {
+        return false;
+      }
       if (filter === "pinned" && !t.is_pinned) return false;
       if (filter === "playable" && !t.audio_url) return false;
       if (!q) return true;
@@ -210,7 +285,7 @@ export function MusicPanel({
         (t.mood?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [tracks, filter, localQuery]);
+  }, [tracks, curatorPlaylist, filter, localQuery]);
 
   // 分配到 4 列错位画廊：首卡固定为反色旋转黑胶唱机卡
   const columns = useMemo(() => {
@@ -292,10 +367,152 @@ export function MusicPanel({
           missingTable={guestMissingTable}
           onAdded={(t) => setGuestTracks((prev) => [t, ...prev])}
           onRemoved={(id) => setGuestTracks((prev) => prev.filter((x) => x.id !== id))}
+          onTracksUpdated={setGuestTracks}
           onOpenReaderPass={onOpenReaderPass}
         />
       ) : (
         <>
+          {/* 馆主自定义多歌单切换栏 */}
+          <div className="flex flex-wrap items-center gap-2 rounded-[18px] border border-subtle bg-card/75 px-4 py-2.5">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
+              <ListMusic className="size-3.5 text-accent" />
+              <span>馆主歌单：</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setCuratorPlaylist("__all__")}
+              className={cn(
+                "rounded-full px-3 py-1 text-[12px] transition-colors",
+                curatorPlaylist === "__all__"
+                  ? "bg-ink font-medium text-canvas"
+                  : "bg-canvas text-muted hover:text-ink",
+              )}
+            >
+              全部 ({tracks.length})
+            </button>
+
+            {curatorPlaylists.map((pl) => {
+              const cnt = tracks.filter((t) => (t.playlist_name?.trim() || "默认歌单") === pl).length;
+              return (
+                <button
+                  key={pl}
+                  type="button"
+                  onClick={() => setCuratorPlaylist(pl)}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-[12px] transition-colors",
+                    curatorPlaylist === pl
+                      ? "bg-ink font-medium text-canvas"
+                      : "bg-canvas text-muted hover:text-ink",
+                  )}
+                >
+                  {pl} ({cnt})
+                </button>
+              );
+            })}
+
+            {isAdmin && (
+              <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                {activeTrack && curatorPlaylists.length > 0 && (
+                  <select
+                    aria-label="归入歌单"
+                    value={activeTrack.playlist_name?.trim() || "默认歌单"}
+                    onChange={(e) => {
+                      void handleMoveTrackToPlaylist(activeTrack.id, e.target.value);
+                    }}
+                    className="rounded-full border border-subtle bg-canvas px-2.5 py-1 text-[11.5px] text-ink focus:border-accent focus:outline-none"
+                  >
+                    {curatorPlaylists.map((pl) => (
+                      <option key={pl} value={pl}>
+                        当前曲目归入：{pl}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {curatorPlaylist !== "__all__" && !renamingCuratorPl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenameCuratorDraft(curatorPlaylist);
+                      setRenamingCuratorPl(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-subtle bg-canvas px-2.5 py-1 text-[11.5px] text-muted hover:text-ink"
+                  >
+                    <Pencil className="size-3" />
+                    <span>重命名</span>
+                  </button>
+                )}
+
+                {!creatingCuratorPl ? (
+                  <button
+                    type="button"
+                    onClick={() => setCreatingCuratorPl(true)}
+                    className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-[11.5px] font-medium text-accent hover:bg-accent hover:text-[#171412]"
+                  >
+                    <FolderPlus className="size-3" />
+                    <span>新建歌单</span>
+                  </button>
+                ) : (
+                  <form onSubmit={handleCreateCuratorPlaylist} className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      autoFocus
+                      maxLength={32}
+                      value={newCuratorPlName}
+                      onChange={(e) => setNewCuratorPlName(e.target.value)}
+                      placeholder="新歌单名称…"
+                      className="w-28 rounded-full border border-accent bg-canvas px-2.5 py-1 text-[11.5px] text-ink focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="grid size-6 place-items-center rounded-full bg-ink text-canvas hover:bg-accent hover:text-[#171412]"
+                    >
+                      <Check className="size-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCreatingCuratorPl(false)}
+                      className="grid size-6 place-items-center rounded-full border border-subtle text-muted"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+          </div>
+
+          {renamingCuratorPl && isAdmin && (
+            <form
+              onSubmit={handleRenameCuratorPlaylist}
+              className="flex flex-wrap items-center gap-2 rounded-[16px] border border-accent/35 bg-accent/[0.06] px-4 py-2 text-[12px]"
+            >
+              <span className="text-muted">重命名馆主歌单「{curatorPlaylist}」为：</span>
+              <input
+                type="text"
+                autoFocus
+                maxLength={32}
+                value={renameCuratorDraft}
+                onChange={(e) => setRenameCuratorDraft(e.target.value)}
+                className="rounded-full border border-subtle bg-canvas px-3 py-1 text-[12px] text-ink focus:border-accent focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="rounded-full bg-ink px-3 py-1 text-canvas hover:bg-accent hover:text-[#171412]"
+              >
+                保存
+              </button>
+              <button
+                type="button"
+                onClick={() => setRenamingCuratorPl(false)}
+                className="rounded-full border border-subtle px-3 py-1 text-muted"
+              >
+                取消
+              </button>
+            </form>
+          )}
+
           {/* 极简工具栏：液态玻璃筛选胶囊 + Apple Music 搜歌展开按钮 + 站内歌单检索 */}
           <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
