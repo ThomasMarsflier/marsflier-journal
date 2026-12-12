@@ -4,14 +4,23 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowUpRight,
+  Bold,
   Bookmark,
   Camera,
   Check,
+  Code2,
+  Eye,
+  Heading2,
   ImagePlus,
+  Italic,
   KeyRound,
+  List,
   Loader2,
+  Maximize2,
   MessageSquare,
+  Minimize2,
   PenLine,
+  Quote,
   Send,
   Sparkles,
   Trash2,
@@ -21,6 +30,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GuestPostRow } from "@/app/api/community/posts/route";
 import type { GuestProfileDto } from "@/app/api/community/profile/route";
+import { MarkdownViewer } from "@/components/common/MarkdownViewer";
 import { EntryEngagement } from "@/components/entry/EntryEngagement";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
@@ -107,10 +117,31 @@ export function GuestCommunityPanel({
   const [postCategory, setPostCategory] = useState<(typeof POST_CATEGORIES)[number]>("随想");
   const [postCoverUrl, setPostCoverUrl] = useState("");
   const [publishing, setPublishing] = useState(false);
+  const [composerTab, setComposerTab] = useState<"write" | "preview">("write");
+  const [composerExpanded, setComposerExpanded] = useState(false);
 
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const postImageInputRef = useRef<HTMLInputElement>(null);
+  const postTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const insertMarkdown = (before: string, after = "", placeholder = "内容") => {
+    const el = postTextareaRef.current;
+    if (!el) {
+      setPostContent((prev) => `${prev}${before}${placeholder}${after}`);
+      return;
+    }
+    const start = el.selectionStart ?? postContent.length;
+    const end = el.selectionEnd ?? postContent.length;
+    const selected = postContent.slice(start, end) || placeholder;
+    const next = `${postContent.slice(0, start)}${before}${selected}${after}${postContent.slice(end)}`;
+    setPostContent(next);
+    setComposerTab("write");
+    window.requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + before.length, start + before.length + selected.length);
+    });
+  };
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -559,124 +590,245 @@ export function GuestCommunityPanel({
         )}
       </section>
 
-      {/* X 风格原地发布器（仅登录且在自己主页/广场时显示） */}
+      {/* 访客独立作品编辑器（清晰可见的输入区 + Markdown 工具栏 + 实时预览） */}
       {user && isViewingOwnSpace && tab !== "saved" && (
         <form
           onSubmit={handlePublishPost}
-          className="rounded-[24px] border border-subtle bg-card/90 p-5 shadow-card backdrop-blur-xl"
+          className="overflow-hidden rounded-[24px] border border-accent/25 bg-card/95 p-5 shadow-card backdrop-blur-xl sm:p-6"
         >
-          <div className="flex gap-3.5">
-            {myProfile?.avatar_url ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={myProfile.avatar_url}
-                alt={displayName}
-                className="size-10 shrink-0 rounded-full border border-subtle object-cover"
-              />
-            ) : (
-              <div className="grid size-10 shrink-0 place-items-center rounded-full border border-accent/35 bg-accent/12 font-serif text-sm font-bold text-accent">
-                {displayInitial}
+          {/* 编辑器顶栏 */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              {myProfile?.avatar_url ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={myProfile.avatar_url}
+                  alt={displayName}
+                  className="size-8 rounded-full border border-subtle object-cover"
+                />
+              ) : (
+                <div className="grid size-8 place-items-center rounded-full border border-accent/35 bg-accent/12 font-serif text-xs font-bold text-accent">
+                  {displayInitial}
+                </div>
+              )}
+              <div>
+                <p className="font-serif text-[14px] font-bold text-ink">
+                  创作访客作品
+                </p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
+                  GUEST COMPOSER · 独立发布于访客广场
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <div className="inline-flex rounded-full border border-subtle bg-canvas p-0.5 text-[11.5px]">
+                <button
+                  type="button"
+                  onClick={() => setComposerTab("write")}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-3 py-1 transition-colors",
+                    composerTab === "write" ? "bg-ink text-canvas" : "text-muted hover:text-ink",
+                  )}
+                >
+                  <PenLine className="size-3" />
+                  <span>编辑</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setComposerTab("preview")}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-3 py-1 transition-colors",
+                    composerTab === "preview" ? "bg-ink text-canvas" : "text-muted hover:text-ink",
+                  )}
+                >
+                  <Eye className="size-3" />
+                  <span>预览</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setComposerExpanded((v) => !v)}
+                title={composerExpanded ? "收起编辑框" : "展开大编辑框"}
+                className="grid size-7 place-items-center rounded-full border border-subtle bg-canvas text-muted transition-colors hover:border-accent/45 hover:text-ink"
+              >
+                {composerExpanded ? (
+                  <Minimize2 className="size-3.5" />
+                ) : (
+                  <Maximize2 className="size-3.5" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {/* 清晰边框的标题输入框 */}
+            <input
+              type="text"
+              value={postTitle}
+              onChange={(e) => setPostTitle(e.target.value)}
+              placeholder="输入作品标题（选填）"
+              maxLength={80}
+              className="w-full rounded-[14px] border border-subtle bg-canvas/85 px-4 py-2.5 font-serif text-[16px] font-bold text-ink placeholder:text-muted/55 transition-colors focus:border-accent focus:outline-none"
+            />
+
+            {/* 带工具栏的正文编辑盒 */}
+            <div className="overflow-hidden rounded-[16px] border border-subtle bg-canvas/85 transition-colors focus-within:border-accent">
+              {/* Markdown 排版工具栏 */}
+              <div className="flex flex-wrap items-center gap-1 border-b border-subtle/80 bg-card/60 px-3 py-2 text-muted">
+                <button
+                  type="button"
+                  onClick={() => insertMarkdown("## ", "", "小标题")}
+                  title="二级标题"
+                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
+                >
+                  <Heading2 className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertMarkdown("**", "**", "加粗文字")}
+                  title="加粗"
+                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
+                >
+                  <Bold className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertMarkdown("*", "*", "斜体文字")}
+                  title="斜体"
+                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
+                >
+                  <Italic className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertMarkdown("> ", "", "摘录或引用")}
+                  title="引用"
+                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
+                >
+                  <Quote className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertMarkdown("- ", "", "列表项")}
+                  title="无序列表"
+                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
+                >
+                  <List className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertMarkdown("```\n", "\n```", "代码片段")}
+                  title="代码块"
+                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
+                >
+                  <Code2 className="size-3.5" />
+                </button>
+                <span className="ml-auto font-mono text-[10.5px] text-muted/75">
+                  {postContent.length} / 2000
+                </span>
+              </div>
+
+              {composerTab === "write" ? (
+                <textarea
+                  ref={postTextareaRef}
+                  rows={composerExpanded ? 10 : 4}
+                  required
+                  value={postContent}
+                  onChange={(e) => setPostContent(e.target.value)}
+                  placeholder="在这里写下你的随想、摘录、摄影日记或长文…（支持 Markdown 排版）"
+                  maxLength={2000}
+                  className="w-full resize-y bg-transparent px-4 py-3 text-[14.5px] leading-7 text-ink placeholder:text-muted/60 focus:outline-none"
+                />
+              ) : (
+                <div className="min-h-[120px] px-4 py-3">
+                  {postContent.trim() ? (
+                    <MarkdownViewer content={postContent} />
+                  ) : (
+                    <p className="text-[13.5px] text-muted">暂无可预览的正文内容。</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {postCoverUrl && (
+              <div className="relative overflow-hidden rounded-[16px] border border-subtle bg-canvas">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={postCoverUrl}
+                  alt="配图预览"
+                  className="max-h-72 w-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => setPostCoverUrl("")}
+                  aria-label="移除配图"
+                  className="absolute right-2.5 top-2.5 grid size-7 place-items-center rounded-full bg-black/65 text-white hover:bg-black"
+                >
+                  <X className="size-3.5" />
+                </button>
               </div>
             )}
 
-            <div className="min-w-0 flex-1 space-y-3">
-              <input
-                type="text"
-                value={postTitle}
-                onChange={(e) => setPostTitle(e.target.value)}
-                placeholder="标题（选填）"
-                maxLength={80}
-                className="w-full bg-transparent font-serif text-[16px] font-bold text-ink placeholder:text-muted/55 focus:outline-none"
-              />
-
-              <textarea
-                rows={3}
-                required
-                value={postContent}
-                onChange={(e) => setPostContent(e.target.value)}
-                placeholder="写下你的随想、摘录、摄影日记或好物推荐…（将发布在独立访客广场，与创作者作品清晰区分）"
-                maxLength={2000}
-                className="w-full resize-none bg-transparent text-[14.5px] leading-7 text-ink placeholder:text-muted/60 focus:outline-none"
-              />
-
-              {postCoverUrl && (
-                <div className="relative overflow-hidden rounded-[16px] border border-subtle bg-canvas">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={postCoverUrl}
-                    alt="配图预览"
-                    className="max-h-72 w-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setPostCoverUrl("")}
-                    aria-label="移除配图"
-                    className="absolute right-2.5 top-2.5 grid size-7 place-items-center rounded-full bg-black/65 text-white hover:bg-black"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-subtle pt-3">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <input
-                    ref={postImageInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = "";
-                      if (!f) return;
-                      const url = await uploadImage(f, "post");
-                      if (url) setPostCoverUrl(url);
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => postImageInputRef.current?.click()}
-                    disabled={uploadingField === "post"}
-                    className="inline-flex items-center gap-1 rounded-full border border-subtle bg-canvas px-3 py-1.5 text-[12px] text-muted transition-colors hover:border-accent/45 hover:text-accent disabled:opacity-50"
-                  >
-                    {uploadingField === "post" ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <ImagePlus className="size-3.5" />
-                    )}
-                    <span>配图</span>
-                  </button>
-
-                  {POST_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setPostCategory(cat)}
-                      className={cn(
-                        "rounded-full px-2.5 py-1 text-[11.5px] transition-colors",
-                        postCategory === cat
-                          ? "bg-accent/18 font-medium text-accent"
-                          : "text-muted hover:text-ink",
-                      )}
-                    >
-                      #{cat}
-                    </button>
-                  ))}
-                </div>
-
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  ref={postImageInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f) return;
+                    const url = await uploadImage(f, "post");
+                    if (url) setPostCoverUrl(url);
+                  }}
+                />
                 <button
-                  type="submit"
-                  disabled={publishing || !postContent.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2 text-[12.5px] font-medium text-canvas transition-colors hover:bg-accent hover:text-[#171412] disabled:opacity-50"
+                  type="button"
+                  onClick={() => postImageInputRef.current?.click()}
+                  disabled={uploadingField === "post"}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-canvas px-3 py-1.5 text-[12px] text-muted transition-colors hover:border-accent/45 hover:text-accent disabled:opacity-50"
                 >
-                  {publishing ? (
+                  {uploadingField === "post" ? (
                     <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <Send className="size-3.5" />
+                    <ImagePlus className="size-3.5" />
                   )}
-                  <span>发布到访客广场</span>
+                  <span>添加配图</span>
                 </button>
+
+                {POST_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setPostCategory(cat)}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-[11.5px] transition-colors",
+                      postCategory === cat
+                        ? "bg-accent/18 font-medium text-accent"
+                        : "text-muted hover:text-ink",
+                    )}
+                  >
+                    #{cat}
+                  </button>
+                ))}
               </div>
+
+              <button
+                type="submit"
+                disabled={publishing || !postContent.trim()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2 text-[12.5px] font-medium text-canvas transition-colors hover:bg-accent hover:text-[#171412] disabled:opacity-50"
+              >
+                {publishing ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Send className="size-3.5" />
+                )}
+                <span>发布到访客广场</span>
+              </button>
             </div>
           </div>
         </form>
@@ -822,9 +974,7 @@ export function GuestCommunityPanel({
                         {post.title}
                       </h3>
                     )}
-                    <p className="whitespace-pre-wrap text-[14.5px] leading-7 text-ink/90">
-                      {post.content}
-                    </p>
+                    <MarkdownViewer content={post.content} />
 
                     {post.cover_url && (
                       <div className="overflow-hidden rounded-[16px] border border-subtle bg-canvas">
