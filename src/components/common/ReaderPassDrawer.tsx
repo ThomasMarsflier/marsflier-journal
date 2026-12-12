@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
+import { ResendVerificationButton } from "@/components/auth/ResendVerificationButton";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
 import { EASE } from "@/lib/motion";
@@ -55,11 +56,13 @@ export function ReaderPassDrawer({
   const [submitting, setSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [resendEmail, setResendEmail] = useState<string | null>(null);
 
   const handleAuthSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError(null);
     setAuthNotice(null);
+    setResendEmail(null);
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
@@ -98,6 +101,7 @@ export function ReaderPassDrawer({
         }
         if (!data.session) {
           setAuthNotice("注册成功！请查收验证邮件，激活后即可登录你的访客通行证。");
+          setResendEmail(trimmedEmail);
         } else {
           setPassword("");
           setNickname("");
@@ -108,7 +112,12 @@ export function ReaderPassDrawer({
           password,
         });
         if (error) {
-          setAuthError("邮箱或密码不正确，请重试");
+          if (error.message.toLowerCase().includes("email not confirmed")) {
+            setAuthError("该邮箱尚未完成验证，请先点击邮件里的确认链接。");
+            setResendEmail(trimmedEmail);
+          } else {
+            setAuthError("邮箱或密码不正确，请重试");
+          }
           return;
         }
         setPassword("");
@@ -304,16 +313,22 @@ export function ReaderPassDrawer({
                     </label>
 
                     {authError && (
-                      <p className="rounded-[12px] border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-500">
-                        {authError}
-                      </p>
+                      <div className="rounded-[12px] border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-500">
+                        <p>{authError}</p>
+                        {resendEmail && <ResendVerificationButton email={resendEmail} />}
+                      </div>
                     )}
 
                     {authNotice && (
-                      <p className="flex items-start gap-2 rounded-[12px] border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[12px] text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
-                        <span>{authNotice}</span>
-                      </p>
+                      <div className="rounded-[12px] border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-[12px] text-emerald-600 dark:text-emerald-400">
+                        <p className="flex items-start gap-2">
+                          <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
+                          <span>{authNotice}</span>
+                        </p>
+                        {resendEmail && (
+                          <ResendVerificationButton email={resendEmail} initialCooldown={60} />
+                        )}
+                      </div>
                     )}
 
                     <button

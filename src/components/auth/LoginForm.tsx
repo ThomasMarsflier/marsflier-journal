@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { ResendVerificationButton } from "@/components/auth/ResendVerificationButton";
 import { BrandEmblem } from "@/components/common/BrandEmblem";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { isAdminUser } from "@/lib/auth/roles";
@@ -56,6 +57,7 @@ export function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [resendEmail, setResendEmail] = useState<string | null>(null);
 
   const rawRedirect = searchParams.get("redirect") || "";
   const safeRedirect =
@@ -65,6 +67,7 @@ export function LoginForm() {
     e.preventDefault();
     setError(null);
     setInfo(null);
+    setResendEmail(null);
 
     if (!email.trim() || !password) {
       setError("请填写邮箱与密码。");
@@ -110,6 +113,7 @@ export function LoginForm() {
         // 若开启了邮箱验证，Supabase 会发送确认邮件而非直接下发 session
         if (!data.session) {
           setInfo("访客注册已提交！请前往你的邮箱点击确认链接，完成后即可登录解锁收藏与足迹功能。");
+          setResendEmail(email.trim());
           setMode("signin");
           return;
         }
@@ -129,6 +133,7 @@ export function LoginForm() {
           setError("邮箱或密码不正确，请检查后重试。");
         } else if (signInError.message.toLowerCase().includes("email not confirmed")) {
           setError("邮箱尚未验证，请先查收验证邮件后再登录。");
+          setResendEmail(email.trim());
         } else {
           setError(signInError.message);
         }
@@ -306,20 +311,26 @@ export function LoginForm() {
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-[12px] border border-red-500/25 bg-red-500/8 px-3.5 py-2.5 text-[13px] leading-5 text-red-600 dark:text-red-300"
+            className="rounded-[12px] border border-red-500/25 bg-red-500/8 px-3.5 py-2.5 text-[13px] leading-5 text-red-600 dark:text-red-300"
           >
-            <AlertCircle className="mt-0.5 size-4 shrink-0" strokeWidth={1.7} />
-            <span>{error}</span>
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" strokeWidth={1.7} />
+              <span>{error}</span>
+            </div>
+            {resendEmail && <ResendVerificationButton email={resendEmail} />}
           </div>
         )}
 
         {info && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-[12px] border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-[13px] leading-5 text-emerald-700 dark:text-emerald-300"
+            className="rounded-[12px] border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-[13px] leading-5 text-emerald-700 dark:text-emerald-300"
           >
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0" strokeWidth={1.7} />
-            <span>{info}</span>
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0" strokeWidth={1.7} />
+              <span>{info}</span>
+            </div>
+            {resendEmail && <ResendVerificationButton email={resendEmail} initialCooldown={60} />}
           </div>
         )}
 
