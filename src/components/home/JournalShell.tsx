@@ -162,6 +162,12 @@ export function JournalShell({
           stats={stats}
           galleryRef={portalRef}
           onOpenReaderPass={() => setReaderOpen(true)}
+          onEnterCommunity={() => {
+            setFilter("community");
+            window.requestAnimationFrame(() => {
+              galleryRef.current?.scrollIntoView({ behavior: "smooth" });
+            });
+          }}
         />
 
         <InterludePortal

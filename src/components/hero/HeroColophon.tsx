@@ -1,7 +1,19 @@
 "use client";
 
 import { motion, useMotionValue, useScroll, useTransform } from "framer-motion";
-import { ArrowDown, AtSign, Bookmark, Globe, KeyRound, Mail, Moon, Rss, Sun } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  AtSign,
+  Bookmark,
+  Globe,
+  KeyRound,
+  Mail,
+  Moon,
+  PenLine,
+  Rss,
+  Sun,
+} from "lucide-react";
 import { useLenis } from "lenis/react";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { BrandEmblem } from "@/components/common/BrandEmblem";
@@ -21,6 +33,8 @@ interface HeroColophonProps {
   galleryRef: RefObject<HTMLElement | null>;
   /** 打开访客通行证与登录抽屉 */
   onOpenReaderPass: () => void;
+  /** 直达访客主页与创作广场 */
+  onEnterCommunity: () => void;
 }
 
 function GithubIcon({ className }: { className?: string }) {
@@ -46,7 +60,13 @@ const rise = (delay: number) => ({
   transition: { duration: 0.9, delay, ease: EASE },
 });
 
-export function HeroColophon({ profile, stats, galleryRef, onOpenReaderPass }: HeroColophonProps) {
+export function HeroColophon({
+  profile,
+  stats,
+  galleryRef,
+  onOpenReaderPass,
+  onEnterCommunity,
+}: HeroColophonProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const [introDone, setIntroDone] = useState(false);
   const handleIntroFinish = useCallback(() => setIntroDone(true), []);
@@ -203,36 +223,56 @@ export function HeroColophon({ profile, stats, galleryRef, onOpenReaderPass }: H
               data-dissolve="stats"
               {...rise(0.65)}
               style={{ opacity: chromeOpacity }}
-              className="mt-10 flex flex-wrap items-end gap-x-10 gap-y-6"
+              className="mt-8 space-y-5 sm:mt-10"
             >
-              <dl className="flex gap-8">
-                {stats.map((s) => (
-                  <div key={s.label} className="flex flex-col-reverse">
-                    <dt className="mt-1 text-xs tracking-wider text-muted">{s.label}</dt>
-                    <dd className="font-mono text-3xl font-medium tabular-nums">{String(s.value).padStart(2, "0")}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="h-10 w-px bg-[var(--border-subtle)] max-sm:hidden" />
-              <ul className="flex items-center gap-1.5">
-                {profile.socials.map((s) => {
-                  const Icon = SOCIAL_ICON[s.icon];
-                  return (
-                    <li key={s.label}>
-                      <a
-                        href={s.href}
-                        aria-label={s.label}
-                        target={s.href.startsWith("http") ? "_blank" : undefined}
-                        rel="noreferrer"
-                        className="liquid-glass-surface liquid-glass-btn grid size-10 place-items-center rounded-full text-muted hover:text-ink"
-                      >
-                        <Icon className="size-[18px]" />
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-              <SubscribeInline source="colophon" variant="compact" />
+              {/* 显眼主行动入口：直达访客广场与个人主页创作区（浅色主题使用实心主题墨蓝 #1D2E4A） */}
+              <div className="flex flex-wrap items-center gap-3">
+                <motion.button
+                  type="button"
+                  onClick={onEnterCommunity}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="group inline-flex items-center gap-2.5 rounded-full border border-[#1D2E4A] bg-[#1D2E4A] px-5 py-2.5 text-[13.5px] font-medium text-[#F6F7F4] shadow-[0_14px_32px_-10px_rgba(29,46,74,0.5)] transition-all hover:bg-[#16243B] hover:shadow-[0_18px_38px_-10px_rgba(29,46,74,0.62)] dark:border-accent/60 dark:bg-accent dark:text-[#151311] dark:shadow-[0_14px_32px_-10px_rgba(234,91,28,0.4)] dark:hover:brightness-110"
+                >
+                  <PenLine className="size-4 text-[#EA5B1C] transition-transform duration-300 group-hover:-rotate-12 dark:text-[#151311]" strokeWidth={2} />
+                  <span className="tracking-wide">访客广场 · 创作我的作品</span>
+                  <span className="hidden rounded-full bg-white/15 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.18em] text-[#F6F7F4]/90 sm:inline-block dark:bg-black/15 dark:text-[#151311]">
+                    GUEST STUDIO
+                  </span>
+                  <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </motion.button>
+              </div>
+
+              <div className="flex flex-wrap items-end gap-x-10 gap-y-5">
+                <dl className="flex gap-8">
+                  {stats.map((s) => (
+                    <div key={s.label} className="flex flex-col-reverse">
+                      <dt className="mt-1 text-xs tracking-wider text-muted">{s.label}</dt>
+                      <dd className="font-mono text-3xl font-medium tabular-nums">{String(s.value).padStart(2, "0")}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="h-10 w-px bg-[var(--border-subtle)] max-sm:hidden" />
+                <ul className="flex items-center gap-1.5">
+                  {profile.socials.map((s) => {
+                    const Icon = SOCIAL_ICON[s.icon];
+                    return (
+                      <li key={s.label}>
+                        <a
+                          href={s.href}
+                          aria-label={s.label}
+                          target={s.href.startsWith("http") ? "_blank" : undefined}
+                          rel="noreferrer"
+                          className="liquid-glass-surface liquid-glass-btn grid size-10 place-items-center rounded-full text-muted hover:text-ink"
+                        >
+                          <Icon className="size-[18px]" />
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <SubscribeInline source="colophon" variant="compact" />
+              </div>
             </motion.div>
           </div>
 
