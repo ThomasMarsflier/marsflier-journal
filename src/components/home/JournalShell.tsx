@@ -1,0 +1,187 @@
+"use client";
+
+import { LayoutGroup } from "framer-motion";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AskGardenDrawer } from "@/components/common/AskGardenDrawer";
+import { CommandSearch } from "@/components/common/CommandSearch";
+import { QuickMemoModal } from "@/components/common/QuickMemoModal";
+import { FloatingSidebar } from "@/components/gallery/FloatingSidebar";
+import { MasonryGallery } from "@/components/gallery/MasonryGallery";
+import { ReadingModal } from "@/components/gallery/ReadingModal";
+import { HeroColophon } from "@/components/hero/HeroColophon";
+import { InterludePortal } from "@/components/portal/InterludePortal";
+import { isContentCollection, resolveEntryCollection } from "@/lib/collections";
+import type { Entry, FavoriteTrack, GalleryFilter, Profile, WeReadOverview } from "@/lib/types";
+
+interface JournalShellProps {
+  profile: Profile;
+  entries: Entry[];
+  tracks: FavoriteTrack[];
+  weread: WeReadOverview;
+  stats: { label: string; value: number }[];
+}
+
+export function JournalShell({
+  profile,
+  entries: initialEntries,
+  tracks,
+  weread,
+  stats,
+}: JournalShellProps) {
+  const portalRef = useRef<HTMLElement>(null);
+  const galleryRef = useRef<HTMLElement>(null);
+  const pushedHistoryRef = useRef(false);
+
+  const [entries, setEntries] = useState<Entry[]>(initialEntries);
+  const [filter, setFilter] = useState<GalleryFilter>("all");
+  const [activeEntry, setActiveEntry] = useState<Entry | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [memoOpen, setMemoOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+
+  // 为所有随笔分配稳定期号
+  const issueMap = useMemo(() => {
+    const map = new Map<string, number>();
+    let n = 1;
+    for (const item of entries) {
+      if (item.type === "essay") {
+        map.set(item.id, n++);
+      }
+    }
+    return map;
+  }, [entries]);
+
+  const filteredEntries = useMemo(() => {
+    if (isContentCollection(filter)) {
+      return entries.filter((item) => resolveEntryCollection(item) === filter);
+    }
+    return entries;
+  }, [entries, filter]);
+
+  const openEntry = useCallback((entry: Entry) => {
+    setActiveEntry(entry);
+    const targetUrl = `/entry/${entry.slug}`;
+    if (pushedHistoryRef.current) {
+      window.history.replaceState({ entrySlug: entry.slug }, "", targetUrl);
+    } else {
+      window.history.pushState({ entrySlug: entry.slug }, "", targetUrl);
+      pushedHistoryRef.current = true;
+    }
+  }, []);
+
+  const closeEntry = useCallback(() => {
+    setActiveEntry(null);
+    if (pushedHistoryRef.current) {
+      pushedHistoryRef.current = false;
+      window.history.back();
+    } else if (window.location.pathname.startsWith("/entry/")) {
+      window.history.replaceState(null, "", "/");
+    }
+  }, []);
+
+  // 全局 ⌘K 搜索 & ⌘J 一秒闪念速记快捷键
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setMemoOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // 浏览器前进 / 后退与 ReadingModal 状态同步
+  useEffect(() => {
+    const onPopState = () => {
+      const path = window.location.pathname;
+      if (path.startsWith("/entry/")) {
+        const slug = decodeURIComponent(path.slice("/entry/".length));
+        const matched = entries.find((e) => e.slug === slug) ?? null;
+        pushedHistoryRef.current = Boolean(matched);
+        setActiveEntry(matched);
+      } else {
+        pushedHistoryRef.current = false;
+        setActiveEntry(null);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [entries]);
+
+  return (
+    <LayoutGroup>
+      <main>
+        <HeroColophon profile={profile} stats={stats} galleryRef={portalRef} />
+
+        <InterludePortal
+          portalRef={portalRef}
+          galleryRef={galleryRef}
+          profile={profile}
+          onEnterSection={setFilter}
+        />
+
+        <MasonryGallery
+          galleryRef={galleryRef}
+          profile={profile}
+          entries={filteredEntries}
+          allEntries={entries}
+          tracks={tracks}
+          weread={weread}
+          filter={filter}
+          onFilterChange={setFilter}
+          onSelectEntry={openEntry}
+          onOpenSearch={() => setSearchOpen(true)}
+          onOpenAskGarden={() => setAskOpen(true)}
+        />
+      </main>
+
+      <FloatingSidebar
+        avatarUrl={profile.avatar_url}
+        name={profile.name}
+        filter={filter}
+        onFilterChange={setFilter}
+        onOpenSearch={() => setSearchOpen(true)}
+        onOpenQuickMemo={() => setMemoOpen(true)}
+        onOpenAskGarden={() => setAskOpen(true)}
+        galleryRef={galleryRef}
+      />
+
+      <ReadingModal
+        entry={activeEntry}
+        allEntries={entries}
+        issueNumber={activeEntry ? issueMap.get(activeEntry.id) : undefined}
+        onSelectEntry={openEntry}
+        onClose={closeEntry}
+      />
+
+      <CommandSearch
+        open={searchOpen}
+        entries={entries}
+        onClose={() => setSearchOpen(false)}
+        onSelectEntry={(entry) => {
+          setSearchOpen(false);
+          openEntry(entry);
+        }}
+      />
+
+      <QuickMemoModal
+        open={memoOpen}
+        onClose={() => setMemoOpen(false)}
+        onCreated={(created) => {
+          setEntries((prev) => [created, ...prev]);
+        }}
+      />
+
+      <AskGardenDrawer
+        open={askOpen}
+        entries={entries}
+        onClose={() => setAskOpen(false)}
+        onSelectEntry={openEntry}
+      />
+    </LayoutGroup>
+  );
+}

@@ -1,0 +1,791 @@
+"use client";
+
+import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { ArrowUp, Feather, Film, MessageSquareText, Search, Shuffle } from "lucide-react";
+import Link from "next/link";
+import { useLenis } from "lenis/react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { AnnualReportPanel } from "@/components/annual/AnnualReportPanel";
+import { ArchivePanel } from "@/components/archive/ArchivePanel";
+import { BookCard } from "@/components/bookshelf/BookCard";
+import { BookNotesModal } from "@/components/bookshelf/BookNotesModal";
+import { BookshelfPanel } from "@/components/bookshelf/BookshelfPanel";
+import { CollectionIcon } from "@/components/common/CollectionIcon";
+import { GlowBorder, handleGlowPointerMove } from "@/components/common/GlowBorder";
+import { CardFlyIn } from "@/components/gallery/CardFlyIn";
+import { EntryCard } from "@/components/gallery/EntryCard";
+import { GalleryZoomDial, type GalleryDensity } from "@/components/gallery/GalleryZoomDial";
+import { PhotoLightbox } from "@/components/gallery/PhotoLightbox";
+import { StartHereCard } from "@/components/gallery/StartHereCard";
+import { GraphPanel } from "@/components/graph/GraphPanel";
+import { MusicPanel } from "@/components/music/MusicPanel";
+import { MusicTrackCard } from "@/components/music/MusicTrackCard";
+import { NowPanel } from "@/components/now/NowPanel";
+import { useGlobalMusic } from "@/components/providers/GlobalMusicProvider";
+import { COLLECTION_MAP, COLLECTIONS, isContentCollection } from "@/lib/collections";
+import { useColumnCount } from "@/lib/hooks";
+import { EASE } from "@/lib/motion";
+import type {
+  Entry,
+  FavoriteTrack,
+  GalleryFilter,
+  PhotoEntry,
+  Profile,
+  WeReadOverview,
+  WeReadShelfBook,
+} from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+interface MasonryGalleryProps {
+  galleryRef: RefObject<HTMLElement | null>;
+  profile: Profile;
+  entries: Entry[];
+  allEntries: Entry[];
+  tracks: FavoriteTrack[];
+  weread: WeReadOverview;
+  filter: GalleryFilter;
+  onFilterChange?: (f: GalleryFilter) => void;
+  onSelectEntry: (entry: Entry) => void;
+  onOpenSearch: () => void;
+  onOpenAskGarden?: () => void;
+}
+
+type GalleryItem =
+  | { kind: "start-here"; key: string }
+  | { kind: "entry"; key: string; entry: Entry; issueNumber?: number }
+  | { kind: "weread-book"; key: string; book: WeReadShelfBook; readTimeSeconds?: number }
+  | { kind: "music-track"; key: string; track: FavoriteTrack };
+
+export function MasonryGallery({
+  galleryRef,
+  profile,
+  entries,
+  allEntries,
+  tracks,
+  weread,
+  filter,
+  onFilterChange,
+  onSelectEntry,
+  onOpenSearch,
+  onOpenAskGarden,
+}: MasonryGalleryProps) {
+  const lenis = useLenis();
+  const baseColCount = useColumnCount();
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [density, setDensity] = useState<GalleryDensity>(4);
+
+  // 读取持久化的画廊缩放列数偏好
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      try {
+        const raw = Number(window.localStorage.getItem("marsflier:gallery-density"));
+        if (raw === 2 || raw === 3 || raw === 4 || raw === 5 || raw === 6) {
+          setDensity(raw);
+        }
+      } catch {
+        /* ignore */
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  const handleDensityChange = (next: GalleryDensity) => {
+    setDensity(next);
+    try {
+      window.localStorage.setItem("marsflier:gallery-density", String(next));
+    } catch {
+      /* ignore */
+    }
+  };
+
+  // 桌面端跟随转盘缩放（2~6 列），平板最多 3 列，手机 1~2 列
+  const colCount =
+    baseColCount >= 4
+      ? density
+      : baseColCount >= 2
+        ? Math.min(density, 3)
+        : density >= 5
+          ? 2
+          : 1;
+
+  const gridGapCls =
+    colCount >= 5 ? "gap-2.5" : colCount === 2 ? "gap-5" : "gap-3.5";
+
+  // 偶数列滚动视差：-20px → +20px
+  const { scrollYProgress } = useScroll({
+    target: gridRef,
+    offset: ["start end", "end start"],
+  });
+  const rawEvenY = useTransform(scrollYProgress, [0, 1], [-20, 20]);
+  const evenY = useSpring(rawEvenY, { stiffness: 120, damping: 24, mass: 0.4 });
+
+  // 为每篇随笔分配固定期号（跨筛选保持稳定）
+  const issueMap = useMemo(() => {
+    const map = new Map<string, number>();
+    let n = 1;
+    for (const item of allEntries) {
+      if (item.type === "essay") {
+        map.set(item.id, n++);
+      }
+    }
+    return map;
+  }, [allEntries]);
+
+  // Start Here 精选文章列表
+  const featuredEntries = useMemo(() => {
+    return profile.start_here.featured_slugs
+      .map((slug) => allEntries.find((e) => e.slug === slug))
+      .filter((e): e is Entry => Boolean(e));
+  }, [allEntries, profile.start_here.featured_slugs]);
+
+  // 把微信读书书架里的书自然混排进「全部画廊」
+  const wereadReadTimeMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of weread.stats.readLongest) {
+      if (!item.isAlbum) map.set(item.id, item.readTimeSeconds);
+    }
+    return map;
+  }, [weread.stats.readLongest]);
+
+  const wereadBooksForAll = useMemo(
+    () => (filter === "all" ? weread.shelf.books : []),
+    [filter, weread.shelf.books],
+  );
+
+  const musicTracksForAll = useMemo(
+    () => (filter === "all" ? tracks : []),
+    [filter, tracks],
+  );
+
+  // 接入全站持久化全局黑胶播放器（跨分区、看文章、进后台均不断音）
+  const globalMusic = useGlobalMusic();
+  const playingTrackId = globalMusic.activeTrack?.id ?? null;
+  const isTrackPlaying = globalMusic.isPlaying;
+  const [activeWeReadBook, setActiveWeReadBook] = useState<WeReadShelfBook | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const photoEntries = useMemo(
+    () => allEntries.filter((e): e is PhotoEntry => e.type === "photo"),
+    [allEntries],
+  );
+
+  const handleSelectInlineTrack = (track: FavoriteTrack) => {
+    if (!track.audio_url) return;
+    globalMusic.playTrack(track, tracks);
+  };
+
+  // 分配到各列（仅全部视图置顶 Start Here 首卡，并自然混排微信读书书封与私藏音乐卡片）
+  const columns = useMemo(() => {
+    const items: GalleryItem[] = [];
+    if (filter === "all") {
+      items.push({ kind: "start-here", key: "start-here" });
+    }
+
+    const entryItems: GalleryItem[] = entries.map((entry) => ({
+      kind: "entry",
+      key: entry.id,
+      entry,
+      issueNumber: issueMap.get(entry.id),
+    }));
+
+    // 将微信读书书籍与私藏音乐交替合并为“生活藏品流”，穿插进创作卡片之间
+    const curatedExtras: GalleryItem[] = [];
+    const maxExtra = Math.max(wereadBooksForAll.length, musicTracksForAll.length);
+    for (let i = 0; i < maxExtra; i++) {
+      if (i < musicTracksForAll.length) {
+        const track = musicTracksForAll[i];
+        curatedExtras.push({ kind: "music-track", key: `music-${track.id}`, track });
+      }
+      if (i < wereadBooksForAll.length) {
+        const book = wereadBooksForAll[i];
+        curatedExtras.push({
+          kind: "weread-book",
+          key: `weread-${book.bookId}`,
+          book,
+          readTimeSeconds: wereadReadTimeMap.get(book.bookId),
+        });
+      }
+    }
+
+    // 每隔 2 张创作卡片自然穿插 1 张精装书封或黑胶专辑卡片
+    let eIdx = 0;
+    entryItems.forEach((item, idx) => {
+      items.push(item);
+      if ((idx + 1) % 2 === 0 && eIdx < curatedExtras.length) {
+        items.push(curatedExtras[eIdx++]);
+      }
+    });
+    while (eIdx < curatedExtras.length) {
+      items.push(curatedExtras[eIdx++]);
+    }
+
+    const cols: GalleryItem[][] = Array.from({ length: colCount }, () => []);
+    items.forEach((item, index) => {
+      cols[index % colCount].push(item);
+    });
+    return cols;
+  }, [
+    colCount,
+    entries,
+    filter,
+    issueMap,
+    musicTracksForAll,
+    wereadBooksForAll,
+    wereadReadTimeMap,
+  ]);
+
+  // 第 3 屏从第 2 屏视频画布上升起时的无缝建筑级弧度与折射光晕过渡
+  const { scrollYProgress: riseProgress } = useScroll({
+    target: galleryRef,
+    offset: ["start end", "start 12%"],
+  });
+  const sheetRadius = useTransform(riseProgress, [0, 1], [44, 28]);
+  const rimGlowOpacity = useTransform(riseProgress, [0, 0.55, 1], [0.25, 1, 0.45]);
+
+  const scrollToTop = () => {
+    if (lenis) lenis.scrollTo(0, { duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4) });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  return (
+    <motion.section
+      ref={galleryRef}
+      id="gallery"
+      aria-label="内容画廊"
+      style={{ borderTopLeftRadius: sheetRadius, borderTopRightRadius: sheetRadius }}
+      className="relative z-20 min-h-screen overflow-x-clip border-t border-white/15 bg-canvas shadow-[0_-40px_110px_rgba(0,0,0,0.45)] dark:bg-[#09090D]/96 dark:shadow-[0_-48px_130px_rgba(0,0,0,0.92)] dark:backdrop-blur-3xl"
+    >
+      {/* 升起时的三色碰撞液态折射顶部光晕桥接 */}
+      <motion.div
+        aria-hidden
+        style={{ opacity: rimGlowOpacity, background: "var(--clash-gradient)" }}
+        className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] opacity-80"
+      />
+      <motion.div
+        aria-hidden
+        style={{ opacity: rimGlowOpacity, background: "var(--clash-gradient)" }}
+        className="pointer-events-none absolute inset-x-24 -top-10 h-20 rounded-full opacity-20 blur-3xl"
+      />
+
+      <div className="mx-auto max-w-[1440px] px-5 pb-32 pt-10 sm:px-8 md:pl-[90px] md:pr-10 md:pt-14">
+        {/* 厚棉纸顶部把手装饰 */}
+        <div aria-hidden className="mx-auto mb-8 h-1 w-12 rounded-full bg-[var(--border-subtle)]" />
+
+        {/* 顶栏：标题 + ⌘K 搜索（每个界面的眉标与大标题均可在 /admin/profile 定制） */}
+        <header className="mb-10 flex flex-col gap-5 border-b border-subtle pb-6 sm:flex-row sm:items-end sm:justify-between">
+          {(() => {
+            const custom = profile.section_banners?.[filter];
+            const defaultHeading = isContentCollection(filter)
+              ? COLLECTION_MAP[filter].title
+              : filter === "all"
+                ? "LIBRARY"
+                : filter === "music"
+                  ? "VINYL"
+                  : filter === "bookshelf"
+                    ? "EX LIBRIS"
+                    : filter === "archive"
+                      ? "CHRONICLE"
+                      : filter === "now"
+                        ? "NOW"
+                        : filter === "graph"
+                          ? "CONSTELLATION"
+                          : "ANNUAL";
+            const defaultEyebrow = isContentCollection(filter)
+              ? `${COLLECTION_MAP[filter].eyebrow} · ${String(entries.length).padStart(2, "0")} Works`
+              : filter === "music"
+                ? `Vinyl & Soundtrack · ${String(tracks.length).padStart(2, "0")} Tracks`
+                : filter === "bookshelf"
+                  ? `Ex Libris · ${String(weread.shelf.totalPublic).padStart(2, "0")} Books`
+                  : filter === "archive"
+                    ? `Chronicle · ${String(allEntries.length).padStart(2, "0")} Entries`
+                    : filter === "now"
+                      ? `Now & Links · ${profile.status.label}`
+                      : filter === "graph"
+                        ? `Knowledge Constellation · ${String(allEntries.length).padStart(2, "0")} Nodes`
+                        : filter === "annual"
+                          ? `Year in Review · ${new Date().getFullYear()} Special`
+                          : `Curated Archive · ${String(entries.length + wereadBooksForAll.length + musicTracksForAll.length).padStart(2, "0")} Cards`;
+
+            const displayEyebrow = custom?.eyebrow?.trim() || defaultEyebrow;
+            const displayHeading = custom?.heading?.trim() || defaultHeading;
+
+            return (
+              <div>
+                <p className="font-mono text-[10.5px] uppercase tracking-[0.28em] text-[var(--accent-3)]">
+                  {displayEyebrow}
+                </p>
+                <h2 className="mt-2 font-serif text-3xl font-bold tracking-wide sm:text-4xl">
+                  {displayHeading}
+                  <span style={{ color: "var(--accent-2)" }}>.</span>
+                </h2>
+              </div>
+            );
+          })()}
+
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {filter === "photo" && photoEntries.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setLightboxIndex(0)}
+                title="开启全屏暗房灯箱与 35mm 胶片条浏览"
+                className="liquid-glass-surface liquid-glass-btn group inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] text-ink hover:border-accent/45"
+              >
+                <Film className="size-3.5 text-accent" strokeWidth={1.7} />
+                <span>暗房灯箱</span>
+              </button>
+            )}
+
+            {onOpenAskGarden && (
+              <button
+                type="button"
+                onClick={onOpenAskGarden}
+                title="基于你写过的所有随笔与闪念，向过去的自己提问"
+                className="liquid-glass-surface liquid-glass-btn group inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] text-muted hover:border-accent/45 hover:text-ink"
+              >
+                <MessageSquareText
+                  className="size-3.5 text-accent transition-transform duration-300 group-hover:scale-105"
+                  strokeWidth={1.7}
+                />
+                <span className="hidden sm:inline">问问自己</span>
+              </button>
+            )}
+
+            {allEntries.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const pick = allEntries[Math.floor(Math.random() * allEntries.length)];
+                  if (pick) onSelectEntry(pick);
+                }}
+                title="随机漫步：抽一张旧卡片翻开阅读"
+                className="liquid-glass-surface liquid-glass-btn group inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] text-muted hover:border-accent/45 hover:text-ink"
+              >
+                <Shuffle
+                  className="size-3.5 text-accent transition-transform duration-300 group-hover:rotate-12"
+                  strokeWidth={1.7}
+                />
+                <span className="hidden sm:inline">随机漫步</span>
+              </button>
+            )}
+
+            {/* ⌘K 极速搜索按钮 */}
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              className="liquid-glass-surface liquid-glass-btn group flex items-center gap-3 rounded-full px-4 py-2 text-[13px] text-muted hover:border-accent/40 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <Search className="size-3.5 transition-colors group-hover:text-accent" strokeWidth={1.6} />
+              <span className="hidden sm:inline">搜索灵感与文章…</span>
+              <span className="sm:hidden">搜索</span>
+              <kbd className="rounded-md border border-subtle bg-card px-1.5 py-0.5 font-mono text-[10.5px] text-muted">
+                ⌘K
+              </kbd>
+            </button>
+          </div>
+        </header>
+
+        {/* 9 大英文内容集锦快捷切换条（仅在画廊 / 集锦视图显示，一键直达 LUMINAIRES / DISCOURSE / VIBE PROMPTS 等） */}
+        {onFilterChange && (filter === "all" || isContentCollection(filter)) && (
+          <div className="mb-6 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onFilterChange("all")}
+              style={filter === "all" ? { background: "var(--clash-gradient)" } : undefined}
+              className={cn(
+                "rounded-full border px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.16em] transition-colors",
+                filter === "all"
+                  ? "border-transparent font-semibold text-[#F7F5F0] dark:text-[#0B0A0C]"
+                  : "border-subtle bg-card/70 text-muted hover:border-[var(--accent)]/60 hover:text-ink",
+              )}
+            >
+              ALL
+            </button>
+            {COLLECTIONS.map((col, idx) => {
+              const active = filter === col.key;
+              const toneVar =
+                idx % 3 === 0
+                  ? "var(--accent)"
+                  : idx % 3 === 1
+                    ? "var(--accent-2)"
+                    : "var(--accent-3)";
+              return (
+                <button
+                  key={col.key}
+                  type="button"
+                  onClick={() => onFilterChange(col.key)}
+                  title={col.zhHint}
+                  style={active ? { background: "var(--clash-gradient)" } : undefined}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.15em] transition-colors",
+                    active
+                      ? "border-transparent font-semibold text-[#F7F5F0] dark:text-[#0B0A0C]"
+                      : "border-subtle bg-card/70 text-muted hover:text-ink",
+                  )}
+                >
+                  <span style={!active ? { color: toneVar } : undefined}>
+                    <CollectionIcon collection={col.key} className="size-3" strokeWidth={1.7} />
+                  </span>
+                  <span>{col.title}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* 每个界面顶部专属高清沉浸式视觉看板卡片（均可在 /admin/profile 单独自定义图与文案） */}
+        {(() => {
+          const override = profile.section_banners?.[filter];
+          const defaults: Record<
+            GalleryFilter,
+            { badge: string; title: string; subtitle: string; image: string; meta: string }
+          > = {
+            all: {
+              badge: "Nocturne Exhibition · Vol.01",
+              title: profile.gallery_banner_title,
+              subtitle: profile.gallery_banner_subtitle,
+              image: profile.gallery_banner_url,
+              meta: `${allEntries.length} Essays & Notes · ${weread.shelf.totalPublic} Books · ${tracks.length} Tracks`,
+            },
+            essay: {
+              badge: "ESSAYS · Longform",
+              title: "Live life as an essay written beyond the algorithm.",
+              subtitle: "Longform reflections, narrative studies, and unhurried observations.",
+              image: profile.hero_backdrop_url || profile.gallery_banner_url,
+              meta: `${entries.length} Essays`,
+            },
+            thought: {
+              badge: "FRAGMENTS · Memos",
+              title: "Catching the fleeting sparks before they fade.",
+              subtitle: "Aphorisms, midnight memos, and unpolished flashes of clarity.",
+              image: profile.gallery_banner_url,
+              meta: `${entries.length} Fragments`,
+            },
+            photo: {
+              badge: "FRAMES · 35mm Visual Study",
+              title: "Light and shadow pressed onto quiet negatives.",
+              subtitle: "35mm frames, urban stillness, and afternoon geometry.",
+              image: profile.gallery_banner_url,
+              meta: `${entries.length} Frames`,
+            },
+            media: {
+              badge: "MEDIA · Cinema & Reading",
+              title: "Seeing our own world reflected in another's story.",
+              subtitle: "Curated notes on cinema, literature, and albums that linger.",
+              image: profile.hero_backdrop_url || profile.gallery_banner_url,
+              meta: `${entries.length} Reviews`,
+            },
+            figures: {
+              badge: "LUMINAIRES · Portraits & Minds",
+              title: "Constellations of minds who widened the human horizon.",
+              subtitle: "Dossiers, biographies, and enduring words of thinkers, scientists, and artists.",
+              image: profile.hero_backdrop_url || profile.gallery_banner_url,
+              meta: `${entries.length} Profiles`,
+            },
+            politics: {
+              badge: "DISCOURSE · Civic & Political Essays",
+              title: "Observing the architecture of public life with quiet rigor.",
+              subtitle: "Institutional analysis, geopolitics, and sober civic essays.",
+              image: profile.gallery_banner_url,
+              meta: `${entries.length} Essays`,
+            },
+            prompts: {
+              badge: "VIBE PROMPTS · AI Coding Vault",
+              title: "Distilling taste and engineering intuition into reusable prompts.",
+              subtitle: "Battle-tested VibeCoding blueprints, interface aesthetics, and AI workflows.",
+              image: profile.hero_backdrop_url || profile.gallery_banner_url,
+              meta: `${entries.length} Prompts`,
+            },
+            tech: {
+              badge: "ENGINEERING · Systems & Code",
+              title: "Seeking clean, enduring solutions between code and craft.",
+              subtitle: "Full-stack architecture, deep dives, open-source tools, and postmortems.",
+              image: profile.gallery_banner_url,
+              meta: `${entries.length} Articles`,
+            },
+            study: {
+              badge: "STUDY NOTES · Zettelkasten",
+              title: "Crystallizing every discipline studied into lasting intuition.",
+              subtitle: "Structured lectures, paper breakdowns, derivations, and evergreen notes.",
+              image: profile.hero_backdrop_url || profile.gallery_banner_url,
+              meta: `${entries.length} Notes`,
+            },
+            music: {
+              badge: "VINYL · Private Soundtrack",
+              title: "A private record shelf for rainy nights and quiet hours.",
+              subtitle: "Vinyl cuts, film scores, and melodies played on endless repeat.",
+              image: profile.hero_backdrop_url || profile.gallery_banner_url,
+              meta: `${tracks.length} Tracks`,
+            },
+            bookshelf: {
+              badge: "EX LIBRIS · WeRead Sync",
+              title: "Reading is a portable sanctuary carried through the years.",
+              subtitle: "Live-synced volumes, highlights, and reading rhythm from WeRead.",
+              image: profile.gallery_banner_url,
+              meta: `${weread.shelf.totalPublic} Books · ${weread.shelf.finishedCount} Finished`,
+            },
+            archive: {
+              badge: "CHRONICLE · Annual Archive",
+              title: "Tracing every footprint along the vertical axis of time.",
+              subtitle: "Every essay, fragment, frame, and study ordered by year and month.",
+              image: profile.hero_backdrop_url || profile.gallery_banner_url,
+              meta: `${allEntries.length} Published Works`,
+            },
+            now: {
+              badge: "NOW · Living Snapshot",
+              title: "What holds my focus, curiosity, and devotion right now.",
+              subtitle: "Current focus, daily serendipity, bedside book, and favorite tools.",
+              image: profile.gallery_banner_url,
+              meta: `${profile.status.label} · ${profile.status.detail}`,
+            },
+            graph: {
+              badge: "CONSTELLATION · Knowledge Graph",
+              title: "Weaving scattered notes and tags into a living constellation.",
+              subtitle: "Connect ideas with [[Title]] wiki-links and drag nodes to trace hidden threads.",
+              image: profile.hero_backdrop_url || profile.gallery_banner_url,
+              meta: `${allEntries.length} Nodes · Interactive Graph`,
+            },
+            annual: {
+              badge: `ANNUAL MONOGRAPH · ${new Date().getFullYear()}`,
+              title: "A year measured in words, books, cinema, and quiet light.",
+              subtitle: "Your private editorial year-in-review, ready to export as a keepsake print.",
+              image: profile.hero_backdrop_url || profile.gallery_banner_url,
+              meta: `${allEntries.length} Works · ${weread.shelf.totalPublic} Books · ${tracks.length} Tracks`,
+            },
+          };
+
+          const base = defaults[filter];
+          const bannerImage = override?.image_url?.trim() || base.image;
+          const bannerTitle = override?.title?.trim() || base.title;
+          const bannerSubtitle = override?.subtitle?.trim() || base.subtitle;
+
+          return (
+            <motion.div
+              key={`banner-${filter}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              onPointerMove={handleGlowPointerMove}
+              className="glow-card group relative mb-6 overflow-hidden rounded-[24px] bg-[#0B0B10] shadow-card"
+            >
+              <GlowBorder variant="inverted" />
+              <div className="relative aspect-[21/9] min-h-[200px] w-full overflow-hidden sm:aspect-[24/8]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={bannerImage}
+                  alt={bannerTitle}
+                  className="size-full object-cover object-center transition-transform duration-1000 ease-out group-hover:scale-[1.03]"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07070A]/92 via-[#07070A]/55 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07070A]/80 via-transparent to-transparent" />
+                {/* 双色对撞光学洗色层（亮色月雾墨蓝×柿红橙 与 暗夜三色主题均生效） */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 opacity-45 mix-blend-screen"
+                  style={{
+                    background:
+                      "radial-gradient(62% 95% at 10% 90%, var(--accent) 0%, transparent 64%), radial-gradient(60% 90% at 92% 15%, var(--accent-2) 0%, transparent 66%)",
+                  }}
+                />
+
+                <div className="absolute inset-0 flex flex-col justify-between p-6 text-[#F7F5F0] sm:p-8 md:p-10">
+                  <div className="flex items-center justify-between gap-3">
+                    <span
+                      className="inline-flex items-center gap-2 rounded-full border bg-black/40 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.26em] text-white/90 backdrop-blur-md"
+                      style={{ borderColor: "color-mix(in srgb, var(--accent) 45%, transparent)" }}
+                    >
+                      <span
+                        className="size-1.5 rounded-full"
+                        style={{
+                          background: "var(--accent-2)",
+                          boxShadow: "0 0 8px var(--accent-2)",
+                        }}
+                      />
+                      {base.badge}
+                    </span>
+                    <span
+                      className="hidden font-mono text-[10.5px] uppercase tracking-[0.22em] sm:inline"
+                      style={{ color: "var(--accent-3)" }}
+                    >
+                      {base.meta}
+                    </span>
+                  </div>
+
+                  <div className="max-w-xl">
+                    <h3 className="font-serif text-2xl font-bold leading-snug tracking-wide sm:text-3xl md:text-[34px]">
+                      {bannerTitle}
+                    </h3>
+                    <p className="mt-2 hidden max-w-md text-[13.5px] leading-6 text-white/70 sm:block">
+                      {bannerSubtitle}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          );
+        })()}
+
+        {/* 音乐分面板 / 微信读书书架分面板 / 4 列错位瀑布流 */}
+        <div ref={gridRef}>
+          {filter === "music" ? (
+            <MusicPanel tracks={tracks} />
+          ) : filter === "bookshelf" ? (
+            <BookshelfPanel initialData={weread} />
+          ) : filter === "archive" ? (
+            <ArchivePanel entries={allEntries} onSelectEntry={onSelectEntry} />
+          ) : filter === "now" ? (
+            <NowPanel
+              profile={profile}
+              entries={allEntries}
+              recentBook={weread.shelf.books[0] ?? null}
+              featuredTrack={tracks.find((t) => t.is_pinned) ?? tracks[0] ?? null}
+              playingTrackId={playingTrackId}
+              isTrackPlaying={isTrackPlaying}
+              onSelectTrack={handleSelectInlineTrack}
+            />
+          ) : filter === "graph" ? (
+            <GraphPanel entries={allEntries} onSelectEntry={onSelectEntry} />
+          ) : filter === "annual" ? (
+            <AnnualReportPanel
+              profile={profile}
+              entries={allEntries}
+              tracks={tracks}
+              weread={weread}
+            />
+          ) : entries.length === 0 &&
+            wereadBooksForAll.length === 0 &&
+            musicTracksForAll.length === 0 ? (
+            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              {filter === "all" && (
+                <StartHereCard
+                  intro={profile.start_here.intro}
+                  featuredEntries={featuredEntries}
+                  onSelectEntry={onSelectEntry}
+                />
+              )}
+              <div
+                className={cn(
+                  "flex flex-col items-center justify-center rounded-[22px] border border-dashed border-subtle bg-card/60 px-6 py-16 text-center",
+                  filter === "all" ? "sm:col-span-1 lg:col-span-3" : "sm:col-span-2 lg:col-span-4",
+                )}
+              >
+                <Feather className="size-7 text-accent/60" strokeWidth={1.4} />
+                <h3 className="mt-4 font-serif text-xl font-semibold tracking-wide">
+                  数字花园正等待第一篇落笔
+                </h3>
+                <p className="mt-2 max-w-md text-[13.5px] leading-7 text-muted">
+                  范例文章已清空。进入创作后台写下你的第一篇随笔、闪念、摄影或书影音记录，发布后会自动陈列在这里。
+                </p>
+                <Link
+                  href="/admin/editor"
+                  className="mt-6 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2 text-[13px] font-medium text-canvas transition-colors hover:bg-accent hover:text-[#FBF3EA]"
+                >
+                  <Feather className="size-3.5" strokeWidth={1.7} />
+                  <span>去写作台发布第一篇</span>
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div
+              className={cn("grid", gridGapCls)}
+              style={{ gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))` }}
+            >
+              {columns.map((colItems, colIndex) => {
+                const isEvenCol = colIndex % 2 === 1 && colCount >= 2;
+                return (
+                  <motion.div
+                    key={`col-${colCount}-${colIndex}`}
+                    style={isEvenCol ? { y: evenY } : undefined}
+                    className={cn("flex flex-col", gridGapCls, isEvenCol && (colCount >= 5 ? "sm:mt-3" : "sm:mt-5"))}
+                  >
+                    {colItems.map((item, rowIndex) => (
+                      <CardFlyIn
+                        key={item.key}
+                        colIndex={colIndex}
+                        rowIndex={rowIndex}
+                        colCount={colCount}
+                      >
+                        {item.kind === "start-here" ? (
+                          <StartHereCard
+                            intro={profile.start_here.intro}
+                            featuredEntries={featuredEntries}
+                            onSelectEntry={onSelectEntry}
+                          />
+                        ) : item.kind === "weread-book" ? (
+                          <BookCard
+                            book={item.book}
+                            readTimeSeconds={item.readTimeSeconds}
+                            showSourceBadge
+                            onOpenNotes={setActiveWeReadBook}
+                          />
+                        ) : item.kind === "music-track" ? (
+                          <MusicTrackCard
+                            track={item.track}
+                            isCurrent={playingTrackId === item.track.id}
+                            isPlaying={isTrackPlaying}
+                            onSelect={handleSelectInlineTrack}
+                          />
+                        ) : (
+                          <EntryCard
+                            entry={item.entry}
+                            issueNumber={item.issueNumber}
+                            onSelect={(selected) => {
+                              if (filter === "photo" && selected.type === "photo") {
+                                const idx = photoEntries.findIndex((p) => p.id === selected.id);
+                                if (idx >= 0) {
+                                  setLightboxIndex(idx);
+                                  return;
+                                }
+                              }
+                              onSelectEntry(selected);
+                            }}
+                          />
+                        )}
+                      </CardFlyIn>
+                    ))}
+                  </motion.div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* 画廊尾记 */}
+        <footer className="mt-24 flex flex-col items-center justify-between gap-4 border-t border-subtle pt-8 text-xs text-muted sm:flex-row">
+          <div className="flex items-center gap-3 font-mono tracking-[0.18em]">
+            <span>{profile.name}</span>
+            <span>·</span>
+            <span>INK JOURNAL 2026</span>
+          </div>
+          <motion.button
+            type="button"
+            whileHover={{ y: -2 }}
+            transition={{ duration: 0.3, ease: EASE }}
+            onClick={scrollToTop}
+            className="inline-flex items-center gap-2 rounded-full border border-subtle bg-card px-4 py-2 font-mono text-[11px] uppercase tracking-[0.18em] text-muted transition-colors hover:border-accent/40 hover:text-ink"
+          >
+            <ArrowUp className="size-3.5" strokeWidth={1.6} />
+            回到扉页
+          </motion.button>
+        </footer>
+      </div>
+
+      <GalleryZoomDial
+        galleryRef={galleryRef}
+        density={density}
+        onChange={handleDensityChange}
+        enabled={filter === "all" || isContentCollection(filter)}
+      />
+
+      <BookNotesModal book={activeWeReadBook} onClose={() => setActiveWeReadBook(null)} />
+      <PhotoLightbox
+        photos={photoEntries}
+        activeIndex={lightboxIndex}
+        onChangeIndex={setLightboxIndex}
+        onOpenStory={(photo) => {
+          setLightboxIndex(null);
+          onSelectEntry(photo);
+        }}
+      />
+    </motion.section>
+  );
+}

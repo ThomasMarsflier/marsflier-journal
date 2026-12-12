@@ -1,26 +1,810 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------
+ * 暗色变体：由 <html class="dark"> 驱动（而非系统偏好）
+ * ------------------------------------------------------------------ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------
+ * 暖纸 · Light（默认）
+ * ------------------------------------------------------------------ */
+:root,
+.light {
+  --bg-canvas: #f6f4ef;
+  --bg-card: #fcfbf8;
+  --bg-glass: rgba(252, 251, 248, 0.78);
+  --text-primary: #1c1917;
+  --text-secondary: #78716c;
+  --accent: #8f7a5e;
+  --accent-2: #b5654d;
+  --accent-3: #4f7a74;
+  --clash-gradient: linear-gradient(125deg, #8f7a5e 0%, #b5654d 58%, #4f7a74 100%);
+  --border-subtle: rgba(28, 25, 23, 0.08);
+  --card-shadow: 0 12px 32px rgba(28, 25, 23, 0.05);
+  --card-shadow-hover: 0 20px 44px -12px rgba(28, 25, 23, 0.12), 0 0 28px -10px rgba(143, 122, 94, 0.22);
+  --glow-core: rgba(143, 122, 94, 0.9);
+  --glow-mid: rgba(186, 166, 138, 0.52);
+  --glow-tail: rgba(216, 197, 168, 0.28);
+  --glow-veil: rgba(176, 156, 128, 0.08);
+
+  color-scheme: light;
+}
+
+/* ------------------------------------------------------------------
+ * 月雾墨蓝 × 柿红琥珀橙 · Moonmist & Persimmon（强视觉撞色亮色主题）
+ * 源自：月雾灰 #C7C9C2 × 墨夜蓝 #1E314D × 金箔 #C49B4E × 爱马仕柿红橙 #EA5B1C
+ * ------------------------------------------------------------------ */
+:root[data-light-palette="moonmist"]:not(.dark),
+.light[data-light-palette="moonmist"] {
+  --bg-canvas: #d4d7d0;
+  --bg-card: #f6f7f4;
+  --bg-glass: rgba(244, 246, 242, 0.8);
+  --text-primary: #1d2e4a;
+  --text-secondary: #4c5d75;
+  --accent: #ea5b1c;
+  --accent-2: #1d2e4a;
+  --accent-3: #c49b4e;
+  --clash-gradient: linear-gradient(125deg, #1d2e4a 0%, #c49b4e 48%, #ea5b1c 100%);
+  --border-subtle: rgba(29, 46, 74, 0.16);
+  --card-shadow: 0 14px 36px -14px rgba(29, 46, 74, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --card-shadow-hover: 0 24px 52px -12px rgba(29, 46, 74, 0.28), -12px 0 38px -10px rgba(234, 91, 28, 0.36), 12px 0 38px -10px rgba(29, 46, 74, 0.3);
+  --glow-core: rgba(234, 91, 28, 1);
+  --glow-mid: rgba(196, 155, 78, 0.82);
+  --glow-tail: rgba(29, 46, 74, 0.72);
+  --glow-veil: rgba(234, 91, 28, 0.11);
+
+  color-scheme: light;
+}
+
+/* 月雾墨蓝主题专属强化：卡片顶部墨蓝/柿橙双色微光与深蓝主按钮质感 */
+:root[data-light-palette="moonmist"]:not(.dark) .glow-card__overlay {
+  box-shadow:
+    inset 0 0 0 1px rgba(29, 46, 74, 0.16),
+    inset 0 2px 0 rgba(234, 91, 28, 0.22);
+}
+
+:root[data-light-palette="moonmist"]:not(.dark) .liquid-glass-surface {
+  border-color: rgba(29, 46, 74, 0.22);
+  background: linear-gradient(
+    135deg,
+    rgba(246, 247, 244, 0.86) 0%,
+    rgba(212, 215, 208, 0.72) 100%
+  );
+}
+
+:root[data-light-palette="moonmist"]:not(.dark) .liquid-glass-lens {
+  background: linear-gradient(135deg, rgba(234, 91, 28, 0.22), rgba(29, 46, 74, 0.16));
+  border-color: rgba(234, 91, 28, 0.45);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ink-duration: 720ms;
+  --ink-ease: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ------------------------------------------------------------------
+ * 曜石香槟 · Obsidian Champagne（默认暗夜 · 克制双金）
+ * ------------------------------------------------------------------ */
+.dark {
+  --bg-canvas: #07070a;
+  --bg-card: #101016;
+  --bg-glass: rgba(14, 14, 21, 0.74);
+  --text-primary: #f7f5f0;
+  --text-secondary: #9a9690;
+  --accent: #d8c5a8;
+  --accent-2: #c99b72;
+  --accent-3: #8fa4b8;
+  --clash-gradient: linear-gradient(125deg, #d8c5a8 0%, #c99b72 55%, #8fa4b8 100%);
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --card-shadow: 0 18px 44px -16px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --card-shadow-hover: 0 26px 56px -14px rgba(0, 0, 0, 0.88), 0 0 36px -10px rgba(216, 197, 168, 0.24), 0 0 48px -18px rgba(143, 164, 184, 0.18);
+  --glow-core: rgba(247, 240, 228, 0.95);
+  --glow-mid: rgba(216, 197, 168, 0.62);
+  --glow-tail: rgba(143, 164, 184, 0.36);
+  --glow-veil: rgba(216, 197, 168, 0.08);
+
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------
+ * 勃艮第夜曲 · Nocturne Bordeaux（丝绒酒红 × 炽玫瑰金 × 古铜青绿）
+ * ------------------------------------------------------------------ */
+.dark[data-palette="bordeaux"] {
+  --bg-canvas: #0a0608;
+  --bg-card: #150c10;
+  --bg-glass: rgba(21, 12, 16, 0.78);
+  --text-primary: #f7eee9;
+  --text-secondary: #ab958e;
+  --accent: #d63354;
+  --accent-2: #f2c29b;
+  --accent-3: #38b2ac;
+  --clash-gradient: linear-gradient(125deg, #d63354 0%, #f2c29b 52%, #38b2ac 100%);
+  --border-subtle: rgba(242, 194, 155, 0.14);
+  --card-shadow: 0 18px 44px -16px rgba(0, 0, 0, 0.84), inset 0 1px 0 rgba(242, 194, 155, 0.08);
+  --card-shadow-hover: 0 26px 56px -14px rgba(0, 0, 0, 0.92), -10px 0 38px -12px rgba(214, 51, 84, 0.42), 10px 0 42px -12px rgba(56, 178, 172, 0.32);
+  --glow-core: rgba(242, 194, 155, 0.98);
+  --glow-mid: rgba(214, 51, 84, 0.82);
+  --glow-tail: rgba(56, 178, 172, 0.58);
+  --glow-veil: rgba(214, 51, 84, 0.12);
+}
+
+/* ------------------------------------------------------------------
+ * 极光紫晶 · Aurora Amethyst（电光紫晶 × 冰川青 × 霓虹品红）
+ * ------------------------------------------------------------------ */
+.dark[data-palette="aurora"] {
+  --bg-canvas: #07060e;
+  --bg-card: #100e1c;
+  --bg-glass: rgba(16, 14, 28, 0.78);
+  --text-primary: #f2effc;
+  --text-secondary: #9f98b8;
+  --accent: #a87cff;
+  --accent-2: #2ee6d6;
+  --accent-3: #ff6b9d;
+  --clash-gradient: linear-gradient(125deg, #ff6b9d 0%, #a87cff 48%, #2ee6d6 100%);
+  --border-subtle: rgba(168, 124, 255, 0.17);
+  --card-shadow: 0 18px 44px -16px rgba(0, 0, 0, 0.84), inset 0 1px 0 rgba(46, 230, 214, 0.09);
+  --card-shadow-hover: 0 26px 56px -14px rgba(0, 0, 0, 0.92), -10px 0 40px -12px rgba(255, 107, 157, 0.36), 10px 0 42px -12px rgba(46, 230, 214, 0.36);
+  --glow-core: rgba(46, 230, 214, 0.98);
+  --glow-mid: rgba(168, 124, 255, 0.82);
+  --glow-tail: rgba(255, 107, 157, 0.62);
+  --glow-veil: rgba(168, 124, 255, 0.12);
+}
+
+/* ------------------------------------------------------------------
+ * 苦艾酒黑 · Noir Absinthe（苦艾酸绿 × 国际朱红 × 冰钴蓝）
+ * ------------------------------------------------------------------ */
+.dark[data-palette="absinthe"] {
+  --bg-canvas: #060806;
+  --bg-card: #10130e;
+  --bg-glass: rgba(16, 19, 14, 0.78);
+  --text-primary: #f0f2e6;
+  --text-secondary: #959a88;
+  --accent: #c9f042;
+  --accent-2: #ff5e3a;
+  --accent-3: #6ea8ff;
+  --clash-gradient: linear-gradient(125deg, #c9f042 0%, #ff5e3a 56%, #6ea8ff 100%);
+  --border-subtle: rgba(201, 240, 66, 0.15);
+  --card-shadow: 0 18px 44px -16px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(201, 240, 66, 0.08);
+  --card-shadow-hover: 0 26px 56px -14px rgba(0, 0, 0, 0.92), -10px 0 40px -12px rgba(201, 240, 66, 0.34), 10px 0 42px -12px rgba(255, 94, 58, 0.36);
+  --glow-core: rgba(255, 94, 58, 0.96);
+  --glow-mid: rgba(201, 240, 66, 0.82);
+  --glow-tail: rgba(110, 168, 255, 0.62);
+  --glow-veil: rgba(201, 240, 66, 0.1);
+}
+
+/* ------------------------------------------------------------------
+ * Tailwind 主题映射
+ * next/font 直接在 <html> 上注入 --font-serif / --font-sans / --font-mono，
+ * 因此先清空 Tailwind 内置的 --font-* 命名空间，避免同名变量循环引用，
+ * 再用 @utility 手动声明 font-serif / font-sans / font-mono。
+ * ------------------------------------------------------------------ */
+@theme {
+  --font-*: initial;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --default-font-family: var(--font-sans), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --default-mono-font-family: var(--font-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-card: var(--bg-card);
+  --color-glass: var(--bg-glass);
+  --color-ink: var(--text-primary);
+  --color-muted: var(--text-secondary);
+  --color-accent: var(--accent);
+  --color-subtle: var(--border-subtle);
+
+  --shadow-card: var(--card-shadow);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@utility font-serif {
+  font-family: var(--font-serif), "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", serif;
+}
+
+@utility font-sans {
+  font-family: var(--font-sans), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+@utility font-mono {
+  font-family: var(--font-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility font-script {
+  font-family: var(--font-script), "Snell Roundhand", "Apple Chancery", cursive;
+}
+
+@utility font-display {
+  font-family: var(--font-display-en), var(--font-display-zh), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+/* ------------------------------------------------------------------
+ * Base
+ * ------------------------------------------------------------------ */
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-feature-settings: "kern", "liga", "calt";
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: var(--text-primary);
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border-subtle);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ------------------------------------------------------------------
+ * 墨水晕染 · View Transitions
+ * ThemeProvider 在 <html> 上写入 --ink-x / --ink-y / --ink-r，
+ * 新快照从点击坐标以圆形向全屏扩散，旧快照保持静止。
+ * ------------------------------------------------------------------ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+  animation: ink-spread var(--ink-duration) var(--ink-ease) both;
+}
+
+@keyframes ink-spread {
+  from {
+    clip-path: circle(0px at var(--ink-x, 50%) var(--ink-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--ink-r, 150vmax) at var(--ink-x, 50%) var(--ink-y, 50%));
+  }
+}
+
+/* 不支持 View Transitions 时的平滑回退：短暂开启颜色过渡 */
+html.theme-fallback-transition,
+html.theme-fallback-transition *,
+html.theme-fallback-transition *::before,
+html.theme-fallback-transition *::after {
+  transition:
+    background-color 420ms var(--ink-ease),
+    color 420ms var(--ink-ease),
+    border-color 420ms var(--ink-ease),
+    fill 420ms var(--ink-ease),
+    box-shadow 420ms var(--ink-ease) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * 卡片流光边框 · Directional & Proximity Spotlight Border
+ * ------------------------------------------------------------------ */
+.glow-card {
+  --glow-x: 50%;
+  --glow-y: 50%;
+  --glow-angle: 45deg;
+  --glow-dir: 0;
+  transition:
+    box-shadow 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 300ms ease;
+}
+
+.glow-card__overlay {
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.dark .glow-card__overlay {
+  box-shadow:
+    inset 0 0 0 1px var(--border-subtle),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.glow-card__overlay--inverted {
+  --glow-core: rgba(246, 238, 224, 0.95);
+  --glow-mid: rgba(216, 197, 168, 0.56);
+  --glow-veil: rgba(226, 210, 186, 0.09);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.dark .glow-card__overlay--inverted {
+  --glow-core: rgba(143, 122, 94, 0.92);
+  --glow-mid: rgba(186, 166, 138, 0.5);
+  --glow-veil: rgba(143, 122, 94, 0.08);
+}
+
+.glow-card__veil,
+.glow-card__arc,
+.glow-card__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glow-card__veil {
+  background: radial-gradient(
+    320px circle at var(--glow-x) var(--glow-y),
+    var(--glow-veil),
+    transparent 72%
+  );
+}
+
+.glow-card__arc,
+.glow-card__ring {
+  padding: 1.5px;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.glow-card__arc {
+  background: conic-gradient(
+    from calc(var(--glow-angle) - 80deg) at 50% 50%,
+    transparent 0deg,
+    var(--glow-tail) 26deg,
+    var(--glow-mid) 52deg,
+    var(--glow-core) 80deg,
+    var(--glow-mid) 108deg,
+    var(--glow-tail) 134deg,
+    transparent 162deg
+  );
+}
+
+.glow-card__ring {
+  background: radial-gradient(
+    260px circle at var(--glow-x) var(--glow-y),
+    var(--glow-core) 0%,
+    var(--glow-mid) 40%,
+    var(--glow-tail) 64%,
+    transparent 80%
+  );
+}
+
+@media (hover: hover) {
+  .glow-card:hover {
+    box-shadow: var(--card-shadow-hover);
+  }
+
+  .glow-card:hover > .glow-card__overlay > .glow-card__veil,
+  .glow-card:hover > .glow-card__overlay > .glow-card__ring {
+    opacity: 1;
+  }
+
+  .glow-card:hover > .glow-card__overlay > .glow-card__arc {
+    opacity: var(--glow-dir, 0.75);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-card__veil {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * 杂志排版 · Markdown 正文
+ * ------------------------------------------------------------------ */
+.prose-ink {
+  --prose-measure: 38em;
+  font-size: 16.5px;
+  line-height: 1.95;
+  letter-spacing: 0.012em;
+  color: var(--text-primary);
+  text-align: justify;
+  text-justify: inter-ideograph;
+  hanging-punctuation: allow-end;
+}
+
+.prose-ink > * + * {
+  margin-top: 1.15em;
+}
+
+.prose-ink--dropcap > p:first-child::first-letter {
+  float: left;
+  margin: 0.08em 0.14em 0 0;
+  font-family: var(--font-serif), "Songti SC", serif;
+  font-size: 3.35em;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.prose-ink h2,
+.prose-ink h3 {
+  font-family: var(--font-serif), "Songti SC", serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.prose-ink h2 {
+  margin-top: 2.4em;
+  font-size: 1.42em;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+}
+
+.prose-ink h2::before {
+  content: "";
+  flex: none;
+  width: 1.1em;
+  height: 1.5px;
+  background: var(--accent);
+  transform: translateY(-0.32em);
+}
+
+.prose-ink h3 {
+  margin-top: 2em;
+  font-size: 1.18em;
+}
+
+.prose-ink strong {
+  font-weight: 600;
+  background-image: linear-gradient(transparent 62%, color-mix(in srgb, var(--accent) 18%, transparent) 62%);
+}
+
+.prose-ink em {
+  font-family: var(--font-serif), "Songti SC", serif;
+  font-style: italic;
+}
+
+.prose-ink a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.prose-ink blockquote {
+  position: relative;
+  margin: 2em 0;
+  padding: 0.2em 0 0.2em 1.4em;
+  border-left: 2px solid var(--accent);
+  font-family: var(--font-serif), "Songti SC", serif;
+  font-size: 1.12em;
+  line-height: 1.85;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.prose-ink blockquote p {
+  margin: 0;
+}
+
+.prose-ink ul,
+.prose-ink ol {
+  padding-left: 1.4em;
+}
+
+.prose-ink ul {
+  list-style: none;
+}
+
+.prose-ink ul > li {
+  position: relative;
+}
+
+.prose-ink ul > li::before {
+  content: "";
+  position: absolute;
+  left: -1.05em;
+  top: 0.9em;
+  width: 0.42em;
+  height: 1px;
+  background: var(--accent);
+}
+
+.prose-ink ol {
+  list-style: decimal-leading-zero;
+}
+
+.prose-ink ol > li::marker {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.82em;
+  color: var(--accent);
+}
+
+.prose-ink li + li {
+  margin-top: 0.45em;
+}
+
+.prose-ink hr {
+  margin: 2.6em auto;
+  width: 4em;
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.prose-ink :not(pre) > code {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.86em;
+  padding: 0.15em 0.4em;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+
+.prose-ink pre {
+  overflow-x: auto;
+  padding: 1.15em 1.3em;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--text-primary) 4%, var(--bg-card));
+  font-family: var(--font-mono), monospace;
+  font-size: 0.84em;
+  line-height: 1.75;
+  text-align: left;
+}
+
+.prose-ink table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+
+.prose-ink th,
+.prose-ink td {
+  padding: 0.6em 0.8em;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+}
+
+.prose-ink .katex-display {
+  margin: 1.8em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* 代码高亮：暖纸炭墨配色 */
+.prose-ink .hljs-comment,
+.prose-ink .hljs-quote {
+  color: var(--text-secondary);
+  font-style: italic;
+}
+.prose-ink .hljs-keyword,
+.prose-ink .hljs-selector-tag,
+.prose-ink .hljs-built_in {
+  color: var(--accent);
+}
+.prose-ink .hljs-string,
+.prose-ink .hljs-attr,
+.prose-ink .hljs-attribute {
+  color: #6b8f4e;
+}
+.dark .prose-ink .hljs-string,
+.dark .prose-ink .hljs-attr,
+.dark .prose-ink .hljs-attribute {
+  color: #a3c585;
+}
+.prose-ink .hljs-number,
+.prose-ink .hljs-literal,
+.prose-ink .hljs-selector-class {
+  color: #b07d2b;
+}
+.dark .prose-ink .hljs-number,
+.dark .prose-ink .hljs-literal,
+.dark .prose-ink .hljs-selector-class {
+  color: #e0b062;
+}
+.prose-ink .hljs-title,
+.prose-ink .hljs-function,
+.prose-ink .hljs-property {
+  color: #5b6f94;
+}
+.dark .prose-ink .hljs-title,
+.dark .prose-ink .hljs-function,
+.dark .prose-ink .hljs-property {
+  color: #93a9d4;
+}
+
+/* ------------------------------------------------------------------
+ * Lenis
+ * ------------------------------------------------------------------ */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+
+.lenis [data-lenis-prevent],
+.lenis [data-lenis-prevent-wheel],
+.lenis [data-lenis-prevent-touch] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------
+ * 液态玻璃滑动系统 (Apple Liquid Glass · Optical Crystal & Glide)
+ * ------------------------------------------------------------------ */
+
+/* 液态玻璃容器（导航坞 / 筛选胶囊 / 悬浮栏） */
+.liquid-glass-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(248, 246, 242, 0.54) 100%
+  );
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(28, 25, 23, 0.08);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -0.5px 0 rgba(28, 25, 23, 0.04),
+    0 12px 32px rgba(28, 25, 23, 0.07);
+}
+
+.dark .liquid-glass-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.065) 0%,
+    rgba(14, 14, 19, 0.56) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.35),
+    0 18px 46px rgba(0, 0, 0, 0.52);
+}
+
+/* 视频 / 深色画布上的光学水晶胶囊（极细高光、无生硬白框） */
+.liquid-glass-surface--dark {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 24, 30, 0.42) 0%,
+    rgba(10, 10, 14, 0.58) 100%
+  );
+  backdrop-filter: blur(36px) saturate(185%) brightness(1.04);
+  -webkit-backdrop-filter: blur(36px) saturate(185%) brightness(1.04);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.45),
+    0 20px 56px -8px rgba(0, 0, 0, 0.65),
+    0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+/* 滑动液态玻璃透镜（浅色 / 深色通用） */
+.liquid-glass-lens {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(246, 244, 239, 0.78) 100%
+  );
+  backdrop-filter: blur(16px) saturate(190%);
+  -webkit-backdrop-filter: blur(16px) saturate(190%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -0.5px 0 rgba(28, 25, 23, 0.06),
+    0 4px 14px rgba(28, 25, 23, 0.08),
+    0 0 0 0.5px rgba(28, 25, 23, 0.06);
+}
+
+.dark .liquid-glass-lens {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.06) 55%,
+    rgba(255, 255, 255, 0.03) 100%
+  );
+  box-shadow:
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -0.5px 0 rgba(216, 197, 168, 0.24),
+    0 6px 20px rgba(0, 0, 0, 0.36),
+    0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+
+/* 视频画布专用滑动水晶透镜：晶莹通透、顶部细弧反光、无塑料厚边 */
+.liquid-glass-lens--dark {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.09) 48%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  backdrop-filter: blur(18px) saturate(210%) brightness(1.12);
+  -webkit-backdrop-filter: blur(18px) saturate(210%) brightness(1.12);
+  box-shadow:
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.1),
+    0 8px 24px rgba(0, 0, 0, 0.35),
+    0 0 0 0.5px rgba(255, 255, 255, 0.14);
+}
+
+/* 独立液态玻璃按钮（克制扫光与弹性微压） */
+.liquid-glass-btn {
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms ease,
+    background-color 280ms ease,
+    color 220ms ease;
+}
+
+.liquid-glass-btn::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    112deg,
+    transparent 28%,
+    rgba(255, 255, 255, 0.28) 49%,
+    rgba(255, 255, 255, 0.05) 60%,
+    transparent 74%
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  transition: transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.liquid-glass-btn:hover::after {
+  transform: translateX(140%) skewX(-18deg);
+}
+
+.liquid-glass-btn:active {
+  transform: scale(0.96);
+}
+
+/* 全站所有按钮统一使用醒目有力的展示黑体 + 轻柔液态弹性触感（不裁切 layoutId 滑块与 Tooltip） */
+button {
+  font-family: var(--font-display-en), var(--font-display-zh), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+button:not(:disabled) {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 280ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-glass-btn::after {
+    display: none;
+  }
+  button:not(:disabled):active,
+  .liquid-glass-btn:active {
+    transform: none;
+  }
 }

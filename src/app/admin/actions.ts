@@ -1,0 +1,365 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import type {
+  AspectRatio,
+  DbCardType,
+  DbCoverTemplate,
+  DbEntry,
+  EntryStatus,
+  FavoriteTrack,
+} from "@/lib/types";
+
+async function requireAdmin() {
+  const supabase = await createClient();
+  if (!supabase) {
+    return { error: "尚未配置 Supabase 环境变量。", supabase: null };
+  }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "登录态已失效，请重新登录。", supabase: null };
+  }
+  return { error: null, supabase };
+}
+
+export async function toggleEntryStatusAction(id: string, nextStatus: EntryStatus) {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error };
+
+  const updates: Record<string, unknown> = { status: nextStatus };
+  if (nextStatus === "published") {
+    updates.published_at = new Date().toISOString();
+  }
+
+  const { data, error: dbError } = await supabase
+    .from("entries")
+    .update(updates)
+    .eq("id", id)
+    .select("slug")
+    .single();
+
+  if (dbError) return { error: dbError.message };
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  if (data?.slug) revalidatePath(`/entry/${data.slug}`);
+  return { error: null };
+}
+
+export async function toggleEntryPinAction(id: string, isPinned: boolean) {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error };
+
+  const { error: dbError } = await supabase
+    .from("entries")
+    .update({ is_pinned: isPinned })
+    .eq("id", id);
+
+  if (dbError) return { error: dbError.message };
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return { error: null };
+}
+
+export async function deleteEntryAction(id: string) {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error };
+
+  const { data, error: dbError } = await supabase
+    .from("entries")
+    .delete()
+    .eq("id", id)
+    .select("slug")
+    .single();
+
+  if (dbError) return { error: dbError.message };
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  if (data?.slug) revalidatePath(`/entry/${data.slug}`);
+  return { error: null };
+}
+
+export interface SaveEntryInput {
+  id?: string;
+  slug: string;
+  card_type: DbCardType;
+  aspect_ratio: AspectRatio;
+  title: string | null;
+  excerpt: string | null;
+  content_md: string;
+  cover_url: string | null;
+  cover_template: DbCoverTemplate;
+  tags: string[];
+  meta: Record<string, unknown>;
+  status: EntryStatus;
+  is_pinned: boolean;
+}
+
+export async function saveEntryAction(
+  input: SaveEntryInput,
+): Promise<{ data?: DbEntry; error?: string }> {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error: error ?? "未授权" };
+
+  const cleanSlug = input.slug
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fa5-_]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  if (!cleanSlug) {
+    return { error: "请填写有效的 URL slug。" };
+  }
+
+  const row = {
+    slug: cleanSlug,
+    card_type: input.card_type,
+    aspect_ratio: input.aspect_ratio,
+    title: input.title?.trim() || null,
+    excerpt: input.excerpt?.trim() || null,
+    content_md: input.content_md,
+    cover_url: input.cover_url?.trim() || null,
+    cover_template: input.cover_template,
+    tags: input.tags,
+    meta: input.meta,
+    status: input.status,
+    is_pinned: input.is_pinned,
+    ...(input.status === "published" ? { published_at: new Date().toISOString() } : {}),
+  };
+
+  if (input.id) {
+    const { data, error: dbError } = await supabase
+      .from("entries")
+      .update(row)
+      .eq("id", input.id)
+      .select("*")
+      .single<DbEntry>();
+
+    if (dbError) return { error: dbError.message };
+
+    revalidatePath("/");
+    revalidatePath("/admin");
+    revalidatePath(`/entry/${data.slug}`);
+    return { data };
+  }
+
+  const { data, error: dbError } = await supabase
+    .from("entries")
+    .insert(row)
+    .select("*")
+    .single<DbEntry>();
+
+  if (dbError) return { error: dbError.message };
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  revalidatePath(`/entry/${data.slug}`);
+  return { data };
+}
+
+export interface SaveProfileInput {
+  display_name: string;
+  monogram: string;
+  slogan: string;
+  bio: string;
+  avatar_url: string | null;
+  portrait_url: string | null;
+  live_status: string;
+  location: string;
+  social_links: { label: string; url: string }[];
+  start_here_config: {
+    title: string;
+    subtitle: string;
+    featured_slugs: string[];
+    hero_backdrop_url?: string;
+    gallery_banner_url?: string;
+    gallery_banner_title?: string;
+    gallery_banner_subtitle?: string;
+    section_banners?: Partial<
+      Record<
+        string,
+        {
+          heading?: string;
+          eyebrow?: string;
+          image_url?: string;
+          title?: string;
+          subtitle?: string;
+        }
+      >
+    >;
+    now_items?: { title: string; detail: string }[];
+    uses_items?: { name: string; category: string; note: string }[];
+    friend_links?: { name: string; url: string; note?: string }[];
+    portal_headline?: string;
+    portal_video_url?: string;
+    portal_section_videos?: Partial<Record<string, string>>;
+  };
+}
+
+export async function saveProfileAction(input: SaveProfileInput): Promise<{ error?: string }> {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error: error ?? "未授权" };
+
+  const { error: dbError } = await supabase.from("site_profile").upsert(
+    {
+      id: 1,
+      display_name: input.display_name.trim() || "Your Name",
+      monogram: input.monogram.trim() || "墨",
+      slogan: input.slogan.trim(),
+      bio: input.bio.trim(),
+      avatar_url: input.avatar_url?.trim() || null,
+      portrait_url: input.portrait_url?.trim() || null,
+      live_status: input.live_status.trim(),
+      location: input.location.trim() || "Beijing",
+      social_links: input.social_links,
+      start_here_config: input.start_here_config,
+    },
+    { onConflict: "id" },
+  );
+
+  if (dbError) return { error: dbError.message };
+
+  revalidatePath("/");
+  revalidatePath("/archive");
+  revalidatePath("/now");
+  revalidatePath("/admin/profile");
+  return {};
+}
+
+export async function toggleReactionApprovalAction(id: string, isApproved: boolean) {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error };
+
+  const { data, error: dbError } = await supabase
+    .from("entry_reactions")
+    .update({ is_approved: isApproved })
+    .eq("id", id)
+    .select("entry_slug")
+    .single();
+
+  if (dbError) return { error: dbError.message };
+
+  revalidatePath("/admin/interactions");
+  if (data?.entry_slug) revalidatePath(`/entry/${data.entry_slug}`);
+  return { error: null };
+}
+
+export async function deleteReactionAction(id: string) {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error };
+
+  const { data, error: dbError } = await supabase
+    .from("entry_reactions")
+    .delete()
+    .eq("id", id)
+    .select("entry_slug")
+    .single();
+
+  if (dbError) return { error: dbError.message };
+
+  revalidatePath("/admin/interactions");
+  if (data?.entry_slug) revalidatePath(`/entry/${data.entry_slug}`);
+  return { error: null };
+}
+
+export interface SaveTrackInput {
+  id?: string;
+  title: string;
+  artist: string;
+  album?: string | null;
+  cover_url?: string | null;
+  audio_url?: string | null;
+  external_url?: string | null;
+  mood?: string | null;
+  note?: string | null;
+  is_pinned?: boolean;
+}
+
+export async function saveTrackAction(
+  input: SaveTrackInput,
+): Promise<{ data?: FavoriteTrack; error?: string }> {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error: error ?? "未授权" };
+
+  if (!input.title.trim() || !input.artist.trim()) {
+    return { error: "请填写歌名与歌手。" };
+  }
+
+  const row = {
+    title: input.title.trim(),
+    artist: input.artist.trim(),
+    album: input.album?.trim() || null,
+    cover_url: input.cover_url?.trim() || null,
+    audio_url: input.audio_url?.trim() || null,
+    external_url: input.external_url?.trim() || null,
+    mood: input.mood?.trim() || null,
+    note: input.note?.trim() || null,
+    is_pinned: Boolean(input.is_pinned),
+  };
+
+  if (input.id) {
+    const { data, error: dbError } = await supabase
+      .from("favorite_tracks")
+      .update(row)
+      .eq("id", input.id)
+      .select("*")
+      .single<FavoriteTrack>();
+
+    if (dbError) return { error: dbError.message };
+    revalidatePath("/");
+    revalidatePath("/admin/music");
+    return { data };
+  }
+
+  const { data, error: dbError } = await supabase
+    .from("favorite_tracks")
+    .insert(row)
+    .select("*")
+    .single<FavoriteTrack>();
+
+  if (dbError) return { error: dbError.message };
+  revalidatePath("/");
+  revalidatePath("/admin/music");
+  return { data };
+}
+
+export async function toggleTrackPinAction(id: string, isPinned: boolean) {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error };
+
+  const { error: dbError } = await supabase
+    .from("favorite_tracks")
+    .update({ is_pinned: isPinned })
+    .eq("id", id);
+
+  if (dbError) return { error: dbError.message };
+  revalidatePath("/");
+  revalidatePath("/admin/music");
+  return { error: null };
+}
+
+export async function deleteTrackAction(id: string) {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error };
+
+  const { error: dbError } = await supabase.from("favorite_tracks").delete().eq("id", id);
+  if (dbError) return { error: dbError.message };
+
+  revalidatePath("/");
+  revalidatePath("/admin/music");
+  return { error: null };
+}
+
+export async function signOutAction() {
+  const supabase = await createClient();
+  if (supabase) {
+    await supabase.auth.signOut();
+  }
+  redirect("/login");
+}
