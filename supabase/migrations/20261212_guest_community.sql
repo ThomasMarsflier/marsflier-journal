@@ -103,3 +103,11 @@ create policy "Admin manages reactions"
 on public.entry_reactions for all
 using ((auth.jwt() ->> 'email') = 'ye970314@outlook.com')
 with check ((auth.jwt() ->> 'email') = 'ye970314@outlook.com');
+
+-- 5. 授予 anon 与 authenticated 角色表级操作权限（RLS 策略会在行级严格兜底）
+grant usage on schema public to anon, authenticated;
+grant select on public.guest_profiles to anon, authenticated;
+grant insert, update on public.guest_profiles to authenticated;
+grant select on public.guest_posts to anon, authenticated;
+grant insert, update, delete on public.guest_posts to authenticated;
+notify pgrst, 'reload schema';

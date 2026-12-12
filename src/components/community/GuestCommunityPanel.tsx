@@ -25,8 +25,18 @@ import { EntryEngagement } from "@/components/entry/EntryEngagement";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
 import { EASE, formatDate } from "@/lib/motion";
+import { createClient } from "@/lib/supabase/client";
 import type { Entry } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+function toBase64Url(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
 
 const POST_CATEGORIES = ["随想", "摄影", "笔记", "书影音", "灵感"] as const;
 
@@ -88,6 +98,7 @@ export function GuestCommunityPanel({
   const [editBanner, setEditBanner] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingField, setUploadingField] = useState<"avatar" | "banner" | "post" | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // 发帖编辑器状态
@@ -220,12 +231,41 @@ export function GuestCommunityPanel({
     setEditBio(base.bio);
     setEditAvatar(base.avatar_url);
     setEditBanner(base.banner_url || PRESET_BANNERS[0].value);
+    setUploadError(null);
     setEditOpen(true);
   };
 
   const uploadImage = async (file: File, kind: "avatar" | "banner" | "post"): Promise<string | null> => {
     setUploadingField(kind);
+    setUploadError(null);
     try {
+      // 1. 优先浏览器直传 Supabase Storage（绕开云函数 4MB 请求体上限，原图直传不丢色域）
+      const supabase = createClient();
+      if (supabase && user) {
+        const ext =
+          (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+        const path = `guests/${user.id}/${kind}-${Date.now()}.${ext}`;
+        const { error: directErr } = await supabase.storage.from("media").upload(path, file, {
+          contentType: file.type || "image/jpeg",
+          upsert: true,
+          cacheControl: "31536000",
+        });
+        if (!directErr) {
+          const { data: pub } = supabase.storage.from("media").getPublicUrl(path);
+          if (pub?.publicUrl) {
+            return `/api/media-proxy/${toBase64Url(pub.publicUrl)}`;
+          }
+        }
+      }
+
+      // 2. 兜底走服务端中转（适合 4MB 以内图片或国内网络直连 Supabase 受限时）
+      if (file.size > 4 * 1024 * 1024) {
+        const msg = "图片较大（超过 4MB）且直传失败，请换一张小一点的图片或稍后重试。";
+        setUploadError(msg);
+        notify(msg);
+        return null;
+      }
+
       const fd = new FormData();
       fd.append("file", file);
       fd.append("kind", kind);
@@ -233,14 +273,18 @@ export function GuestCommunityPanel({
         method: "POST",
         body: fd,
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.url) {
-        notify(data.error || "图片上传失败，请重试");
+        const msg = data.error || `图片上传失败 (${res.status})，请重试`;
+        setUploadError(msg);
+        notify(msg);
         return null;
       }
       return data.url as string;
     } catch {
-      notify("图片上传网络异常");
+      const msg = "图片上传中断（可能是文件过大或网络波动），请重试";
+      setUploadError(msg);
+      notify(msg);
       return null;
     } finally {
       setUploadingField(null);
@@ -1023,6 +1067,12 @@ export function GuestCommunityPanel({
                 </label>
               </div>
 
+              {uploadError && (
+                <p className="mt-4 rounded-[12px] border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-[12px] text-red-500">
+                  {uploadError}
+                </p>
+              )}
+
               <div className="mt-6 flex items-center justify-end gap-2.5 border-t border-subtle pt-4">
                 <button
                   type="button"
@@ -1056,7 +1106,7 @@ export function GuestCommunityPanel({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
-            className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border border-accent/40 bg-card/95 px-5 py-2 text-[13px] text-ink shadow-xl backdrop-blur-xl"
+            className="fixed bottom-6 left-1/2 z-[70] -translate-x-1/2 rounded-full border border-accent/40 bg-card/95 px-5 py-2 text-[13px] text-ink shadow-xl backdrop-blur-xl"
           >
             {toast}
           </motion.div>
