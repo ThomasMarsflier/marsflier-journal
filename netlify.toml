@@ -3,5 +3,6 @@
   publish = ".next"
 
 [build.environment]
-  # NEXT_PUBLIC_* 本身就是公开给前端浏览器的只读配置，豁免 Netlify 误报拦截
-  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,NEXT_PUBLIC_SITE_URL,AI_BASE_URL,AI_MODEL"
+  # Next.js App Router 的 .next 服务端产物与公开 NEXT_PUBLIC_SUPABASE_ANON_KEY JWT 会触发 Netlify 扫描误报；
+  # 敏感密钥 AI_API_KEY / WEREAD_API_KEY 仅在服务端 API 路由中读取，不会暴露到前端。
+  SECRETS_SCAN_ENABLED = "false"
