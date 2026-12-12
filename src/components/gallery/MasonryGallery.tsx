@@ -1,7 +1,18 @@
 "use client";
 
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
-import { ArrowUp, Columns2, Feather, Film, MessageSquareText, Search, Shuffle } from "lucide-react";
+import {
+  ArrowUp,
+  Columns2,
+  Dices,
+  Feather,
+  Film,
+  GripVertical,
+  MessageSquareText,
+  RotateCcw,
+  Search,
+  Shuffle,
+} from "lucide-react";
 import Link from "next/link";
 import { useLenis } from "lenis/react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -83,8 +94,11 @@ export function MasonryGallery({
   const baseColCount = useColumnCount();
   const gridRef = useRef<HTMLDivElement>(null);
   const [density, setDensity] = useState<GalleryDensity>(4);
+  const [customOrders, setCustomOrders] = useState<Record<string, string[]>>({});
+  const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
 
-  // 读取持久化的画廊缩放列数偏好
+  // 读取持久化的画廊缩放列数 & 访客自定义卡片排列顺序
   useEffect(() => {
     const id = window.setTimeout(() => {
       try {
@@ -92,12 +106,36 @@ export function MasonryGallery({
         if (raw === 2 || raw === 3 || raw === 4 || raw === 5 || raw === 6) {
           setDensity(raw);
         }
+        const savedOrder = window.localStorage.getItem("marsflier:gallery-card-order");
+        if (savedOrder) {
+          const parsed = JSON.parse(savedOrder) as unknown;
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            setCustomOrders(parsed as Record<string, string[]>);
+          }
+        }
       } catch {
         /* ignore */
       }
     }, 0);
     return () => window.clearTimeout(id);
   }, []);
+
+  const persistOrderForFilter = (targetFilter: string, nextKeys: string[] | null) => {
+    setCustomOrders((prev) => {
+      const next = { ...prev };
+      if (nextKeys) {
+        next[targetFilter] = nextKeys;
+      } else {
+        delete next[targetFilter];
+      }
+      try {
+        window.localStorage.setItem("marsflier:gallery-card-order", JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
 
   const handleDensityChange = (next: GalleryDensity) => {
     setDensity(next);
@@ -230,13 +268,34 @@ export function MasonryGallery({
       items.push(curatedExtras[eIdx++]);
     }
 
+    // 应用当前访客的自由拖拽/洗牌排列顺序（按板块独立保存在本地）
+    const savedKeys = customOrders[filter];
+    let ordered = items;
+    if (savedKeys && savedKeys.length > 0) {
+      const byKey = new Map(items.map((it) => [it.key, it]));
+      const arranged: GalleryItem[] = [];
+      for (const k of savedKeys) {
+        const found = byKey.get(k);
+        if (found) {
+          arranged.push(found);
+          byKey.delete(k);
+        }
+      }
+      // 新发布/未记录的卡片自然补在后面
+      for (const rest of byKey.values()) {
+        arranged.push(rest);
+      }
+      ordered = arranged;
+    }
+
     const cols: GalleryItem[][] = Array.from({ length: colCount }, () => []);
-    items.forEach((item, index) => {
+    ordered.forEach((item, index) => {
       cols[index % colCount].push(item);
     });
-    return cols;
+    return { cols, orderedKeys: ordered.map((it) => it.key) };
   }, [
     colCount,
+    customOrders,
     entries,
     filter,
     issueMap,
@@ -244,6 +303,31 @@ export function MasonryGallery({
     wereadBooksForAll,
     wereadReadTimeMap,
   ]);
+
+  const columnsList = columns.cols;
+  const orderedKeys = columns.orderedKeys;
+  const hasCustomOrder = Boolean(customOrders[filter]?.length);
+
+  const handleDropCard = (sourceKey: string, targetKey: string) => {
+    if (!sourceKey || !targetKey || sourceKey === targetKey) return;
+    const keys = [...orderedKeys];
+    const fromIdx = keys.indexOf(sourceKey);
+    const toIdx = keys.indexOf(targetKey);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const [moved] = keys.splice(fromIdx, 1);
+    keys.splice(toIdx, 0, moved);
+    persistOrderForFilter(filter, keys);
+  };
+
+  const handleShuffleCards = () => {
+    if (orderedKeys.length <= 1) return;
+    const keys = [...orderedKeys];
+    for (let i = keys.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [keys[i], keys[j]] = [keys[j], keys[i]];
+    }
+    persistOrderForFilter(filter, keys);
+  };
 
   // 第 3 屏从第 2 屏视频画布上升起时的无缝建筑级弧度与折射光晕过渡
   const { scrollYProgress: riseProgress } = useScroll({
@@ -349,6 +433,31 @@ export function MasonryGallery({
                 <Columns2 className="size-3.5 text-accent" strokeWidth={1.7} />
                 <span>{colCount >= 2 ? "2列" : "1列"}</span>
               </button>
+            )}
+
+            {(filter === "all" || isContentCollection(filter)) && orderedKeys.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleShuffleCards}
+                  title="把当前画廊卡片随机洗牌重排（也可以直接按住任意卡片拖拽换位）"
+                  className="liquid-glass-surface liquid-glass-btn group inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12.5px] text-muted hover:border-accent/45 hover:text-ink"
+                >
+                  <Dices className="size-3.5 text-accent transition-transform duration-300 group-hover:rotate-12" strokeWidth={1.7} />
+                  <span>自由洗牌</span>
+                </button>
+                {hasCustomOrder && (
+                  <button
+                    type="button"
+                    onClick={() => persistOrderForFilter(filter, null)}
+                    title="恢复创作者默认画廊排列顺序"
+                    className="liquid-glass-surface liquid-glass-btn inline-flex items-center gap-1.5 rounded-full border-accent/40 px-3 py-2 text-[12px] text-accent hover:bg-accent hover:text-[#171412]"
+                  >
+                    <RotateCcw className="size-3" strokeWidth={1.8} />
+                    <span>恢复排列</span>
+                  </button>
+                )}
+              </>
             )}
 
             {filter === "photo" && isAdmin && (
@@ -758,7 +867,7 @@ export function MasonryGallery({
               className={cn("grid", gridGapCls)}
               style={{ gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))` }}
             >
-              {columns.map((colItems, colIndex) => {
+              {columnsList.map((colItems, colIndex) => {
                 const isEvenCol = colIndex % 2 === 1 && colCount >= 2;
                 return (
                   <motion.div
@@ -766,51 +875,99 @@ export function MasonryGallery({
                     style={isEvenCol && baseColCount >= 4 ? { y: evenY } : undefined}
                     className={cn("flex flex-col", gridGapCls, isEvenCol && (colCount >= 5 ? "sm:mt-3" : "sm:mt-5"))}
                   >
-                    {colItems.map((item, rowIndex) => (
-                      <CardFlyIn
-                        key={item.key}
-                        colIndex={colIndex}
-                        rowIndex={rowIndex}
-                        colCount={colCount}
-                      >
-                        {item.kind === "start-here" ? (
-                          <StartHereCard
-                            intro={profile.start_here.intro}
-                            featuredEntries={featuredEntries}
-                            onSelectEntry={onSelectEntry}
-                          />
-                        ) : item.kind === "weread-book" ? (
-                          <BookCard
-                            book={item.book}
-                            readTimeSeconds={item.readTimeSeconds}
-                            showSourceBadge
-                            onOpenNotes={setActiveWeReadBook}
-                          />
-                        ) : item.kind === "music-track" ? (
-                          <MusicTrackCard
-                            track={item.track}
-                            isCurrent={playingTrackId === item.track.id}
-                            isPlaying={isTrackPlaying}
-                            onSelect={handleSelectInlineTrack}
-                          />
-                        ) : (
-                          <EntryCard
-                            entry={item.entry}
-                            issueNumber={item.issueNumber}
-                            onSelect={(selected) => {
-                              if (filter === "photo" && selected.type === "photo") {
-                                const idx = photoEntries.findIndex((p) => p.id === selected.id);
-                                if (idx >= 0) {
-                                  setLightboxIndex(idx);
-                                  return;
-                                }
-                              }
-                              onSelectEntry(selected);
-                            }}
-                          />
-                        )}
-                      </CardFlyIn>
-                    ))}
+                    {colItems.map((item, rowIndex) => {
+                      const isDragging = draggingKey === item.key;
+                      const isDragOver = dragOverKey === item.key && draggingKey !== item.key;
+                      return (
+                        <motion.div
+                          key={item.key}
+                          layout
+                          transition={{ type: "spring", stiffness: 320, damping: 28 }}
+                          draggable
+                          onDragStart={(e) => {
+                            const ev = e as unknown as React.DragEvent;
+                            ev.dataTransfer?.setData("text/plain", item.key);
+                            if (ev.dataTransfer) ev.dataTransfer.effectAllowed = "move";
+                            setDraggingKey(item.key);
+                          }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            if (dragOverKey !== item.key) setDragOverKey(item.key);
+                          }}
+                          onDragLeave={() => {
+                            setDragOverKey((prev) => (prev === item.key ? null : prev));
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            const source =
+                              draggingKey || e.dataTransfer?.getData("text/plain") || "";
+                            handleDropCard(source, item.key);
+                            setDraggingKey(null);
+                            setDragOverKey(null);
+                          }}
+                          onDragEnd={() => {
+                            setDraggingKey(null);
+                            setDragOverKey(null);
+                          }}
+                          className={cn(
+                            "group/drag relative cursor-grab rounded-[22px] transition-all active:cursor-grabbing",
+                            isDragging && "scale-[0.97] opacity-45",
+                            isDragOver && "scale-[0.985] ring-2 ring-accent ring-offset-2 ring-offset-canvas",
+                          )}
+                        >
+                          {/* 悬停轻现的拖拽把手提示 */}
+                          <span
+                            aria-hidden
+                            className="pointer-events-none absolute right-2.5 top-2.5 z-20 inline-flex items-center gap-0.5 rounded-full border border-white/15 bg-black/45 px-2 py-0.5 font-mono text-[9.5px] text-white/90 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover/drag:opacity-100"
+                          >
+                            <GripVertical className="size-3" />
+                            <span>拖动</span>
+                          </span>
+                          <CardFlyIn
+                            colIndex={colIndex}
+                            rowIndex={rowIndex}
+                            colCount={colCount}
+                          >
+                            {item.kind === "start-here" ? (
+                              <StartHereCard
+                                intro={profile.start_here.intro}
+                                featuredEntries={featuredEntries}
+                                onSelectEntry={onSelectEntry}
+                              />
+                            ) : item.kind === "weread-book" ? (
+                              <BookCard
+                                book={item.book}
+                                readTimeSeconds={item.readTimeSeconds}
+                                showSourceBadge
+                                onOpenNotes={setActiveWeReadBook}
+                              />
+                            ) : item.kind === "music-track" ? (
+                              <MusicTrackCard
+                                track={item.track}
+                                isCurrent={playingTrackId === item.track.id}
+                                isPlaying={isTrackPlaying}
+                                onSelect={handleSelectInlineTrack}
+                              />
+                            ) : (
+                              <EntryCard
+                                entry={item.entry}
+                                issueNumber={item.issueNumber}
+                                onSelect={(selected) => {
+                                  if (filter === "photo" && selected.type === "photo") {
+                                    const idx = photoEntries.findIndex((p) => p.id === selected.id);
+                                    if (idx >= 0) {
+                                      setLightboxIndex(idx);
+                                      return;
+                                    }
+                                  }
+                                  onSelectEntry(selected);
+                                }}
+                              />
+                            )}
+                          </CardFlyIn>
+                        </motion.div>
+                      );
+                    })}
                   </motion.div>
                 );
               })}
