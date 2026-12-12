@@ -274,39 +274,45 @@ function MediaCardBody({ entry }: { entry: MediaEntry }) {
   const aspectCls = getAspectClass(entry.aspect_ratio, "3:4");
 
   return (
-    <div className={cn("relative w-full overflow-hidden", aspectCls)}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={entry.cover_url}
-        alt={entry.title}
-        className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-      />
+    <div className="flex w-full flex-col overflow-hidden bg-card">
+      {/* 上半区：完整无遮挡海报画面（绝不用文字遮盖人物与构图） */}
+      <div className={cn("relative w-full overflow-hidden bg-canvas/40", aspectCls)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={entry.cover_url}
+          alt={entry.title}
+          className="size-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+        />
 
-      {/* 顶部类型角标 */}
-      <div className="absolute left-3.5 top-3.5 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 text-[11px] text-white/90 backdrop-blur-md">
-        <KindIcon className="size-3.5" strokeWidth={1.6} />
-        <span className="font-serif tracking-widest">{meta.label}</span>
+        {/* 顶部轻量类型角标 */}
+        <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-white/18 bg-black/45 px-2.5 py-1 text-[10.5px] text-white/95 backdrop-blur-md">
+          <KindIcon className="size-3" strokeWidth={1.6} />
+          <span className="font-serif tracking-widest">{meta.label}</span>
+        </div>
       </div>
 
-      {/* 底部半透明磨砂星级与一句话锐评 */}
-      <div className="absolute inset-x-0 bottom-0 border-t border-white/12 bg-[#161412]/65 p-4 text-[#F6F4EF] backdrop-blur-xl">
+      {/* 下半区：独立杂志信息铭牌（不遮挡海报、完整显示片名与评分） */}
+      <div className="border-t border-subtle bg-card p-3.5 text-ink sm:p-4">
         <div className="flex items-center justify-between gap-2">
           <RatingStars rating={entry.rating} />
-          <span className="font-mono text-[11px] tracking-wider text-white/75">
+          <span className="font-mono text-[11px] font-medium tracking-wider text-muted">
             {entry.rating.toFixed(1)}
           </span>
         </div>
 
-        <div className="mt-2 flex items-baseline gap-2">
-          <h3 className="truncate font-serif text-[17px] font-semibold tracking-wide">
-            {entry.title}
-          </h3>
-          <span className="shrink-0 text-[11.5px] text-white/65">{entry.creator}</span>
-        </div>
+        <h3 className="mt-2 line-clamp-2 font-serif text-[15.5px] font-bold leading-snug tracking-wide text-ink sm:text-[16.5px]">
+          {entry.title}
+        </h3>
 
-        <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-white/85">
-          {entry.verdict}
-        </p>
+        {entry.creator && (
+          <p className="mt-0.5 truncate font-mono text-[11px] text-muted">{entry.creator}</p>
+        )}
+
+        {entry.verdict && (
+          <p className="mt-2 line-clamp-2 text-[12px] leading-5 text-muted/90">
+            {entry.verdict}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -319,13 +325,13 @@ export function RatingStars({ rating }: { rating: number }) {
         const fill = Math.max(0, Math.min(1, rating - (index - 1)));
         return (
           <span key={index} className="relative inline-block size-3.5">
-            <Star className="size-3.5 text-white/25" strokeWidth={1.5} />
+            <Star className="size-3.5 text-muted/30" strokeWidth={1.5} />
             {fill > 0 && (
               <span
                 className="absolute inset-y-0 left-0 overflow-hidden"
                 style={{ width: `${fill * 100}%` }}
               >
-                <Star className="size-3.5 fill-[#E07A5F] text-[#E07A5F]" strokeWidth={1.5} />
+                <Star className="size-3.5 fill-accent text-accent" strokeWidth={1.5} />
               </span>
             )}
           </span>

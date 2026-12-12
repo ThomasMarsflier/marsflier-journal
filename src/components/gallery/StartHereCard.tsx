@@ -19,7 +19,7 @@ export function StartHereCard({ intro, featuredEntries, onSelectEntry }: StartHe
       onPointerMove={handleGlowPointerMove}
       whileHover={{ y: -4 }}
       transition={{ duration: 0.45, ease: EASE }}
-      className="glow-card group relative flex aspect-square flex-col justify-between overflow-hidden rounded-[20px] bg-ink p-6 text-canvas shadow-card sm:p-7"
+      className="glow-card group relative flex flex-col justify-between gap-4 overflow-hidden rounded-[20px] bg-ink p-4 text-canvas shadow-card sm:min-h-[300px] sm:gap-5 sm:p-7"
     >
       <GlowBorder variant="inverted" />
       {/* 极淡的陶土红角标晕染 */}
@@ -29,22 +29,26 @@ export function StartHereCard({ intro, featuredEntries, onSelectEntry }: StartHe
       />
 
       {/* 顶部标识行 */}
-      <div className="relative flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="size-2 rounded-full bg-accent" />
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.26em] opacity-75">
+      <div className="relative flex items-center justify-between gap-2 whitespace-nowrap">
+        <div className="flex items-center gap-1.5">
+          <span className="size-2 shrink-0 rounded-full bg-accent" />
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.2em] opacity-80 sm:text-[10.5px] sm:tracking-[0.26em]">
             Start Here
           </span>
         </div>
-        <span className="font-mono text-[10px] tracking-[0.2em] opacity-45">00 / 导览</span>
+        <span className="shrink-0 font-mono text-[9.5px] tracking-[0.14em] opacity-50 sm:text-[10px] sm:tracking-[0.2em]">
+          00 / 导览
+        </span>
       </div>
 
       {/* 主标题与引导语 */}
-      <div className="relative my-auto py-2">
-        <h3 className="font-serif text-[26px] font-bold leading-tight tracking-wide sm:text-[28px]">
+      <div className="relative my-auto py-1">
+        <h3 className="font-serif text-[22px] font-bold leading-tight tracking-wide sm:text-[28px]">
           认识我<span className="text-accent">.</span>
         </h3>
-        <p className="mt-2.5 line-clamp-3 text-[13.5px] leading-6 opacity-75">{intro}</p>
+        <p className="mt-2 line-clamp-3 text-[12.5px] leading-5 opacity-78 sm:mt-2.5 sm:text-[13.5px] sm:leading-6">
+          {intro}
+        </p>
       </div>
 
       {/* 3 篇精选代表作直达 */}
