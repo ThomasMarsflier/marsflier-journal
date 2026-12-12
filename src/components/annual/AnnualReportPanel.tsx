@@ -6,6 +6,7 @@ import { BookOpen, Disc3, Download, Feather, Loader2, Sparkles } from "lucide-re
 import { useMemo, useRef, useState } from "react";
 import { formatWeReadDuration } from "@/components/bookshelf/BookCard";
 import { GlowBorder, handleGlowPointerMove } from "@/components/common/GlowBorder";
+import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { EASE } from "@/lib/motion";
 import type { Entry, FavoriteTrack, Profile, WeReadOverview } from "@/lib/types";
 
@@ -24,6 +25,7 @@ export function AnnualReportPanel({
   tracks: FavoriteTrack[];
   weread: WeReadOverview;
 }) {
+  const { isAdmin } = useReaderAuth();
   const posterRef = useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = useState(false);
 
@@ -146,8 +148,8 @@ export function AnnualReportPanel({
             {
               icon: Sparkles,
               label: "本月阅读时长",
-              value: formatWeReadDuration(weread.stats.totalReadTimeSeconds),
-              sub: `活跃阅读 ${weread.stats.readDays} 天`,
+              value: isAdmin ? formatWeReadDuration(weread.stats.totalReadTimeSeconds) : "仅馆主可见",
+              sub: isAdmin ? `活跃阅读 ${weread.stats.readDays} 天` : "阅读时长隐私保护",
             },
             {
               icon: Disc3,

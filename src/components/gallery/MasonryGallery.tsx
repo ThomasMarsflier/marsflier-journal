@@ -11,6 +11,7 @@ import { BookCard } from "@/components/bookshelf/BookCard";
 import { BookNotesModal } from "@/components/bookshelf/BookNotesModal";
 import { BookshelfPanel } from "@/components/bookshelf/BookshelfPanel";
 import { CollectionIcon } from "@/components/common/CollectionIcon";
+import { DiscourseVaultGate } from "@/components/common/DiscourseVaultGate";
 import { GlowBorder, handleGlowPointerMove } from "@/components/common/GlowBorder";
 import { GuestCommunityPanel } from "@/components/community/GuestCommunityPanel";
 import { CardFlyIn } from "@/components/gallery/CardFlyIn";
@@ -23,6 +24,7 @@ import { MusicPanel } from "@/components/music/MusicPanel";
 import { MusicTrackCard } from "@/components/music/MusicTrackCard";
 import { NowPanel } from "@/components/now/NowPanel";
 import { useGlobalMusic } from "@/components/providers/GlobalMusicProvider";
+import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { COLLECTION_MAP, COLLECTIONS, isContentCollection } from "@/lib/collections";
 import { useColumnCount } from "@/lib/hooks";
 import { EASE } from "@/lib/motion";
@@ -50,6 +52,8 @@ interface MasonryGalleryProps {
   onOpenSearch: () => void;
   onOpenAskGarden?: () => void;
   onOpenReaderPass?: () => void;
+  discourseUnlocked?: boolean;
+  onDiscourseUnlocked?: () => void;
 }
 
 type GalleryItem =
@@ -71,8 +75,11 @@ export function MasonryGallery({
   onOpenSearch,
   onOpenAskGarden,
   onOpenReaderPass,
+  discourseUnlocked = false,
+  onDiscourseUnlocked,
 }: MasonryGalleryProps) {
   const lenis = useLenis();
+  const { isAdmin } = useReaderAuth();
   const baseColCount = useColumnCount();
   const gridRef = useRef<HTMLDivElement>(null);
   const [density, setDensity] = useState<GalleryDensity>(4);
@@ -141,14 +148,15 @@ export function MasonryGallery({
       .filter((e): e is Entry => Boolean(e));
   }, [allEntries, profile.start_here.featured_slugs]);
 
-  // 把微信读书书架里的书自然混排进「全部画廊」
+  // 把微信读书书架里的书自然混排进「全部画廊」（阅读时长仅创作者本人可见）
   const wereadReadTimeMap = useMemo(() => {
     const map = new Map<string, number>();
+    if (!isAdmin) return map;
     for (const item of weread.stats.readLongest) {
       if (!item.isAlbum) map.set(item.id, item.readTimeSeconds);
     }
     return map;
-  }, [weread.stats.readLongest]);
+  }, [weread.stats.readLongest, isAdmin]);
 
   const wereadBooksForAll = useMemo(
     () => (filter === "all" ? weread.shelf.books : []),
@@ -656,9 +664,11 @@ export function MasonryGallery({
         {/* 音乐分面板 / 微信读书书架分面板 / 4 列错位瀑布流 */}
         <div ref={gridRef}>
           {filter === "music" ? (
-            <MusicPanel tracks={tracks} />
+            <MusicPanel tracks={tracks} onOpenReaderPass={onOpenReaderPass} />
           ) : filter === "bookshelf" ? (
             <BookshelfPanel initialData={weread} />
+          ) : filter === "politics" && !isAdmin && !discourseUnlocked ? (
+            <DiscourseVaultGate onUnlocked={onDiscourseUnlocked} />
           ) : filter === "archive" ? (
             <ArchivePanel entries={allEntries} onSelectEntry={onSelectEntry} />
           ) : filter === "now" ? (

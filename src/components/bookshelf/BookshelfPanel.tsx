@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { BookMarked, Loader2, RefreshCw, Search } from "lucide-react";
+import { BookMarked, KeyRound, Loader2, Lock, LogOut, RefreshCw, Search, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlbumCard,
@@ -11,10 +11,13 @@ import {
 import { BookNotesModal } from "@/components/bookshelf/BookNotesModal";
 import { GlowBorder, handleGlowPointerMove } from "@/components/common/GlowBorder";
 import { CardFlyIn } from "@/components/gallery/CardFlyIn";
+import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { useColumnCount } from "@/lib/hooks";
 import { EASE } from "@/lib/motion";
 import type { WeReadMode, WeReadOverview, WeReadShelfAlbum, WeReadShelfBook } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const GUEST_WEREAD_STORAGE_KEY = "marsflier:guest-weread-key";
 
 const MODES: { key: WeReadMode; label: string }[] = [
   { key: "weekly", label: "本周" },
@@ -33,6 +36,13 @@ type ShelfCollageItem =
 
 export function BookshelfPanel({ initialData }: { initialData?: WeReadOverview | null }) {
   const colCount = useColumnCount();
+  const { isAdmin } = useReaderAuth();
+  const [shelfOwner, setShelfOwner] = useState<"curator" | "guest">("curator");
+  const [guestKey, setGuestKey] = useState("");
+  const [guestKeyDraft, setGuestKeyDraft] = useState("");
+  const [guestData, setGuestData] = useState<WeReadOverview | null>(null);
+  const [guestLoading, setGuestLoading] = useState(false);
+
   const [mode, setMode] = useState<WeReadMode>(initialData?.mode ?? "monthly");
   const [data, setData] = useState<WeReadOverview | null>(initialData ?? null);
   const [loading, setLoading] = useState(!initialData);
@@ -43,6 +53,51 @@ export function BookshelfPanel({ initialData }: { initialData?: WeReadOverview |
   const [selectedBook, setSelectedBook] = useState<WeReadShelfBook | null>(null);
   const [bookQuery, setBookQuery] = useState("");
   const skipInitialFetchRef = useRef(Boolean(initialData));
+
+  // 读取访客本地保存的个人微信读书 API Key（仅存于访客自己浏览器）
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(GUEST_WEREAD_STORAGE_KEY) || "";
+        if (saved) {
+          setGuestKey(saved);
+          setGuestKeyDraft(saved);
+        }
+      } catch {
+        /* ignore */
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // 拉取访客自己的微信读书书架与阅读时长
+  useEffect(() => {
+    if (shelfOwner !== "guest" || !guestKey) return;
+    let active = true;
+    const startTimer = window.setTimeout(() => {
+      if (active) setGuestLoading(true);
+    }, 0);
+    fetch(`/api/weread?mode=${mode}`, {
+      headers: { "x-guest-weread-key": guestKey },
+    })
+      .then((res) => res.json() as Promise<WeReadOverview>)
+      .then((json) => {
+        if (active) setGuestData(json);
+      })
+      .catch(() => {
+        if (active) setGuestData(null);
+      })
+      .finally(() => {
+        if (active) setGuestLoading(false);
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(startTimer);
+    };
+  }, [shelfOwner, guestKey, mode]);
+
+  const activeData = shelfOwner === "guest" ? guestData : data;
+  const canViewReadingTime = shelfOwner === "guest" || isAdmin;
 
   useEffect(() => {
     if (skipInitialFetchRef.current) {
@@ -69,33 +124,41 @@ export function BookshelfPanel({ initialData }: { initialData?: WeReadOverview |
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const res = await fetch(`/api/weread?mode=${mode}&refresh=1`);
-      const json = (await res.json()) as WeReadOverview;
-      setData(json);
+      if (shelfOwner === "guest" && guestKey) {
+        const res = await fetch(`/api/weread?mode=${mode}&refresh=1`, {
+          headers: { "x-guest-weread-key": guestKey },
+        });
+        const json = (await res.json()) as WeReadOverview;
+        setGuestData(json);
+      } else {
+        const res = await fetch(`/api/weread?mode=${mode}&refresh=1`);
+        const json = (await res.json()) as WeReadOverview;
+        setData(json);
+      }
     } catch {
       /* keep previous data */
     } finally {
       setRefreshing(false);
     }
-  }, [mode]);
+  }, [mode, shelfOwner, guestKey]);
 
-  // 把 readLongest 里的单书阅读时长映射到 bookId
+  // 把 readLongest 里的单书阅读时长映射到 bookId（仅创作者看自己或访客看自己时可见）
   const readTimeMap = useMemo(() => {
     const map = new Map<string, number>();
-    if (!data) return map;
-    for (const item of data.stats.readLongest) {
+    if (!activeData || !canViewReadingTime) return map;
+    for (const item of activeData.stats.readLongest) {
       if (!item.isAlbum) map.set(item.id, item.readTimeSeconds);
     }
     return map;
-  }, [data]);
+  }, [activeData, canViewReadingTime]);
 
   const columns = useMemo(() => {
-    if (!data) return [] as ShelfCollageItem[][];
+    if (!activeData) return [] as ShelfCollageItem[][];
 
     const q = bookQuery.trim().toLowerCase();
     const items: ShelfCollageItem[] = [{ kind: "ex-libris", key: "ex-libris" }];
 
-    const books = data.shelf.books.filter((b) => {
+    const books = activeData.shelf.books.filter((b) => {
       if (shelfFilter === "albums") return false;
       if (shelfFilter === "finished" && b.finishReading !== 1) return false;
       if (shelfFilter === "reading" && b.finishReading === 1) return false;
@@ -107,14 +170,15 @@ export function BookshelfPanel({ initialData }: { initialData?: WeReadOverview |
       );
     });
 
-    const albums = data.shelf.albums.filter((a) => {
+    const albums = activeData.shelf.albums.filter((a) => {
       if (shelfFilter !== "all" && shelfFilter !== "albums") return false;
       if (!q) return true;
       return a.name.toLowerCase().includes(q) || a.authorName.toLowerCase().includes(q);
     });
 
     const hasRhythm =
-      data.stats.preferCategory.length > 0 || data.stats.preferTime.some((v) => v > 0);
+      canViewReadingTime &&
+      (activeData.stats.preferCategory.length > 0 || activeData.stats.preferTime.some((v) => v > 0));
 
     books.forEach((book, idx) => {
       items.push({
@@ -142,46 +206,160 @@ export function BookshelfPanel({ initialData }: { initialData?: WeReadOverview |
       cols[idx % colCount].push(item);
     });
     return cols;
-  }, [data, bookQuery, shelfFilter, colCount, readTimeMap]);
+  }, [activeData, canViewReadingTime, bookQuery, shelfFilter, colCount, readTimeMap]);
 
-  if (loading && !data) {
+  const handleConnectGuestWeRead = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = guestKeyDraft.trim();
+    if (!cleaned) return;
+    setGuestKey(cleaned);
+    try {
+      window.localStorage.setItem(GUEST_WEREAD_STORAGE_KEY, cleaned);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const handleDisconnectGuestWeRead = () => {
+    setGuestKey("");
+    setGuestKeyDraft("");
+    setGuestData(null);
+    try {
+      window.localStorage.removeItem(GUEST_WEREAD_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const switcherHeader = (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-subtle pb-4">
+      <div className="inline-flex rounded-full border border-subtle bg-card p-1">
+        <button
+          type="button"
+          onClick={() => setShelfOwner("curator")}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12.5px] font-medium transition-all",
+            shelfOwner === "curator"
+              ? "bg-ink text-canvas shadow-sm"
+              : "text-muted hover:text-ink",
+          )}
+        >
+          <BookMarked className="size-3.5" />
+          <span>馆主藏书</span>
+          <span className="font-mono text-[10px] opacity-75">EX LIBRIS</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setShelfOwner("guest")}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12.5px] font-medium transition-all",
+            shelfOwner === "guest"
+              ? "bg-ink text-canvas shadow-sm"
+              : "text-muted hover:text-ink",
+          )}
+        >
+          <UserRound className="size-3.5" />
+          <span>我的微信读书</span>
+          <span className="font-mono text-[10px] opacity-75">MY WEREAD</span>
+        </button>
+      </div>
+
+      {shelfOwner === "guest" && guestKey && (
+        <button
+          type="button"
+          onClick={handleDisconnectGuestWeRead}
+          className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-card px-3.5 py-1.5 text-[12px] text-muted hover:border-red-500/40 hover:text-red-500"
+        >
+          <LogOut className="size-3.5" />
+          <span>断开我的微信读书 API</span>
+        </button>
+      )}
+    </div>
+  );
+
+  if (shelfOwner === "guest" && !guestKey) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-[26px] border border-subtle bg-card py-24 text-muted shadow-card">
-        <Loader2 className="size-6 animate-spin text-accent" strokeWidth={1.6} />
-        <p className="mt-4 font-mono text-xs uppercase tracking-[0.26em]">
-          Opening Bookshelf…
-        </p>
+      <div className="space-y-6">
+        {switcherHeader}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: EASE }}
+          className="mx-auto max-w-xl rounded-[26px] border border-subtle bg-card p-7 text-center shadow-card sm:p-9"
+        >
+          <div className="mx-auto grid size-16 place-items-center rounded-[18px] border border-accent/35 bg-accent/10 text-accent">
+            <KeyRound className="size-7" strokeWidth={1.5} />
+          </div>
+          <p className="mt-5 font-mono text-[10.5px] uppercase tracking-[0.28em] text-accent">
+            MY WEREAD · 私人书架接入
+          </p>
+          <h3 className="mt-2 font-serif text-2xl font-bold text-ink">
+            登录你自己的微信读书 API
+          </h3>
+          <p className="mt-2.5 text-[13.5px] leading-6 text-muted">
+            填入你自己的微信读书 Agent API Key（<code className="font-mono text-ink">wrk-...</code>），即可在这里浏览你自己的书架、阅读时长与读书节律。Key 仅保存在你当前浏览器本地，不会上传或分享给任何人。
+          </p>
+
+          <form onSubmit={handleConnectGuestWeRead} className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+            <input
+              type="password"
+              required
+              value={guestKeyDraft}
+              onChange={(e) => setGuestKeyDraft(e.target.value)}
+              placeholder="粘贴你的 WEREAD_API_KEY (wrk-...)"
+              className="flex-1 rounded-full border border-subtle bg-canvas px-4 py-2.5 font-mono text-[13px] text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-ink px-6 py-2.5 text-[13px] font-medium text-canvas hover:bg-accent hover:text-[#171412]"
+            >
+              <span>连接我的书架</span>
+            </button>
+          </form>
+        </motion.div>
       </div>
     );
   }
 
-  if (!data || !data.configured) {
+  if ((shelfOwner === "guest" && guestLoading) || (shelfOwner === "curator" && loading && !data)) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: EASE }}
-        className="flex flex-col items-center justify-center rounded-[26px] border border-subtle bg-card px-6 py-20 text-center shadow-card"
-      >
-        <div className="grid size-20 place-items-center rounded-[20px] border border-subtle bg-canvas text-accent">
-          <BookMarked className="size-9" strokeWidth={1.4} />
+      <div className="space-y-6">
+        {switcherHeader}
+        <div className="flex flex-col items-center justify-center rounded-[26px] border border-subtle bg-card py-24 text-muted shadow-card">
+          <Loader2 className="size-6 animate-spin text-accent" strokeWidth={1.6} />
+          <p className="mt-4 font-mono text-xs uppercase tracking-[0.26em]">
+            Opening Bookshelf…
+          </p>
         </div>
-        <p className="mt-6 font-mono text-[10.5px] uppercase tracking-[0.28em] text-muted">
-          Ex Libris · WeRead
-        </p>
-        <h3 className="mt-2 font-serif text-2xl font-bold tracking-wide">
-          接入你的微信读书书架
-        </h3>
-        <p className="mt-3 max-w-lg text-[14px] leading-7 text-muted">
-          在 <code className="font-mono text-ink">.env.local</code> 中填入{" "}
-          <code className="font-mono text-accent">WEREAD_API_KEY=wrk-xxxxxxxx</code>{" "}
-          并重启服务，你的微信读书藏书与阅读节律就会以画廊卡片的形式陈列于此。
-        </p>
-      </motion.div>
+      </div>
     );
   }
 
-  const { shelf, stats } = data;
+  if (!activeData || !activeData.configured) {
+    return (
+      <div className="space-y-6">
+        {switcherHeader}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: EASE }}
+          className="flex flex-col items-center justify-center rounded-[26px] border border-subtle bg-card px-6 py-20 text-center shadow-card"
+        >
+          <div className="grid size-20 place-items-center rounded-[20px] border border-subtle bg-canvas text-accent">
+            <BookMarked className="size-9" strokeWidth={1.4} />
+          </div>
+          <p className="mt-6 font-mono text-[10.5px] uppercase tracking-[0.28em] text-muted">
+            Ex Libris · WeRead
+          </p>
+          <h3 className="mt-2 font-serif text-2xl font-bold tracking-wide">
+            {shelfOwner === "guest" ? "微信读书 API 连接失败，请检查 Key" : "接入你的微信读书书架"}
+          </h3>
+        </motion.div>
+      </div>
+    );
+  }
+
+  const { shelf, stats } = activeData;
   const maxHour = Math.max(1, ...stats.preferTime);
 
   return (
@@ -191,6 +369,7 @@ export function BookshelfPanel({ initialData }: { initialData?: WeReadOverview |
       transition={{ duration: 0.45, ease: EASE }}
       className="space-y-6"
     >
+      {switcherHeader}
       {/* 极简次级筛选栏（克制单行，不喧宾夺主） */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
@@ -292,56 +471,86 @@ export function BookshelfPanel({ initialData }: { initialData?: WeReadOverview |
                         </span>
                       </div>
 
-                      <div className="relative my-auto py-2">
-                        <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-accent">
-                          {MODES.find((m) => m.key === mode)?.label}阅读时间
-                        </p>
-                        <h3 className="mt-1.5 font-serif text-[30px] font-bold leading-tight tracking-wide">
-                          {formatWeReadDuration(stats.totalReadTimeSeconds)}
-                        </h3>
-                        <p className="mt-2.5 text-[13px] leading-6 opacity-75">
-                          共读了 <span className="font-mono">{stats.readDays}</span> 天 · 日均{" "}
-                          {formatWeReadDuration(stats.dayAverageSeconds)}
-                          {stats.preferTimeWord ? ` · ${stats.preferTimeWord}` : ""}
-                        </p>
-                      </div>
+                      {canViewReadingTime ? (
+                        <>
+                          <div className="relative my-auto py-2">
+                            <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-accent">
+                              {MODES.find((m) => m.key === mode)?.label}阅读时间
+                            </p>
+                            <h3 className="mt-1.5 font-serif text-[30px] font-bold leading-tight tracking-wide">
+                              {formatWeReadDuration(stats.totalReadTimeSeconds)}
+                            </h3>
+                            <p className="mt-2.5 text-[13px] leading-6 opacity-75">
+                              共读了 <span className="font-mono">{stats.readDays}</span> 天 · 日均{" "}
+                              {formatWeReadDuration(stats.dayAverageSeconds)}
+                              {stats.preferTimeWord ? ` · ${stats.preferTimeWord}` : ""}
+                            </p>
+                          </div>
 
-                      {/* 嵌在藏书票底部的液态玻璃周期切换 */}
-                      <div
-                        onMouseLeave={() => setHoveredMode(null)}
-                        className="relative flex items-center justify-between border-t border-current/15 pt-3"
-                      >
-                        {MODES.map((m) => {
-                          const lensOn = (hoveredMode ?? mode) === m.key;
-                          return (
+                          {/* 嵌在藏书票底部的液态玻璃周期切换 */}
+                          <div
+                            onMouseLeave={() => setHoveredMode(null)}
+                            className="relative flex items-center justify-between border-t border-current/15 pt-3"
+                          >
+                            {MODES.map((m) => {
+                              const lensOn = (hoveredMode ?? mode) === m.key;
+                              return (
+                                <button
+                                  key={m.key}
+                                  type="button"
+                                  onClick={() => setMode(m.key)}
+                                  onMouseEnter={() => setHoveredMode(m.key)}
+                                  onFocus={() => setHoveredMode(m.key)}
+                                  className={cn(
+                                    "font-display relative rounded-full px-2.5 py-0.5 text-[11.5px] font-bold tracking-[0.06em] transition-colors",
+                                    lensOn ? "text-[#171412]" : "opacity-65 hover:opacity-100",
+                                  )}
+                                >
+                                  {lensOn && (
+                                    <motion.span
+                                      layoutId="shelf-mode-liquid"
+                                      transition={{
+                                        type: "spring",
+                                        stiffness: 380,
+                                        damping: 28,
+                                        mass: 0.65,
+                                      }}
+                                      className="pointer-events-none absolute inset-0 rounded-full bg-accent/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_14px_rgba(143,122,94,0.34)] backdrop-blur-md"
+                                    />
+                                  )}
+                                  <span className="relative">{m.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="relative my-auto py-2">
+                            <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-accent">
+                              <Lock className="size-3" />
+                              <span>PRIVATE READING TIME</span>
+                            </p>
+                            <h3 className="mt-2 font-serif text-[24px] font-bold leading-snug tracking-wide">
+                              馆主公开藏书室
+                            </h3>
+                            <p className="mt-2 text-[12.5px] leading-6 opacity-75">
+                              馆主个人阅读时长与节律仅创作者本人可见。你可以切换到「我的微信读书」接入你自己的书架。
+                            </p>
+                          </div>
+
+                          <div className="relative border-t border-current/15 pt-3">
                             <button
-                              key={m.key}
                               type="button"
-                              onClick={() => setMode(m.key)}
-                              onMouseEnter={() => setHoveredMode(m.key)}
-                              onFocus={() => setHoveredMode(m.key)}
-                              className={cn(
-                                "font-display relative rounded-full px-2.5 py-0.5 text-[11.5px] font-bold tracking-[0.06em] transition-colors",
-                                lensOn ? "text-[#171412]" : "opacity-65 hover:opacity-100",
-                              )}
+                              onClick={() => setShelfOwner("guest")}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-accent/90 px-3.5 py-1.5 text-[11.5px] font-medium text-[#171412] transition-opacity hover:opacity-90"
                             >
-                              {lensOn && (
-                                <motion.span
-                                  layoutId="shelf-mode-liquid"
-                                  transition={{
-                                    type: "spring",
-                                    stiffness: 380,
-                                    damping: 28,
-                                    mass: 0.65,
-                                  }}
-                                  className="pointer-events-none absolute inset-0 rounded-full bg-accent/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_14px_rgba(143,122,94,0.34)] backdrop-blur-md"
-                                />
-                              )}
-                              <span className="relative">{m.label}</span>
+                              <KeyRound className="size-3" />
+                              <span>登录我的微信读书 API</span>
                             </button>
-                          );
-                        })}
-                      </div>
+                          </div>
+                        </>
+                      )}
                     </motion.article>
                   );
                 } else if (item.kind === "rhythm-card") {

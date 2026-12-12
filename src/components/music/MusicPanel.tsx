@@ -5,6 +5,7 @@ import {
   Disc3,
   ExternalLink,
   Headphones,
+  Heart,
   Music2,
   Pause,
   Play,
@@ -18,11 +19,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import type { GuestTrackRow } from "@/app/api/community/tracks/route";
 import { GlowBorder, handleGlowPointerMove } from "@/components/common/GlowBorder";
 import { CardFlyIn } from "@/components/gallery/CardFlyIn";
 import { AppleMusicSearchBox } from "@/components/music/AppleMusicSearchBox";
+import { GuestMusicSubpanel } from "@/components/music/GuestMusicSubpanel";
 import { MusicTrackCard, toAppleMusicEmbedUrl } from "@/components/music/MusicTrackCard";
 import { useGlobalMusic } from "@/components/providers/GlobalMusicProvider";
+import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { useColumnCount } from "@/lib/hooks";
 import { EASE } from "@/lib/motion";
@@ -42,10 +46,23 @@ function formatClock(sec: number) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-export function MusicPanel({ tracks: initialTracks }: { tracks: FavoriteTrack[] }) {
+export function MusicPanel({
+  tracks: initialTracks,
+  onOpenReaderPass,
+}: {
+  tracks: FavoriteTrack[];
+  onOpenReaderPass?: () => void;
+}) {
   const colCount = useColumnCount();
   const { theme } = useTheme();
+  const { user, isAdmin } = useReaderAuth();
   const globalMusic = useGlobalMusic();
+
+  const [musicSpace, setMusicSpace] = useState<"curator" | "guest">("curator");
+  const [guestTracks, setGuestTracks] = useState<GuestTrackRow[]>([]);
+  const [guestMissingTable, setGuestMissingTable] = useState(false);
+  const [collectingCuratorTrack, setCollectingCuratorTrack] = useState(false);
+  const [collectNotice, setCollectNotice] = useState<string | null>(null);
 
   const [tracks, setTracks] = useState<FavoriteTrack[]>(initialTracks);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(
@@ -55,8 +72,57 @@ export function MusicPanel({ tracks: initialTracks }: { tracks: FavoriteTrack[] 
   const [filter, setFilter] = useState<MusicFilter>("all");
   const [hoveredFilter, setHoveredFilter] = useState<MusicFilter | null>(null);
   const [localQuery, setLocalQuery] = useState("");
-  const [showAppleSearch, setShowAppleSearch] = useState(initialTracks.length === 0);
+  const [showAppleSearch, setShowAppleSearch] = useState(false);
   const [showFullPlayer, setShowFullPlayer] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/community/tracks")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (Array.isArray(data.tracks)) setGuestTracks(data.tracks);
+        setGuestMissingTable(Boolean(data.missingTable));
+      })
+      .catch(() => {
+        /* ignore */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleCollectActiveToGuest = async () => {
+    if (!activeTrack) return;
+    if (!user) {
+      onOpenReaderPass?.();
+      return;
+    }
+    setCollectingCuratorTrack(true);
+    try {
+      const res = await fetch("/api/community/tracks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: activeTrack.title,
+          artist: activeTrack.artist,
+          album: activeTrack.album,
+          cover_url: activeTrack.cover_url,
+          audio_url: activeTrack.audio_url,
+          external_url: activeTrack.external_url,
+          note: "收藏自馆主私藏黑胶",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.track) {
+        setGuestTracks((prev) => [data.track as GuestTrackRow, ...prev]);
+        setCollectNotice(`已收藏《${activeTrack.title}》到访客黑胶`);
+        window.setTimeout(() => setCollectNotice(null), 2600);
+      }
+    } finally {
+      setCollectingCuratorTrack(false);
+    }
+  };
 
   // 将当前曲库同步到全局播放器队列
   useEffect(() => {
@@ -172,8 +238,66 @@ export function MusicPanel({ tracks: initialTracks }: { tracks: FavoriteTrack[] 
       transition={{ duration: 0.45, ease: EASE }}
       className="space-y-6"
     >
-      {/* 极简工具栏：液态玻璃筛选胶囊 + Apple Music 搜歌展开按钮 + 站内歌单检索 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* 双子界面切换：馆主私藏（CURATOR'S VINYL） vs 访客黑胶（GUEST VINYL） */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-subtle pb-4">
+        <div className="inline-flex rounded-full border border-subtle bg-card p-1">
+          <button
+            type="button"
+            onClick={() => setMusicSpace("curator")}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12.5px] font-medium transition-all",
+              musicSpace === "curator"
+                ? "bg-ink text-canvas shadow-sm"
+                : "text-muted hover:text-ink",
+            )}
+          >
+            <Disc3 className="size-3.5" />
+            <span>馆主私藏</span>
+            <span className="font-mono text-[10px] opacity-75">CURATOR ({tracks.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMusicSpace("guest")}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12.5px] font-medium transition-all",
+              musicSpace === "guest"
+                ? "bg-ink text-canvas shadow-sm"
+                : "text-muted hover:text-ink",
+            )}
+          >
+            <Heart className="size-3.5" />
+            <span>访客黑胶</span>
+            <span className="font-mono text-[10px] opacity-75">GUEST ({guestTracks.length})</span>
+          </button>
+        </div>
+
+        {musicSpace === "curator" && activeTrack && (
+          <button
+            type="button"
+            disabled={collectingCuratorTrack}
+            onClick={() => {
+              void handleCollectActiveToGuest();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-3.5 py-1.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent hover:text-[#171412] disabled:opacity-50"
+          >
+            <Heart className="size-3.5" />
+            <span>{collectNotice || `收藏《${activeTrack.title}》到访客黑胶`}</span>
+          </button>
+        )}
+      </div>
+
+      {musicSpace === "guest" ? (
+        <GuestMusicSubpanel
+          guestTracks={guestTracks}
+          missingTable={guestMissingTable}
+          onAdded={(t) => setGuestTracks((prev) => [t, ...prev])}
+          onRemoved={(id) => setGuestTracks((prev) => prev.filter((x) => x.id !== id))}
+          onOpenReaderPass={onOpenReaderPass}
+        />
+      ) : (
+        <>
+          {/* 极简工具栏：液态玻璃筛选胶囊 + Apple Music 搜歌展开按钮 + 站内歌单检索 */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div
             onMouseLeave={() => setHoveredFilter(null)}
@@ -212,23 +336,25 @@ export function MusicPanel({ tracks: initialTracks }: { tracks: FavoriteTrack[] 
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowAppleSearch((prev) => !prev)}
-            className={cn(
-              "liquid-glass-surface liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] transition-colors",
-              showAppleSearch
-                ? "border-accent/55 text-accent"
-                : "text-ink hover:border-accent/45 hover:text-accent",
-            )}
-          >
-            {showAppleSearch ? (
-              <X className="size-3.5" strokeWidth={1.8} />
-            ) : (
-              <Plus className="size-3.5 text-accent" strokeWidth={2} />
-            )}
-            <span>Apple Music 搜歌收藏</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowAppleSearch((prev) => !prev)}
+              className={cn(
+                "liquid-glass-surface liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] transition-colors",
+                showAppleSearch
+                  ? "border-accent/55 text-accent"
+                  : "text-ink hover:border-accent/45 hover:text-accent",
+              )}
+            >
+              {showAppleSearch ? (
+                <X className="size-3.5" strokeWidth={1.8} />
+              ) : (
+                <Plus className="size-3.5 text-accent" strokeWidth={2} />
+              )}
+              <span>Apple Music 搜歌收藏</span>
+            </button>
+          )}
 
           {appleEmbedUrl && (
             <button
@@ -556,6 +682,8 @@ export function MusicPanel({ tracks: initialTracks }: { tracks: FavoriteTrack[] 
             );
           })}
         </div>
+      )}
+        </>
       )}
     </motion.div>
   );

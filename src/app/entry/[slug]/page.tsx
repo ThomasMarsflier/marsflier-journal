@@ -1,10 +1,12 @@
 import { ArrowLeft, BookOpen, Camera, Clock, Disc3, Film, MapPin } from "lucide-react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CollectionMetaPlaque } from "@/components/common/CollectionMetaPlaque";
+import { DiscourseVaultGate } from "@/components/common/DiscourseVaultGate";
 import { MarkdownViewer } from "@/components/common/MarkdownViewer";
 import {
   ArticleTOC,
@@ -17,6 +19,7 @@ import { EntryEngagement } from "@/components/entry/EntryEngagement";
 import { EntryLoginGate } from "@/components/entry/EntryLoginGate";
 import { AutoEditorialCover } from "@/components/gallery/AutoEditorialCover";
 import { RatingStars } from "@/components/gallery/EntryCard";
+import { isAdminUser } from "@/lib/auth/roles";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
 import { extractMarkdownHeadings, pickRelatedEntries } from "@/lib/markdown-toc";
 import { findBacklinks } from "@/lib/wikilinks";
@@ -77,6 +80,14 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
         coverUrl={"cover_url" in entry && entry.cover_url ? entry.cover_url : undefined}
       />
     );
+  }
+
+  // 政见专栏文章需要密码 970314 解锁或创作者本人身份
+  if (resolveEntryCollection(entry) === "politics" && !isAdminUser(authUser)) {
+    const cookieStore = await cookies();
+    if (cookieStore.get("marsflier_discourse_ok")?.value !== "1") {
+      return <DiscourseVaultGate mode="page" title={entry.title} />;
+    }
   }
 
   const homeData = await getHomeData();

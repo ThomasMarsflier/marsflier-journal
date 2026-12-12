@@ -43,6 +43,25 @@ export function JournalShell({
   const [memoOpen, setMemoOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [readerOpen, setReaderOpen] = useState(false);
+  const [discourseUnlocked, setDiscourseUnlocked] = useState(false);
+
+  // 检查当前浏览器是否已通过政见专栏密码验证（创作者自动解锁）
+  useEffect(() => {
+    let active = true;
+    fetch("/api/discourse/unlock")
+      .then((res) => res.json())
+      .then((data) => {
+        if (active && data.unlocked) setDiscourseUnlocked(true);
+      })
+      .catch(() => {
+        /* ignore */
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const canViewDiscourse = isAdmin || discourseUnlocked;
 
   // 为所有随笔分配稳定期号
   const issueMap = useMemo(() => {
@@ -60,8 +79,11 @@ export function JournalShell({
     if (isContentCollection(filter)) {
       return entries.filter((item) => resolveEntryCollection(item) === filter);
     }
-    return entries;
-  }, [entries, filter]);
+    // 政见专栏未解锁时，不在「全部 LIBRARY」中暴露政见卡片
+    return entries.filter(
+      (item) => canViewDiscourse || resolveEntryCollection(item) !== "politics",
+    );
+  }, [entries, filter, canViewDiscourse]);
 
   const revealEntry = useCallback(
     (entry: Entry) => {
@@ -80,6 +102,13 @@ export function JournalShell({
 
   const openEntry = useCallback(
     (entry: Entry) => {
+      if (resolveEntryCollection(entry) === "politics" && !canViewDiscourse) {
+        setFilter("politics");
+        window.requestAnimationFrame(() => {
+          galleryRef.current?.scrollIntoView({ behavior: "smooth" });
+        });
+        return;
+      }
       if (!user) {
         setPendingEntry(entry);
         setReaderOpen(true);
@@ -87,7 +116,7 @@ export function JournalShell({
       }
       revealEntry(entry);
     },
-    [user, revealEntry],
+    [user, canViewDiscourse, revealEntry],
   );
 
   // 未登录用户点击文章后，一旦完成登录立刻无缝打开刚才想看的文章
@@ -190,6 +219,8 @@ export function JournalShell({
           onOpenSearch={() => setSearchOpen(true)}
           onOpenAskGarden={() => setAskOpen(true)}
           onOpenReaderPass={() => setReaderOpen(true)}
+          discourseUnlocked={canViewDiscourse}
+          onDiscourseUnlocked={() => setDiscourseUnlocked(true)}
         />
       </main>
 

@@ -18,8 +18,9 @@ function getWeReadApiKey(): string | null {
 async function callWeReadGateway<T>(
   apiName: string,
   params: Record<string, unknown> = {},
+  customApiKey?: string,
 ): Promise<{ data?: T; error?: string }> {
-  const apiKey = getWeReadApiKey();
+  const apiKey = customApiKey?.trim() || getWeReadApiKey();
   if (!apiKey) {
     return { error: "未配置 WEREAD_API_KEY" };
   }
@@ -124,8 +125,9 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 export async function fetchWeReadOverview(
   mode: WeReadMode = "monthly",
   forceRefresh = false,
+  customApiKey?: string,
 ): Promise<WeReadOverview> {
-  const apiKey = getWeReadApiKey();
+  const apiKey = customApiKey?.trim() || getWeReadApiKey();
   if (!apiKey) {
     return {
       configured: false,
@@ -144,14 +146,17 @@ export async function fetchWeReadOverview(
     };
   }
 
-  const cached = cache.get(mode);
-  if (!forceRefresh && cached && cached.expiresAt > performance.now()) {
-    return cached.payload;
+  const isGuestKey = Boolean(customApiKey?.trim());
+  if (!isGuestKey) {
+    const cached = cache.get(mode);
+    if (!forceRefresh && cached && cached.expiresAt > performance.now()) {
+      return cached.payload;
+    }
   }
 
   const [shelfRes, readRes] = await Promise.all([
-    callWeReadGateway<RawShelfResponse>("/shelf/sync"),
-    callWeReadGateway<RawReadDataResponse>("/readdata/detail", { mode, baseTime: 0 }),
+    callWeReadGateway<RawShelfResponse>("/shelf/sync", {}, customApiKey),
+    callWeReadGateway<RawReadDataResponse>("/readdata/detail", { mode, baseTime: 0 }, customApiKey),
   ]);
 
   if (shelfRes.error && readRes.error) {
@@ -279,6 +284,8 @@ export async function fetchWeReadOverview(
     },
   };
 
-  cache.set(mode, { expiresAt: performance.now() + CACHE_TTL_MS, payload });
+  if (!isGuestKey) {
+    cache.set(mode, { expiresAt: performance.now() + CACHE_TTL_MS, payload });
+  }
   return payload;
 }

@@ -201,7 +201,11 @@ export function InteractionsManager({
                           </span>
                           <span className="font-medium text-ink">{item.author_name}</span>
                           <span>·</span>
-                          {item.entry_slug.startsWith("guest-post:") ? (
+                          {item.entry_slug === "discourse-access-request" ? (
+                            <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-600 dark:text-amber-300">
+                              🔐 政见访问申请
+                            </span>
+                          ) : item.entry_slug.startsWith("guest-post:") ? (
                             <span className="rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">
                               访客广场作品
                             </span>
