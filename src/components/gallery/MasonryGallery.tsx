@@ -714,19 +714,32 @@ export function MasonryGallery({
                 )}
               >
                 <Feather className="size-7 text-accent/60" strokeWidth={1.4} />
-                <h3 className="mt-4 font-serif text-xl font-semibold tracking-wide">
-                  数字花园正等待第一篇落笔
-                </h3>
-                <p className="mt-2 max-w-md text-[13.5px] leading-7 text-muted">
-                  范例文章已清空。进入创作后台写下你的第一篇随笔、闪念、摄影或书影音记录，发布后会自动陈列在这里。
-                </p>
-                <Link
-                  href="/admin/editor"
-                  className="mt-6 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2 text-[13px] font-medium text-canvas transition-colors hover:bg-accent hover:text-[#FBF3EA]"
-                >
-                  <Feather className="size-3.5" strokeWidth={1.7} />
-                  <span>去写作台发布第一篇</span>
-                </Link>
+                {isAdmin ? (
+                  <>
+                    <h3 className="mt-4 font-serif text-xl font-semibold tracking-wide">
+                      数字花园正等待第一篇落笔
+                    </h3>
+                    <p className="mt-2 max-w-md text-[13.5px] leading-7 text-muted">
+                      范例文章已清空。进入创作后台写下你的第一篇随笔、闪念、摄影或书影音记录，发布后会自动陈列在这里。
+                    </p>
+                    <Link
+                      href="/admin/editor"
+                      className="mt-6 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2 text-[13px] font-medium text-canvas transition-colors hover:bg-accent hover:text-[#FBF3EA]"
+                    >
+                      <Feather className="size-3.5" strokeWidth={1.7} />
+                      <span>去写作台发布第一篇</span>
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="mt-4 font-serif text-xl font-semibold tracking-wide">
+                      暂无内容
+                    </h3>
+                    <p className="mt-2 max-w-md text-[13.5px] leading-7 text-muted">
+                      创作者暂未在此专栏发布作品，敬请期待。
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           ) : (
