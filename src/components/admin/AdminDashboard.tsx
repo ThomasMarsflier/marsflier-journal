@@ -28,6 +28,7 @@ import {
   saveEntryAction,
   toggleEntryPinAction,
   toggleEntryStatusAction,
+  updatePhotoCompressionAction,
   type BatchEditableField,
 } from "@/app/admin/actions";
 import {
@@ -41,6 +42,8 @@ import {
 } from "@/components/admin/WikiImportModal";
 import { CollectionIcon } from "@/components/common/CollectionIcon";
 import { COLLECTION_MAP, COLLECTIONS, resolveDbEntryCollection } from "@/lib/collections";
+import { compressForGalleryCard, compressForLightbox } from "@/lib/image-compress";
+import { uploadToMediaBucket } from "@/lib/supabase/storage";
 import {
   downloadTextFile,
   serializeAllEntriesToMarkdown,
@@ -74,6 +77,56 @@ export function AdminDashboard({ initialEntries }: { initialEntries: DbEntry[] }
   const [batchStringVal, setBatchStringVal] = useState("");
   const [batchBoolVal, setBatchBoolVal] = useState(true);
   const [batchSaving, setBatchSaving] = useState(false);
+  const [compressingProgress, setCompressingProgress] = useState<string | null>(null);
+
+  const uncompressedPhotos = useMemo(
+    () =>
+      entries.filter((e) => {
+        if (resolveDbEntryCollection(e) !== "photo" || !e.cover_url) return false;
+        const meta = (e.meta ?? {}) as Record<string, unknown>;
+        return !meta.compressed_thumb;
+      }),
+    [entries],
+  );
+
+  const handleCompressExistingPhotos = async () => {
+    if (compressingProgress || uncompressedPhotos.length === 0) return;
+    let okCount = 0;
+    const targets = [...uncompressedPhotos];
+    for (let i = 0; i < targets.length; i += 1) {
+      const entry = targets[i];
+      if (!entry.cover_url) continue;
+      setCompressingProgress(`正在压缩 (${i + 1}/${targets.length})：${entry.title || entry.slug}`);
+      try {
+        const res = await fetch(entry.cover_url);
+        if (!res.ok) continue;
+        const rawBlob = await res.blob();
+        const fileName = `${entry.slug}.jpg`;
+        const [thumbFile, hdFile] = await Promise.all([
+          compressForGalleryCard(rawBlob, fileName),
+          compressForLightbox(rawBlob, fileName),
+        ]);
+        const [thumbUpload, hdUpload] = await Promise.all([
+          uploadToMediaBucket(thumbFile, "covers"),
+          uploadToMediaBucket(hdFile, "inline"),
+        ]);
+        const thumbUrl = thumbUpload.url;
+        const hdUrl = hdUpload.url || entry.cover_url;
+        if (!thumbUrl) continue;
+
+        const saveRes = await updatePhotoCompressionAction(entry.id, thumbUrl, hdUrl);
+        if (!saveRes.error && saveRes.entry) {
+          okCount += 1;
+          const updated = saveRes.entry;
+          setEntries((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+        }
+      } catch {
+        /* continue next photo */
+      }
+    }
+    setCompressingProgress(null);
+    notify(`已完成压缩 ${okCount} / ${targets.length} 张 FRAMES 照片（画廊秒开，点击看高清）`);
+  };
 
   // 支持从前台 FRAMES 快捷入口带 ?collection=photo 自动定位到 FRAMES
   useEffect(() => {
@@ -505,6 +558,21 @@ export function AdminDashboard({ initialEntries }: { initialEntries: DbEntry[] }
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {activeCollectionMeta.key === "photo" && uncompressedPhotos.length > 0 && (
+                <button
+                  type="button"
+                  disabled={Boolean(compressingProgress)}
+                  onClick={() => {
+                    void handleCompressExistingPhotos();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/12 px-4 py-1.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent hover:text-[#171412] disabled:opacity-60"
+                >
+                  <SlidersHorizontal className="size-3.5" />
+                  <span>
+                    {compressingProgress || `一键压缩现有大图 (${uncompressedPhotos.length} 张)`}
+                  </span>
+                </button>
+              )}
               {activeCollectionMeta.key === "photo" && (
                 <button
                   type="button"

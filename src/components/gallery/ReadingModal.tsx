@@ -496,7 +496,7 @@ function ModalEntryHeader({ entry, issueNumber }: { entry: Entry; issueNumber?: 
         <div className="overflow-hidden rounded-[18px] border border-subtle bg-card">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={entry.cover_url}
+            src={entry.original_url || entry.cover_url}
             alt={entry.title}
             className="max-h-[60vh] w-full object-cover [filter:sepia(0.1)_contrast(1.03)]"
           />

@@ -142,7 +142,7 @@ export function PhotoLightbox({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={activePhoto.cover_url}
+                  src={activePhoto.original_url || activePhoto.cover_url}
                   alt={activePhoto.title}
                   className="max-h-[62dvh] max-w-[88vw] rounded-[12px] object-contain shadow-[0_28px_90px_rgba(0,0,0,0.85)] ring-1 ring-white/10"
                 />

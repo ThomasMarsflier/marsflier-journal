@@ -216,7 +216,7 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
             <div className="overflow-hidden rounded-[22px] border border-subtle bg-card shadow-card">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={entry.cover_url}
+                src={entry.original_url || entry.cover_url}
                 alt={entry.title}
                 className="max-h-[68vh] w-full object-cover [filter:sepia(0.1)_contrast(1.03)]"
               />

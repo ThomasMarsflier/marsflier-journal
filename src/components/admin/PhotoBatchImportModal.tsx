@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { saveEntryAction } from "@/app/admin/actions";
+import { compressForGalleryCard, compressForLightbox } from "@/lib/image-compress";
 import { EASE } from "@/lib/motion";
 import { uploadToMediaBucket } from "@/lib/supabase/storage";
 import type { AspectRatio, DbEntry, EntryStatus } from "@/lib/types";
@@ -118,19 +119,32 @@ export function PhotoBatchImportModal({
 
     for (let i = 0; i < pending.length; i += 1) {
       const current = pending[i];
-      setProgressText(`正在原图上传并入库 (${i + 1} / ${pending.length})：${current.title}`);
+      setProgressText(`正在生成缩略图并上传 (${i + 1} / ${pending.length})：${current.title}`);
       setItems((prev) =>
         prev.map((x) =>
           x.localId === current.localId ? { ...x, status: "uploading", error: undefined } : x,
         ),
       );
 
-      const uploadRes = await uploadToMediaBucket(current.file, "covers");
-      if (!uploadRes.url) {
+      // 同时生成画廊轻量化缩略图（~120KB，秒开）与点击展开的高清大图（<3.5MB，不超边缘代理上限）
+      const [thumbFile, hdFile] = await Promise.all([
+        compressForGalleryCard(current.file, current.file.name),
+        compressForLightbox(current.file, current.file.name),
+      ]);
+
+      const [thumbRes, hdRes] = await Promise.all([
+        uploadToMediaBucket(thumbFile, "covers"),
+        uploadToMediaBucket(hdFile, "inline"),
+      ]);
+
+      const thumbUrl = thumbRes.url || hdRes.url;
+      const hdUrl = hdRes.url || thumbRes.url;
+
+      if (!thumbUrl || !hdUrl) {
         setItems((prev) =>
           prev.map((x) =>
             x.localId === current.localId
-              ? { ...x, status: "error", error: uploadRes.error || "上传失败" }
+              ? { ...x, status: "error", error: thumbRes.error || hdRes.error || "上传失败" }
               : x,
           ),
         );
@@ -146,8 +160,8 @@ export function PhotoBatchImportModal({
         excerpt: location.trim()
           ? `${location.trim()}${camera.trim() ? ` · ${camera.trim()}` : ""}`
           : camera.trim() || "FRAMES 摄影存档",
-        content_md: `![${cleanTitle}](${uploadRes.url})\n\n${location.trim() ? `拍摄于 ${location.trim()}。` : ""}`,
-        cover_url: uploadRes.url,
+        content_md: `![${cleanTitle}](${hdUrl})\n\n${location.trim() ? `拍摄于 ${location.trim()}。` : ""}`,
+        cover_url: thumbUrl,
         cover_template: "editorial-classic",
         aspect_ratio: aspectRatio,
         tags: parsedTags,
@@ -155,6 +169,8 @@ export function PhotoBatchImportModal({
         is_pinned: false,
         meta: {
           collection: "photo",
+          original_url: hdUrl,
+          compressed_thumb: true,
           ...(location.trim() ? { location: location.trim() } : {}),
           ...(camera.trim() ? { camera: camera.trim() } : {}),
         },

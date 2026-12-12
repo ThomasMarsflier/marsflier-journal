@@ -193,10 +193,15 @@ function mapEntry(row: DbEntry): Entry {
   }
 
   if (row.card_type === "photo") {
+    const rawOriginal =
+      typeof meta.original_url === "string" && meta.original_url.trim()
+        ? proxifyPublicMediaUrl(meta.original_url)
+        : undefined;
     return {
       ...base,
       type: "photo",
       cover_url: proxiedCover || mockProfile.portrait_url,
+      original_url: rawOriginal,
       aspect: aspectRatio,
       location: typeof meta.location === "string" ? meta.location : "某处",
       camera: typeof meta.camera === "string" ? meta.camera : undefined,

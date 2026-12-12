@@ -473,3 +473,51 @@ export async function batchUpdateEntriesFieldAction(payload: BatchUpdatePayload)
     updatedRows: updatedRows ?? [],
   };
 }
+
+/**
+ * 将已导入的 FRAMES 摄影作品替换为轻量化缩略图（cover_url）+ 高清大图（meta.original_url）
+ */
+export async function updatePhotoCompressionAction(
+  id: string,
+  thumbUrl: string,
+  originalUrl: string,
+) {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error };
+
+  const { data: row, error: fetchErr } = await supabase
+    .from("entries")
+    .select("id, title, content_md, meta")
+    .eq("id", id)
+    .single();
+  if (fetchErr || !row) return { error: fetchErr?.message || "未找到作品" };
+
+  const currentMeta =
+    row.meta && typeof row.meta === "object" && !Array.isArray(row.meta)
+      ? { ...(row.meta as Record<string, unknown>) }
+      : {};
+  currentMeta.original_url = originalUrl;
+  currentMeta.compressed_thumb = true;
+
+  const nextContent =
+    typeof row.content_md === "string" && row.content_md.includes("![")
+      ? row.content_md.replace(/!\[([^\]]*)\]\([^)]+\)/, `![$1](${originalUrl})`)
+      : `![${row.title || "FRAMES"}](${originalUrl})`;
+
+  const { data: updated, error: updateErr } = await supabase
+    .from("entries")
+    .update({
+      cover_url: thumbUrl,
+      content_md: nextContent,
+      meta: currentMeta,
+    })
+    .eq("id", id)
+    .select("*")
+    .single<DbEntry>();
+
+  if (updateErr) return { error: updateErr.message };
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return { error: null, entry: updated };
+}

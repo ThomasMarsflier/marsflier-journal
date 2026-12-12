@@ -58,6 +58,8 @@ export interface ThoughtEntry extends EntryBase {
 export interface PhotoEntry extends EntryBase {
   type: "photo";
   cover_url: string;
+  /** 点击展开时加载的高清原图（画廊列表仅加载轻量化 cover_url 缩略图） */
+  original_url?: string;
   aspect: AspectRatio;
   location: string;
   camera?: string;
