@@ -201,13 +201,19 @@ export function InteractionsManager({
                           </span>
                           <span className="font-medium text-ink">{item.author_name}</span>
                           <span>·</span>
-                          <Link
-                            href={`/entry/${item.entry_slug}`}
-                            target="_blank"
-                            className="hover:text-accent"
-                          >
-                            /entry/{item.entry_slug}
-                          </Link>
+                          {item.entry_slug.startsWith("guest-post:") ? (
+                            <span className="rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">
+                              访客广场作品
+                            </span>
+                          ) : (
+                            <Link
+                              href={`/entry/${item.entry_slug}`}
+                              target="_blank"
+                              className="hover:text-accent"
+                            >
+                              /entry/{item.entry_slug}
+                            </Link>
+                          )}
                         </div>
                         <span>{formatDateTime(item.created_at)}</span>
                       </div>

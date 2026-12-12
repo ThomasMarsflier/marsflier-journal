@@ -17,9 +17,15 @@ export interface ApprovedReaction {
 interface EntryEngagementProps {
   slug: string;
   initialClaps?: number;
+  /** 紧凑模式：用于阅读弹窗与访客作品下方，隐藏鼓掌/订阅行，聚焦精选评论与审核留言 */
+  compact?: boolean;
 }
 
-export function EntryEngagement({ slug, initialClaps = 0 }: EntryEngagementProps) {
+export function EntryEngagement({
+  slug,
+  initialClaps = 0,
+  compact = false,
+}: EntryEngagementProps) {
   const { user, displayName } = useReaderAuth();
   const [claps, setClaps] = useState(initialClaps);
   const [justClapped, setJustClapped] = useState(false);
@@ -105,7 +111,14 @@ export function EntryEngagement({ slug, initialClaps = 0 }: EntryEngagementProps
   };
 
   return (
-    <section aria-label="读者互动与订阅" className="mt-14 space-y-8 border-t border-subtle pt-10">
+    <section
+      aria-label="读者互动与精选评论"
+      className={
+        compact
+          ? "mt-6 space-y-5 border-t border-subtle pt-5"
+          : "mt-14 space-y-8 border-t border-subtle pt-10"
+      }
+    >
       {/* 已精选展示的读者留言 */}
       {reactions.length > 0 && (
         <div className="space-y-4">
@@ -131,30 +144,36 @@ export function EntryEngagement({ slug, initialClaps = 0 }: EntryEngagementProps
 
       {/* 鼓掌 + 写下你的想法 触发行 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.94 }}
-          onClick={handleClap}
-          className="group inline-flex items-center gap-2.5 rounded-full border border-subtle bg-card px-5 py-2.5 text-[13.5px] text-ink shadow-card transition-colors hover:border-accent/50"
-        >
-          <motion.span
-            animate={justClapped ? { scale: [1, 1.35, 1], rotate: [0, -10, 0] } : {}}
-            transition={{ duration: 0.4, ease: EASE }}
-            className="text-accent"
+        {!compact ? (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={handleClap}
+            className="group inline-flex items-center gap-2.5 rounded-full border border-subtle bg-card px-5 py-2.5 text-[13.5px] text-ink shadow-card transition-colors hover:border-accent/50"
           >
-            <HandHeart className="size-4" strokeWidth={1.7} />
-          </motion.span>
-          <span className="font-serif tracking-wide">鼓掌</span>
-          <span className="font-mono text-[12px] text-accent">+{claps}</span>
-        </motion.button>
+            <motion.span
+              animate={justClapped ? { scale: [1, 1.35, 1], rotate: [0, -10, 0] } : {}}
+              transition={{ duration: 0.4, ease: EASE }}
+              className="text-accent"
+            >
+              <HandHeart className="size-4" strokeWidth={1.7} />
+            </motion.span>
+            <span className="font-serif tracking-wide">鼓掌</span>
+            <span className="font-mono text-[12px] text-accent">+{claps}</span>
+          </motion.button>
+        ) : (
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-muted">
+            COMMENTS · 精选评论 ({reactions.length})
+          </span>
+        )}
 
         <button
           type="button"
           onClick={() => setComposerOpen((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-full border border-subtle bg-card px-4 py-2.5 text-[13px] text-muted transition-colors hover:border-accent/40 hover:text-ink"
+          className="inline-flex items-center gap-2 rounded-full border border-subtle bg-card px-4 py-2 text-[12.5px] text-muted transition-colors hover:border-accent/40 hover:text-ink"
         >
           <MessageSquarePlus className="size-4" strokeWidth={1.6} />
-          <span>{composerOpen ? "收起留言框" : "写下你的想法"}</span>
+          <span>{composerOpen ? "收起评论框" : "写下评论"}</span>
         </button>
       </div>
 
@@ -228,8 +247,8 @@ export function EntryEngagement({ slug, initialClaps = 0 }: EntryEngagementProps
         )}
       </AnimatePresence>
 
-      {/* 文末邮件订阅 */}
-      <SubscribeInline source="entry" variant="editorial" />
+      {/* 文末邮件订阅（紧凑模式下不重复显示） */}
+      {!compact && <SubscribeInline source="entry" variant="editorial" />}
     </section>
   );
 }

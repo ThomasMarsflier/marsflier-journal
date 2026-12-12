@@ -183,6 +183,7 @@ export function JournalShell({
           onSelectEntry={openEntry}
           onOpenSearch={() => setSearchOpen(true)}
           onOpenAskGarden={() => setAskOpen(true)}
+          onOpenReaderPass={() => setReaderOpen(true)}
         />
       </main>
 

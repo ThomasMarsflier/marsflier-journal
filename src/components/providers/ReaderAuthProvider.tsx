@@ -25,12 +25,14 @@ interface ReaderAuthContextValue {
   role: AccountRole | null;
   isAdmin: boolean;
   displayName: string;
+  avatarUrl: string;
   bookmarks: string[];
   recentSlugs: string[];
   loading: boolean;
   isBookmarked: (slug: string) => boolean;
   toggleBookmark: (slug: string) => Promise<{ ok: boolean; needsLogin?: boolean }>;
   recordRead: (slug: string) => void;
+  refreshUser: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -138,6 +140,13 @@ export function ReaderAuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const refreshUser = useCallback(async () => {
+    const supabase = createClient();
+    if (!supabase) return;
+    const { data } = await supabase.auth.getUser();
+    setUser(data.user ?? null);
+  }, []);
+
   const signOut = useCallback(async () => {
     const supabase = createClient();
     if (supabase) {
@@ -147,21 +156,39 @@ export function ReaderAuthProvider({ children }: { children: ReactNode }) {
     setBookmarks([]);
   }, []);
 
+  const avatarUrl = useMemo(() => {
+    const raw = user?.user_metadata?.avatar_url;
+    return typeof raw === "string" ? raw.trim() : "";
+  }, [user]);
+
   const value = useMemo<ReaderAuthContextValue>(
     () => ({
       user,
       role: resolveAccountRole(user),
       isAdmin: isAdminUser(user),
       displayName: getUserDisplayName(user),
+      avatarUrl,
       bookmarks,
       recentSlugs,
       loading,
       isBookmarked,
       toggleBookmark,
       recordRead,
+      refreshUser,
       signOut,
     }),
-    [user, bookmarks, recentSlugs, loading, isBookmarked, toggleBookmark, recordRead, signOut],
+    [
+      user,
+      avatarUrl,
+      bookmarks,
+      recentSlugs,
+      loading,
+      isBookmarked,
+      toggleBookmark,
+      recordRead,
+      refreshUser,
+      signOut,
+    ],
   );
 
   return <ReaderAuthContext.Provider value={value}>{children}</ReaderAuthContext.Provider>;

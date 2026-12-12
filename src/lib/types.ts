@@ -140,7 +140,8 @@ export type GalleryFilter =
   | "archive"
   | "now"
   | "graph"
-  | "annual";
+  | "annual"
+  | "community";
 
 export type WeReadMode = "weekly" | "monthly" | "annually" | "overall";
 

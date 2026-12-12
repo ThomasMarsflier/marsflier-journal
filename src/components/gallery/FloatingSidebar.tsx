@@ -100,7 +100,7 @@ export function FloatingSidebar({
   galleryRef,
 }: FloatingSidebarProps) {
   const lenis = useLenis();
-  const { user, isAdmin, displayName } = useReaderAuth();
+  const { user, isAdmin, displayName, avatarUrl: guestAvatarUrl } = useReaderAuth();
   const { theme, palette, lightPalette, setPalette, setLightPalette } = useTheme();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const lastScrollYRef = useRef(0);
@@ -172,11 +172,6 @@ export function FloatingSidebar({
     };
   }, [visible]);
 
-  const scrollTop = () => {
-    if (lenis) lenis.scrollTo(0, { duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4) });
-    else window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
   const selectFilter = (f: GalleryFilter) => {
     onFilterChange(f);
     const el = galleryRef.current;
@@ -224,18 +219,27 @@ export function FloatingSidebar({
               data-lenis-prevent
               className="mobile-scroll-x flex items-center gap-1 overflow-x-auto overscroll-contain px-2 py-1.5 md:max-h-[78dvh] md:flex-col md:gap-0.5 md:overflow-x-hidden md:overflow-y-auto md:px-0 md:py-2"
             >
-              {/* 头像 */}
+              {/* 顶部头像图标：进入 X 风格访客主页与独立访客广场 */}
               <SidebarItem
-                label="TOP · 回到扉页"
-                onClick={scrollTop}
+                label={user ? `${displayName} · 访客主页` : "VISITOR SPACE · 访客主页"}
+                active={filter === "community"}
+                lensActive={(hoveredFilter ?? filter) === "community"}
+                onHoverChange={(isHover) => {
+                  if (isHover) setHoveredFilter("community");
+                }}
+                onClick={() => selectFilter("community")}
                 onTooltipChange={setTooltip}
-                className="max-md:hidden"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={avatarUrl}
-                  alt={name}
-                  className="size-8 rounded-full object-cover ring-1 ring-[var(--border-subtle)] [filter:sepia(0.15)]"
+                  src={guestAvatarUrl || avatarUrl}
+                  alt={user ? displayName : name}
+                  className={cn(
+                    "size-8 rounded-full object-cover transition-all",
+                    filter === "community"
+                      ? "ring-2 ring-accent ring-offset-2 ring-offset-card"
+                      : "ring-1 ring-[var(--border-subtle)] [filter:sepia(0.12)]",
+                  )}
                 />
               </SidebarItem>
 

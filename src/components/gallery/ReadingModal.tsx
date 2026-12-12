@@ -20,6 +20,7 @@ import { useLenis } from "lenis/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CollectionMetaPlaque } from "@/components/common/CollectionMetaPlaque";
 import { MarkdownViewer } from "@/components/common/MarkdownViewer";
+import { EntryEngagement } from "@/components/entry/EntryEngagement";
 import {
   ArticleTOC,
   BacklinksSection,
@@ -325,6 +326,13 @@ export function ReadingModal({
                         }
                       />
                     </SelectionQuoteBar>
+
+                    {/* 精选评论（所有作品开放评论，需创作者在后台审核后精选公开） */}
+                    <EntryEngagement
+                      slug={entry.slug}
+                      initialClaps={entry.views_count ?? 0}
+                      compact
+                    />
 
                     {/* 双向链接 · 反向引用 */}
                     <BacklinksSection backlinks={backlinks} onSelectEntry={onSelectEntry} />

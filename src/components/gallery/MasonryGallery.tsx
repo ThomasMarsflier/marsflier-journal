@@ -12,6 +12,7 @@ import { BookNotesModal } from "@/components/bookshelf/BookNotesModal";
 import { BookshelfPanel } from "@/components/bookshelf/BookshelfPanel";
 import { CollectionIcon } from "@/components/common/CollectionIcon";
 import { GlowBorder, handleGlowPointerMove } from "@/components/common/GlowBorder";
+import { GuestCommunityPanel } from "@/components/community/GuestCommunityPanel";
 import { CardFlyIn } from "@/components/gallery/CardFlyIn";
 import { EntryCard } from "@/components/gallery/EntryCard";
 import { GalleryZoomDial, type GalleryDensity } from "@/components/gallery/GalleryZoomDial";
@@ -48,6 +49,7 @@ interface MasonryGalleryProps {
   onSelectEntry: (entry: Entry) => void;
   onOpenSearch: () => void;
   onOpenAskGarden?: () => void;
+  onOpenReaderPass?: () => void;
 }
 
 type GalleryItem =
@@ -68,6 +70,7 @@ export function MasonryGallery({
   onSelectEntry,
   onOpenSearch,
   onOpenAskGarden,
+  onOpenReaderPass,
 }: MasonryGalleryProps) {
   const lenis = useLenis();
   const baseColCount = useColumnCount();
@@ -289,7 +292,9 @@ export function MasonryGallery({
                         ? "NOW"
                         : filter === "graph"
                           ? "CONSTELLATION"
-                          : "ANNUAL";
+                          : filter === "community"
+                            ? "VISITOR SPACE"
+                            : "ANNUAL";
             const defaultEyebrow = isContentCollection(filter)
               ? `${COLLECTION_MAP[filter].eyebrow} · ${String(entries.length).padStart(2, "0")} Works`
               : filter === "music"
@@ -304,7 +309,9 @@ export function MasonryGallery({
                         ? `Knowledge Constellation · ${String(allEntries.length).padStart(2, "0")} Nodes`
                         : filter === "annual"
                           ? `Year in Review · ${new Date().getFullYear()} Special`
-                          : `Curated Archive · ${String(entries.length + wereadBooksForAll.length + musicTracksForAll.length).padStart(2, "0")} Cards`;
+                          : filter === "community"
+                            ? "Visitor Space · Independent Guest Square"
+                            : `Curated Archive · ${String(entries.length + wereadBooksForAll.length + musicTracksForAll.length).padStart(2, "0")} Cards`;
 
             const displayEyebrow = custom?.eyebrow?.trim() || defaultEyebrow;
             const displayHeading = custom?.heading?.trim() || defaultHeading;
@@ -564,7 +571,16 @@ export function MasonryGallery({
               image: profile.hero_backdrop_url || profile.gallery_banner_url,
               meta: `${allEntries.length} Works · ${weread.shelf.totalPublic} Books · ${tracks.length} Tracks`,
             },
+            community: {
+              badge: "VISITOR SPACE · Guest Community",
+              title: "Your personal profile & independent guest square.",
+              subtitle: "Customize your avatar, banner, and bio, and share your own works alongside Marsflier.",
+              image: profile.hero_backdrop_url || profile.gallery_banner_url,
+              meta: "Independent Guest Works",
+            },
           };
+
+          if (filter === "community") return null;
 
           const base = defaults[filter];
           const bannerImage = override?.image_url?.trim() || base.image;
@@ -663,6 +679,12 @@ export function MasonryGallery({
               entries={allEntries}
               tracks={tracks}
               weread={weread}
+            />
+          ) : filter === "community" ? (
+            <GuestCommunityPanel
+              allEntries={allEntries}
+              onSelectEntry={onSelectEntry}
+              onOpenReaderPass={() => onOpenReaderPass?.()}
             />
           ) : entries.length === 0 &&
             wereadBooksForAll.length === 0 &&
