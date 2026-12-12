@@ -129,7 +129,7 @@ export function ReadingModal({
           role="dialog"
           aria-modal="true"
           aria-label={entry.title}
-          className="fixed inset-0 z-40 flex items-center justify-center p-3 [perspective:1800px] sm:p-6 md:p-10"
+          className="fixed inset-0 z-40 flex items-end justify-center p-0 [perspective:1800px] sm:items-center sm:p-6 md:p-10"
         >
           {/* 毛玻璃暗色遮罩 */}
           <motion.div
@@ -156,7 +156,7 @@ export function ReadingModal({
             }}
             style={{ transformStyle: "preserve-3d", backfaceVisibility: "hidden" }}
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 flex max-h-[88dvh] w-full max-w-[780px] flex-col overflow-hidden rounded-[28px] border border-subtle bg-glass shadow-2xl backdrop-blur-2xl"
+            className="relative z-10 flex max-h-[93dvh] w-full max-w-[780px] flex-col overflow-hidden rounded-t-[26px] border border-subtle bg-glass shadow-2xl backdrop-blur-2xl sm:max-h-[88dvh] sm:rounded-[28px]"
           >
             {/* 翻面瞬间掠过的斜向反光高光 */}
             <motion.div
@@ -167,7 +167,7 @@ export function ReadingModal({
               className="pointer-events-none absolute inset-y-0 left-0 z-30 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent"
             />
             {/* 顶部固定工具栏 */}
-            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-subtle bg-card/70 px-5 py-3.5 backdrop-blur-xl sm:px-8">
+            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-subtle bg-card/70 px-4 py-3 backdrop-blur-xl sm:gap-3 sm:px-8 sm:py-3.5">
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.16em] text-accent">
                   {COLLECTION_MAP[resolveEntryCollection(entry)].title}
@@ -255,7 +255,7 @@ export function ReadingModal({
             <div
               ref={scrollBodyRef}
               data-lenis-prevent
-              className="flex-1 overflow-y-auto px-6 py-8 sm:px-12 sm:py-10"
+              className="flex-1 overflow-y-auto px-5 py-6 pb-[calc(28px+env(safe-area-inset-bottom))] sm:px-12 sm:py-10"
             >
               <motion.div
                 initial={{ opacity: 0, y: 12 }}

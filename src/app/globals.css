@@ -808,3 +808,28 @@ button:not(:disabled):active {
     transform: none;
   }
 }
+
+/* ------------------------------------------------------------------
+ * 移动端原生级触控手感与刘海/底部安全区优化
+ * ------------------------------------------------------------------ */
+html,
+body {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-scroll-x {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.mobile-scroll-x::-webkit-scrollbar {
+  display: none;
+}

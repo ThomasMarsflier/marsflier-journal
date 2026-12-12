@@ -164,10 +164,41 @@ export function PortalRotaryDial({
   const ticks = Array.from({ length: 60 }, (_, i) => i * 6);
 
   return (
-    <motion.div
-      style={{ opacity: exitOpacity, scale: exitScale, x: exitX }}
-      className="pointer-events-none absolute left-0 top-1/2 z-20 -translate-y-1/2 select-none"
-    >
+    <>
+      {/* 移动端专属底部横向视频门厅选择坞（触控丝滑切换视频，再点直达分区） */}
+      <motion.div
+        style={{ opacity: exitOpacity, scale: exitScale }}
+        className="pointer-events-auto absolute inset-x-0 bottom-[calc(20px+env(safe-area-inset-bottom))] z-20 px-4 md:hidden"
+      >
+        <div className="liquid-glass-surface--dark mobile-scroll-x mx-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full p-1.5">
+          {FILTERS.map((item, idx) => {
+            const Icon = item.icon;
+            const isCurrent = idx === activeIndex;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => rotateToIndex(idx)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-[10.5px] uppercase tracking-[0.14em] transition-all ${
+                  isCurrent
+                    ? "bg-[#D8C5A8] text-[#171412] shadow-md"
+                    : "text-white/75 active:bg-white/10"
+                }`}
+              >
+                <Icon className="size-3.5" strokeWidth={1.7} />
+                <span>{SUB_LABELS[item.key] ?? item.label}</span>
+                {isCurrent && <ArrowRight className="size-3" strokeWidth={2} />}
+              </button>
+            );
+          })}
+        </div>
+      </motion.div>
+
+      {/* 桌面端左侧光学半露大转盘 */}
+      <motion.div
+        style={{ opacity: exitOpacity, scale: exitScale, x: exitX }}
+        className="pointer-events-none absolute left-0 top-1/2 z-20 hidden -translate-y-1/2 select-none md:block"
+      >
       {/* 左侧边缘静默触发热区 + 极简燕麦色唤醒手柄（转盘收起时保持画面纯净） */}
       <div
         onMouseEnter={openDial}
@@ -352,5 +383,6 @@ export function PortalRotaryDial({
         </div>
       </motion.div>
     </motion.div>
+    </>
   );
 }

@@ -30,11 +30,11 @@ export function AdminTopbar({ userEmail }: { userEmail?: string | null }) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-subtle bg-glass backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-4 px-5 py-3 sm:px-8">
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap sm:gap-4 sm:px-8">
         {/* 左侧：印章 + 导航 */}
-        <div className="flex items-center gap-6">
-          <Link href="/admin" className="flex items-center gap-2.5">
-            <BrandEmblem className="size-10 shrink-0" />
+        <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-6">
+          <Link href="/admin" className="flex shrink-0 items-center gap-2.5">
+            <BrandEmblem className="size-9 shrink-0 sm:size-10" />
             <div className="hidden leading-tight sm:block">
               <div className="font-serif text-sm font-semibold tracking-[0.14em]">Marsflier</div>
               <div className="font-mono text-[9.5px] uppercase tracking-[0.22em] text-muted">
@@ -43,7 +43,10 @@ export function AdminTopbar({ userEmail }: { userEmail?: string | null }) {
             </div>
           </Link>
 
-          <nav aria-label="后台导航" className="flex items-center gap-1">
+          <nav
+            aria-label="后台导航"
+            className="mobile-scroll-x flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5"
+          >
             {NAV_ITEMS.map(({ href, label, icon: Icon, exact }) => {
               const active = exact ? pathname === href : pathname.startsWith(href);
               return (
@@ -51,7 +54,7 @@ export function AdminTopbar({ userEmail }: { userEmail?: string | null }) {
                   key={href}
                   href={href}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] transition-colors",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors sm:px-3.5 sm:text-[13px]",
                     active
                       ? "bg-card font-medium text-ink shadow-sm ring-1 ring-[var(--border-subtle)]"
                       : "text-muted hover:text-ink",

@@ -179,8 +179,8 @@ export function FloatingSidebar({
             transition={{ duration: 0.55, ease: EASE }}
             className={cn(
               "liquid-glass-surface fixed z-30 overflow-hidden rounded-[22px]",
-              // 移动端：底部横向可滑动胶囊
-              "bottom-4 left-1/2 max-w-[92vw] -translate-x-1/2",
+              // 移动端：贴合安全区的底部横向可滑动液态玻璃坞
+              "bottom-[max(12px,env(safe-area-inset-bottom))] left-1/2 max-w-[calc(100vw-20px)] -translate-x-1/2",
               // 桌面端：左侧竖向紧凑排列，鼠标滚轮丝滑滑动
               "md:bottom-auto md:left-4 md:top-1/2 md:max-h-[78dvh] md:w-[54px] md:max-w-none md:translate-x-0 md:-translate-y-1/2",
             )}
@@ -201,7 +201,7 @@ export function FloatingSidebar({
             <div
               ref={scrollContainerRef}
               data-lenis-prevent
-              className="flex items-center gap-0.5 overflow-x-auto overscroll-contain p-1 [scrollbar-width:none] md:max-h-[78dvh] md:flex-col md:gap-0.5 md:overflow-x-hidden md:overflow-y-auto md:px-0 md:py-2 [&::-webkit-scrollbar]:hidden"
+              className="mobile-scroll-x flex items-center gap-1 overflow-x-auto overscroll-contain px-2 py-1.5 md:max-h-[78dvh] md:flex-col md:gap-0.5 md:overflow-x-hidden md:overflow-y-auto md:px-0 md:py-2"
             >
               {/* 头像 */}
               <SidebarItem
@@ -288,7 +288,7 @@ export function FloatingSidebar({
                 <Palette className="size-[16.5px]" strokeWidth={1.55} />
               </SidebarItem>
 
-              <Divider className="max-md:hidden" />
+              <Divider />
 
               <SidebarItem
                 label="CHRONICLE"
@@ -299,7 +299,6 @@ export function FloatingSidebar({
                 }}
                 onTooltipChange={setTooltip}
                 onClick={() => selectFilter("archive")}
-                className="max-md:hidden"
               >
                 <Clock className="size-[16.5px]" strokeWidth={1.55} />
               </SidebarItem>
@@ -313,7 +312,6 @@ export function FloatingSidebar({
                 }}
                 onTooltipChange={setTooltip}
                 onClick={() => selectFilter("now")}
-                className="max-md:hidden"
               >
                 <Compass className="size-[16.5px]" strokeWidth={1.55} />
               </SidebarItem>
@@ -327,7 +325,6 @@ export function FloatingSidebar({
                 }}
                 onTooltipChange={setTooltip}
                 onClick={() => selectFilter("graph")}
-                className="max-md:hidden"
               >
                 <Network className="size-[16.5px]" strokeWidth={1.55} />
               </SidebarItem>
@@ -341,7 +338,6 @@ export function FloatingSidebar({
                 }}
                 onTooltipChange={setTooltip}
                 onClick={() => selectFilter("annual")}
-                className="max-md:hidden"
               >
                 <Award className="size-[16.5px]" strokeWidth={1.55} />
               </SidebarItem>
@@ -350,7 +346,6 @@ export function FloatingSidebar({
                 label="STUDIO"
                 href="/admin"
                 onTooltipChange={setTooltip}
-                className="max-md:hidden"
               >
                 <Feather className="size-[16.5px]" strokeWidth={1.55} />
               </SidebarItem>
@@ -399,12 +394,15 @@ export function FloatingSidebar({
             <motion.div
               role="menu"
               aria-label="切换网站主题配色"
-              initial={{ opacity: 0, x: -10, scale: 0.95 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: -8, scale: 0.96 }}
+              initial={{ opacity: 0, y: 10, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.96 }}
               transition={{ duration: 0.22, ease: EASE }}
-              style={{ left: paletteMenu.x, top: paletteMenu.y }}
-              className="liquid-glass-surface fixed z-40 w-[236px] -translate-y-1/2 rounded-[20px] p-2.5 shadow-2xl"
+              style={{
+                ["--pm-x" as string]: `${paletteMenu.x}px`,
+                ["--pm-y" as string]: `${paletteMenu.y}px`,
+              }}
+              className="liquid-glass-surface fixed bottom-[calc(max(12px,env(safe-area-inset-bottom))+62px)] left-1/2 z-40 w-[calc(100vw-28px)] max-w-[300px] -translate-x-1/2 rounded-[22px] p-2.5 shadow-2xl md:bottom-auto md:left-[var(--pm-x)] md:top-[var(--pm-y)] md:w-[244px] md:translate-x-0 md:-translate-y-1/2"
             >
               <p className="px-2.5 pb-2 pt-1 font-mono text-[9.5px] uppercase tracking-[0.24em] text-muted">
                 COLOR THEMES · 主题配色

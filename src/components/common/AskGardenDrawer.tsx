@@ -245,13 +245,13 @@ export function AskGardenDrawer({
               )}
             </div>
 
-            {/* 底部输入框 */}
+            {/* 底部输入框（适配 iPhone 底部安全区） */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void ask(input);
               }}
-              className="border-t border-subtle p-4"
+              className="border-t border-subtle p-4 pb-[max(16px,env(safe-area-inset-bottom))]"
             >
               <div className="flex items-center gap-2">
                 <input

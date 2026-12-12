@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
-import { ArrowUp, Feather, Film, MessageSquareText, Search, Shuffle } from "lucide-react";
+import { ArrowUp, Columns2, Feather, Film, MessageSquareText, Search, Shuffle } from "lucide-react";
 import Link from "next/link";
 import { useLenis } from "lenis/react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -267,7 +267,7 @@ export function MasonryGallery({
         className="pointer-events-none absolute inset-x-24 -top-10 h-20 rounded-full opacity-20 blur-3xl"
       />
 
-      <div className="mx-auto max-w-[1440px] px-5 pb-32 pt-10 sm:px-8 md:pl-[90px] md:pr-10 md:pt-14">
+      <div className="mx-auto max-w-[1440px] px-4 pb-36 pt-8 sm:px-8 md:pb-32 md:pl-[90px] md:pr-10 md:pt-14">
         {/* 厚棉纸顶部把手装饰 */}
         <div aria-hidden className="mx-auto mb-8 h-1 w-12 rounded-full bg-[var(--border-subtle)]" />
 
@@ -323,6 +323,19 @@ export function MasonryGallery({
           })()}
 
           <div className="flex flex-wrap items-center justify-end gap-2">
+            {/* 移动端专属 1列 / 2列 双排瀑布流快速切换（替代桌面端右侧转盘） */}
+            {(filter === "all" || isContentCollection(filter)) && (
+              <button
+                type="button"
+                onClick={() => handleDensityChange(colCount >= 2 ? 4 : 5)}
+                title={colCount >= 2 ? "切换为单列大图" : "切换为双列瀑布流"}
+                className="liquid-glass-surface liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] text-ink md:hidden"
+              >
+                <Columns2 className="size-3.5 text-accent" strokeWidth={1.7} />
+                <span>{colCount >= 2 ? "2列" : "1列"}</span>
+              </button>
+            )}
+
             {filter === "photo" && photoEntries.length > 0 && (
               <button
                 type="button"
@@ -384,15 +397,15 @@ export function MasonryGallery({
           </div>
         </header>
 
-        {/* 9 大英文内容集锦快捷切换条（仅在画廊 / 集锦视图显示，一键直达 LUMINAIRES / DISCOURSE / VIBE PROMPTS 等） */}
+        {/* 9 大英文内容集锦快捷切换条（移动端单行丝滑横滑，桌面端自动折行） */}
         {onFilterChange && (filter === "all" || isContentCollection(filter)) && (
-          <div className="mb-6 flex flex-wrap items-center gap-1.5">
+          <div className="mobile-scroll-x -mx-4 mb-5 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:mb-6 sm:flex-wrap sm:px-0 sm:pb-0">
             <button
               type="button"
               onClick={() => onFilterChange("all")}
               style={filter === "all" ? { background: "var(--clash-gradient)" } : undefined}
               className={cn(
-                "rounded-full border px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.16em] transition-colors",
+                "shrink-0 rounded-full border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.16em] transition-colors sm:py-1",
                 filter === "all"
                   ? "border-transparent font-semibold text-[#F7F5F0] dark:text-[#0B0A0C]"
                   : "border-subtle bg-card/70 text-muted hover:border-[var(--accent)]/60 hover:text-ink",
@@ -416,7 +429,7 @@ export function MasonryGallery({
                   title={col.zhHint}
                   style={active ? { background: "var(--clash-gradient)" } : undefined}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.15em] transition-colors",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.15em] transition-colors sm:py-1",
                     active
                       ? "border-transparent font-semibold text-[#F7F5F0] dark:text-[#0B0A0C]"
                       : "border-subtle bg-card/70 text-muted hover:text-ink",
