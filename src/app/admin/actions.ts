@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +12,11 @@ import type {
   EntryStatus,
   FavoriteTrack,
 } from "@/lib/types";
+
+function invalidateHomeCache() {
+  updateTag("home-data");
+  revalidatePath("/");
+}
 
 async function requireAdmin() {
   const supabase = await createClient();
@@ -48,7 +53,7 @@ export async function toggleEntryStatusAction(id: string, nextStatus: EntryStatu
 
   if (dbError) return { error: dbError.message };
 
-  revalidatePath("/");
+  invalidateHomeCache();
   revalidatePath("/admin");
   if (data?.slug) revalidatePath(`/entry/${data.slug}`);
   return { error: null };
@@ -65,7 +70,7 @@ export async function toggleEntryPinAction(id: string, isPinned: boolean) {
 
   if (dbError) return { error: dbError.message };
 
-  revalidatePath("/");
+  invalidateHomeCache();
   revalidatePath("/admin");
   return { error: null };
 }
@@ -83,7 +88,7 @@ export async function deleteEntryAction(id: string) {
 
   if (dbError) return { error: dbError.message };
 
-  revalidatePath("/");
+  invalidateHomeCache();
   revalidatePath("/admin");
   if (data?.slug) revalidatePath(`/entry/${data.slug}`);
   return { error: null };
@@ -147,7 +152,7 @@ export async function saveEntryAction(
 
     if (dbError) return { error: dbError.message };
 
-    revalidatePath("/");
+    invalidateHomeCache();
     revalidatePath("/admin");
     revalidatePath(`/entry/${data.slug}`);
     return { data };
@@ -161,7 +166,7 @@ export async function saveEntryAction(
 
   if (dbError) return { error: dbError.message };
 
-  revalidatePath("/");
+  invalidateHomeCache();
   revalidatePath("/admin");
   revalidatePath(`/entry/${data.slug}`);
   return { data };
@@ -229,7 +234,7 @@ export async function saveProfileAction(input: SaveProfileInput): Promise<{ erro
 
   if (dbError) return { error: dbError.message };
 
-  revalidatePath("/");
+  invalidateHomeCache();
   revalidatePath("/archive");
   revalidatePath("/now");
   revalidatePath("/admin/profile");
@@ -316,7 +321,7 @@ export async function saveTrackAction(
       .single<FavoriteTrack>();
 
     if (dbError) return { error: dbError.message };
-    revalidatePath("/");
+    invalidateHomeCache();
     revalidatePath("/admin/music");
     return { data };
   }
@@ -328,7 +333,7 @@ export async function saveTrackAction(
     .single<FavoriteTrack>();
 
   if (dbError) return { error: dbError.message };
-  revalidatePath("/");
+  invalidateHomeCache();
   revalidatePath("/admin/music");
   return { data };
 }
@@ -343,7 +348,7 @@ export async function toggleTrackPinAction(id: string, isPinned: boolean) {
     .eq("id", id);
 
   if (dbError) return { error: dbError.message };
-  revalidatePath("/");
+  invalidateHomeCache();
   revalidatePath("/admin/music");
   return { error: null };
 }
@@ -355,7 +360,7 @@ export async function deleteTrackAction(id: string) {
   const { error: dbError } = await supabase.from("favorite_tracks").delete().eq("id", id);
   if (dbError) return { error: dbError.message };
 
-  revalidatePath("/");
+  invalidateHomeCache();
   revalidatePath("/admin/music");
   return { error: null };
 }
@@ -465,8 +470,8 @@ export async function batchUpdateEntriesFieldAction(payload: BatchUpdatePayload)
     .in("id", ids)
     .returns<DbEntry[]>();
 
-  revalidatePath("/");
   revalidatePath("/admin");
+  invalidateHomeCache();
   return {
     error: null,
     updatedCount: ids.length,
@@ -517,7 +522,7 @@ export async function updatePhotoCompressionAction(
 
   if (updateErr) return { error: updateErr.message };
 
-  revalidatePath("/");
+  invalidateHomeCache();
   revalidatePath("/admin");
   return { error: null, entry: updated };
 }

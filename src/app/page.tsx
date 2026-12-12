@@ -6,7 +6,7 @@ import { fetchWeReadOverview } from "@/lib/weread";
 
 async function getCachedHomePayload() {
   "use cache";
-  cacheLife({ revalidate: 60, stale: 300, expire: 3600 });
+  cacheLife({ revalidate: 30, stale: 30, expire: 300 });
   cacheTag("home-data");
 
   const [{ profile, entries, tracks }, weread] = await Promise.all([
