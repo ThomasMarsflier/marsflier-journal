@@ -123,7 +123,12 @@ export function JournalShell({
   return (
     <LayoutGroup>
       <main>
-        <HeroColophon profile={profile} stats={stats} galleryRef={portalRef} />
+        <HeroColophon
+          profile={profile}
+          stats={stats}
+          galleryRef={portalRef}
+          onOpenReaderPass={() => setReaderOpen(true)}
+        />
 
         <InterludePortal
           portalRef={portalRef}

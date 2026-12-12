@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useMotionValue, useScroll, useTransform } from "framer-motion";
-import { ArrowDown, Globe, Mail, Moon, Rss, AtSign, Sun } from "lucide-react";
+import { ArrowDown, AtSign, Bookmark, Globe, KeyRound, Mail, Moon, Rss, Sun } from "lucide-react";
 import { useLenis } from "lenis/react";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { BrandEmblem } from "@/components/common/BrandEmblem";
@@ -9,6 +9,7 @@ import { GlowBorder, handleGlowPointerMove } from "@/components/common/GlowBorde
 import { SubscribeInline } from "@/components/common/SubscribeInline";
 import { HeroDissolveParticles } from "@/components/hero/HeroDissolveParticles";
 import { HeroIntroCurtain } from "@/components/hero/HeroIntroCurtain";
+import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import type { Profile, SocialLink } from "@/lib/types";
 import { EASE } from "@/lib/motion";
@@ -18,6 +19,8 @@ interface HeroColophonProps {
   stats: { label: string; value: number }[];
   /** 第 2 屏容器，用于计算退场进度 */
   galleryRef: RefObject<HTMLElement | null>;
+  /** 打开访客通行证与登录抽屉 */
+  onOpenReaderPass: () => void;
 }
 
 function GithubIcon({ className }: { className?: string }) {
@@ -43,7 +46,7 @@ const rise = (delay: number) => ({
   transition: { duration: 0.9, delay, ease: EASE },
 });
 
-export function HeroColophon({ profile, stats, galleryRef }: HeroColophonProps) {
+export function HeroColophon({ profile, stats, galleryRef, onOpenReaderPass }: HeroColophonProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const [introDone, setIntroDone] = useState(false);
   const handleIntroFinish = useCallback(() => setIntroDone(true), []);
@@ -129,14 +132,15 @@ export function HeroColophon({ profile, stats, galleryRef }: HeroColophonProps) 
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5">
             <StatusPill label={profile.status.label} detail={profile.status.detail} />
+            <HeroReaderPassButton onClick={onOpenReaderPass} />
             <button
               type="button"
               onClick={(e) => toggleTheme(e)}
               aria-label={theme === "dark" ? "切换到暖纸模式" : "切换到暗夜模式"}
               title={theme === "dark" ? "切换到暖纸模式" : "切换到暗夜模式"}
-              className="grid size-9 place-items-center rounded-full border border-subtle bg-glass text-muted backdrop-blur-xl transition-colors hover:border-accent/50 hover:text-ink"
+              className="grid size-9 shrink-0 place-items-center rounded-full border border-subtle bg-glass text-muted backdrop-blur-xl transition-colors hover:border-accent/50 hover:text-ink"
             >
               {theme === "dark" ? (
                 <Sun className="size-4" strokeWidth={1.6} />
@@ -269,10 +273,68 @@ export function HeroColophon({ profile, stats, galleryRef }: HeroColophonProps) 
   );
 }
 
+function HeroReaderPassButton({ onClick }: { onClick: () => void }) {
+  const { user, isAdmin, displayName, bookmarks, loading } = useReaderAuth();
+  const initial = (displayName || "R").trim().slice(0, 1).toUpperCase();
+
+  return (
+    <motion.button
+      type="button"
+      onClick={onClick}
+      whileHover={{ y: -1 }}
+      whileTap={{ scale: 0.97 }}
+      aria-label={user ? `打开 ${displayName} 的访客空间` : "访客登录与通行证"}
+      title={user ? `${displayName} · 点击查看收藏与足迹` : "用邮箱登录或注册访客通行证"}
+      className="liquid-glass-surface liquid-glass-btn group relative flex items-center gap-2 rounded-full border border-accent/35 py-1.5 pl-1.5 pr-3.5 text-ink transition-all hover:border-accent/70 hover:shadow-[0_0_24px_rgba(234,91,28,0.18)]"
+    >
+      {/* 极细高光流光环 */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-r from-accent/[0.08] via-transparent to-accent/[0.06] opacity-70 transition-opacity group-hover:opacity-100"
+      />
+
+      {user ? (
+        <>
+          <span className="relative grid size-6 shrink-0 place-items-center rounded-full border border-accent/50 bg-accent/18 font-serif text-[11px] font-bold text-accent">
+            {initial}
+            <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-canvas bg-emerald-500" />
+          </span>
+          <span className="relative max-w-[84px] truncate text-[12.5px] font-medium tracking-wide sm:max-w-[110px]">
+            {displayName}
+          </span>
+          {bookmarks.length > 0 ? (
+            <span className="relative inline-flex items-center gap-0.5 rounded-full border border-accent/30 bg-accent/12 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-accent">
+              <Bookmark className="size-2.5 fill-accent/40" />
+              {bookmarks.length}
+            </span>
+          ) : (
+            <span className="relative hidden font-mono text-[9px] uppercase tracking-[0.2em] text-accent/90 sm:inline">
+              {isAdmin ? "CREATOR" : "PASS"}
+            </span>
+          )}
+        </>
+      ) : (
+        <>
+          <span className="relative grid size-6 shrink-0 place-items-center rounded-full border border-accent/40 bg-accent/14 text-accent transition-transform duration-300 group-hover:rotate-12 group-hover:bg-accent group-hover:text-[#171412]">
+            <KeyRound className="size-3" strokeWidth={1.9} />
+          </span>
+          <span className="relative text-[12.5px] font-medium tracking-wide">
+            {loading ? "访客" : "访客登录"}
+          </span>
+          <span className="relative hidden h-3 w-px bg-[var(--border-subtle)] sm:inline-block" />
+          <span className="relative hidden font-mono text-[9.5px] uppercase tracking-[0.22em] text-accent sm:inline">
+            PASS
+          </span>
+        </>
+      )}
+    </motion.button>
+  );
+}
+
 function StatusPill({ label, detail }: { label: string; detail: string }) {
   return (
-    <div className="liquid-glass-surface flex items-center gap-2.5 rounded-full py-2 pl-3 pr-4">
-      <span className="relative flex size-2.5 items-center justify-center">
+    <div className="liquid-glass-surface flex items-center gap-2 rounded-full py-2 pl-3 pr-3.5 sm:gap-2.5 sm:pr-4">
+      <span className="relative flex size-2.5 shrink-0 items-center justify-center">
         <motion.span
           className="absolute inset-0 rounded-full bg-emerald-500/50"
           animate={{ scale: [1, 2.4], opacity: [0.6, 0] }}
@@ -284,10 +346,10 @@ function StatusPill({ label, detail }: { label: string; detail: string }) {
           transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
         />
       </span>
-      <span className="text-[13px]">
+      <span className="text-[12.5px] sm:text-[13px]">
         <span className="font-medium">{label}</span>
-        <span className="mx-1.5 text-muted">·</span>
-        <span className="text-muted">{detail}</span>
+        <span className="mx-1.5 hidden text-muted sm:inline">·</span>
+        <span className="hidden text-muted sm:inline">{detail}</span>
       </span>
     </div>
   );

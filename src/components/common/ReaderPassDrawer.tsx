@@ -4,10 +4,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
   Bookmark,
+  CheckCircle2,
   Clock,
   Feather,
+  Loader2,
+  Lock,
   LogIn,
   LogOut,
+  Mail,
   ShieldCheck,
   Sparkles,
   UserPlus,
@@ -15,10 +19,11 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
 import { EASE } from "@/lib/motion";
+import { createClient } from "@/lib/supabase/client";
 import type { Entry } from "@/lib/types";
 
 interface ReaderPassDrawerProps {
@@ -41,6 +46,75 @@ export function ReaderPassDrawer({
   onSelectEntry,
 }: ReaderPassDrawerProps) {
   const { user, isAdmin, displayName, bookmarks, recentSlugs, signOut } = useReaderAuth();
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [nickname, setNickname] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+
+  const handleAuthSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthNotice(null);
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setAuthError("请填写邮箱和密码");
+      return;
+    }
+    if (authMode === "signup" && password.length < 6) {
+      setAuthError("密码至少需要 6 位字符");
+      return;
+    }
+
+    const supabase = createClient();
+    if (!supabase) {
+      setAuthError("当前环境未连接认证服务");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (authMode === "signup") {
+        const cleanName = nickname.trim() || trimmedEmail.split("@")[0] || "访客";
+        const { data, error } = await supabase.auth.signUp({
+          email: trimmedEmail,
+          password,
+          options: {
+            data: {
+              display_name: cleanName,
+              account_role: "reader",
+              bookmarks: [],
+            },
+          },
+        });
+        if (error) {
+          setAuthError(error.message);
+          return;
+        }
+        if (!data.session) {
+          setAuthNotice("注册成功！请查收验证邮件，激活后即可登录你的访客通行证。");
+        } else {
+          setPassword("");
+          setNickname("");
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: trimmedEmail,
+          password,
+        });
+        if (error) {
+          setAuthError("邮箱或密码不正确，请重试");
+          return;
+        }
+        setPassword("");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const savedEntries = useMemo(() => {
     const bySlug = new Map(entries.map((e) => [e.slug, e]));
@@ -110,37 +184,155 @@ export function ReaderPassDrawer({
             {/* 主体内容 */}
             <div className="flex-1 space-y-6 overflow-y-auto px-5 py-6 pb-[max(24px,env(safe-area-inset-bottom))]">
               {!user ? (
-                /* 未登录引导卡 */
-                <div className="rounded-[22px] border border-accent/30 bg-accent/[0.06] p-6">
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-card px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.2em] text-accent">
-                    <Sparkles className="size-3" />
-                    <span>Reader Pass</span>
+                /* 未登录：内置极简精致访客通行证登录/注册卡片 */
+                <div className="relative overflow-hidden rounded-[22px] border border-accent/30 bg-gradient-to-br from-accent/[0.08] via-card/90 to-canvas/85 p-5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-card/90 px-2.5 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.22em] text-accent">
+                      <Sparkles className="size-3" />
+                      <span>Reader Pass</span>
+                    </div>
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-muted">
+                      GUEST ONLY
+                    </span>
                   </div>
-                  <h3 className="mt-3 font-serif text-xl font-bold leading-snug">
-                    用邮箱登录，拥有你的私人书签与阅读足迹
-                  </h3>
-                  <ul className="mt-4 space-y-2 text-[13px] leading-6 text-muted">
-                    <li>· 跨手机与电脑同步收藏喜欢的随笔、人物与提示词</li>
-                    <li>· 留言时自动带入你的认证昵称，一键互动</li>
-                    <li>· 仅浏览已公开发布作品，保护创作者草稿与私密内容</li>
-                  </ul>
 
-                  <div className="mt-6 grid grid-cols-2 gap-2.5">
-                    <Link
-                      href="/login"
-                      onClick={onClose}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-full bg-ink px-4 py-2.5 text-[13px] font-medium text-canvas transition-colors hover:bg-accent hover:text-[#171412]"
+                  <h3 className="mt-3 font-serif text-[19px] font-bold leading-snug text-ink">
+                    {authMode === "signin" ? "欢迎回来，开启你的阅读书签" : "领取专属访客通行证"}
+                  </h3>
+                  <p className="mt-1.5 text-[12.5px] leading-5 text-muted">
+                    跨设备同步收藏喜欢的作品与提示词，留言自动带入认证昵称。
+                  </p>
+
+                  {/* 登录 / 注册双态切换胶囊 */}
+                  <div className="mt-4 grid grid-cols-2 rounded-full border border-subtle bg-canvas/75 p-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode("signin");
+                        setAuthError(null);
+                        setAuthNotice(null);
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-[12px] font-medium transition-all ${
+                        authMode === "signin"
+                          ? "bg-ink text-canvas shadow-sm"
+                          : "text-muted hover:text-ink"
+                      }`}
                     >
-                      <LogIn className="size-3.5" />
+                      <LogIn className="size-3" />
                       <span>邮箱登录</span>
-                    </Link>
-                    <Link
-                      href="/login?mode=signup"
-                      onClick={onClose}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-full border border-subtle bg-card px-4 py-2.5 text-[13px] text-ink transition-colors hover:border-accent/50 hover:text-accent"
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode("signup");
+                        setAuthError(null);
+                        setAuthNotice(null);
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-[12px] font-medium transition-all ${
+                        authMode === "signup"
+                          ? "bg-ink text-canvas shadow-sm"
+                          : "text-muted hover:text-ink"
+                      }`}
                     >
-                      <UserPlus className="size-3.5" />
+                      <UserPlus className="size-3" />
                       <span>访客注册</span>
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleAuthSubmit} className="mt-4 space-y-3">
+                    {authMode === "signup" && (
+                      <label className="block">
+                        <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
+                          昵称（可选）
+                        </span>
+                        <div className="relative">
+                          <UserRound className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+                          <input
+                            type="text"
+                            value={nickname}
+                            onChange={(e) => setNickname(e.target.value)}
+                            placeholder="留言与名片展示的称呼"
+                            maxLength={24}
+                            className="w-full rounded-[13px] border border-subtle bg-canvas/85 py-2.5 pl-9 pr-3.5 text-[13px] text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent"
+                          />
+                        </div>
+                      </label>
+                    )}
+
+                    <label className="block">
+                      <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
+                        邮箱地址
+                      </span>
+                      <div className="relative">
+                        <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+                        <input
+                          type="email"
+                          required
+                          autoComplete="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          className="w-full rounded-[13px] border border-subtle bg-canvas/85 py-2.5 pl-9 pr-3.5 text-[13px] text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent"
+                        />
+                      </div>
+                    </label>
+
+                    <label className="block">
+                      <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
+                        密码
+                      </span>
+                      <div className="relative">
+                        <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+                        <input
+                          type="password"
+                          required
+                          autoComplete={authMode === "signup" ? "new-password" : "current-password"}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder={authMode === "signup" ? "至少 6 位字符" : "输入登录密码"}
+                          className="w-full rounded-[13px] border border-subtle bg-canvas/85 py-2.5 pl-9 pr-3.5 text-[13px] text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent"
+                        />
+                      </div>
+                    </label>
+
+                    {authError && (
+                      <p className="rounded-[12px] border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-500">
+                        {authError}
+                      </p>
+                    )}
+
+                    {authNotice && (
+                      <p className="flex items-start gap-2 rounded-[12px] border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[12px] text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
+                        <span>{authNotice}</span>
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[13px] font-medium text-canvas transition-colors hover:bg-accent hover:text-[#171412] disabled:opacity-60"
+                    >
+                      {submitting ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : authMode === "signin" ? (
+                        <LogIn className="size-3.5" />
+                      ) : (
+                        <UserPlus className="size-3.5" />
+                      )}
+                      <span>{authMode === "signin" ? "登录访客空间" : "创建访客通行证"}</span>
+                    </button>
+                  </form>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-subtle/80 pt-3 text-[11px] text-muted">
+                    <span>仅公开内容 · 草稿私密隔离</span>
+                    <Link
+                      href={authMode === "signup" ? "/login?mode=signup" : "/login"}
+                      onClick={onClose}
+                      className="inline-flex items-center gap-0.5 font-mono text-[10.5px] text-accent hover:underline"
+                    >
+                      <span>完整登录页</span>
+                      <ArrowUpRight className="size-3" />
                     </Link>
                   </div>
                 </div>
