@@ -29,6 +29,7 @@ import type { Entry } from "@/lib/types";
 interface ReaderPassDrawerProps {
   open: boolean;
   entries: Entry[];
+  pendingEntry?: Entry | null;
   onClose: () => void;
   onSelectEntry: (entry: Entry) => void;
 }
@@ -42,6 +43,7 @@ interface ReaderPassDrawerProps {
 export function ReaderPassDrawer({
   open,
   entries,
+  pendingEntry,
   onClose,
   onSelectEntry,
 }: ReaderPassDrawerProps) {
@@ -197,10 +199,16 @@ export function ReaderPassDrawer({
                   </div>
 
                   <h3 className="mt-3 font-serif text-[19px] font-bold leading-snug text-ink">
-                    {authMode === "signin" ? "欢迎回来，开启你的阅读书签" : "领取专属访客通行证"}
+                    {pendingEntry
+                      ? `登录后解锁《${pendingEntry.title}》`
+                      : authMode === "signin"
+                        ? "欢迎回来，开启你的阅读书签"
+                        : "领取专属访客通行证"}
                   </h3>
                   <p className="mt-1.5 text-[12.5px] leading-5 text-muted">
-                    跨设备同步收藏喜欢的作品与提示词，留言自动带入认证昵称。
+                    {pendingEntry
+                      ? "全站文章仅对登录访客开放阅读，完成登录或 10 秒注册后将立即为你打开全文。"
+                      : "登录即可阅读全站公开作品，跨设备同步收藏与阅读足迹。"}
                   </p>
 
                   {/* 登录 / 注册双态切换胶囊 */}

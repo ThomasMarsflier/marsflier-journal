@@ -61,7 +61,7 @@ export function ReadingModal({
   onClose,
 }: ReadingModalProps) {
   const lenis = useLenis();
-  const { isBookmarked, toggleBookmark } = useReaderAuth();
+  const { user, isBookmarked, toggleBookmark } = useReaderAuth();
   const scrollBodyRef = useRef<HTMLDivElement>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [posterOpen, setPosterOpen] = useState(false);
@@ -296,39 +296,65 @@ export function ReadingModal({
 
                 <div className="my-8 h-px bg-[var(--border-subtle)]" />
 
-                <ArticleTOC headings={headings} containerRef={scrollBodyRef} mode="modal" />
+                {user ? (
+                  <>
+                    <ArticleTOC headings={headings} containerRef={scrollBodyRef} mode="modal" />
 
-                <CollectionMetaPlaque
-                  collection={resolveEntryCollection(entry)}
-                  meta={entry.meta}
-                />
+                    <CollectionMetaPlaque
+                      collection={resolveEntryCollection(entry)}
+                      meta={entry.meta}
+                    />
 
-                <SelectionQuoteBar
-                  onCreatePoster={(selected) => {
-                    setPosterQuote(selected);
-                    setPosterOpen(true);
-                  }}
-                >
-                  <MarkdownViewer
-                    content={entry.content}
-                    dropCap={entry.type === "essay"}
-                    allEntries={allEntries}
-                    onSelectEntrySlug={
-                      onSelectEntry
-                        ? (targetSlug) => {
-                            const matched = allEntries.find((e) => e.slug === targetSlug);
-                            if (matched) onSelectEntry(matched);
-                          }
-                        : undefined
-                    }
-                  />
-                </SelectionQuoteBar>
+                    <SelectionQuoteBar
+                      onCreatePoster={(selected) => {
+                        setPosterQuote(selected);
+                        setPosterOpen(true);
+                      }}
+                    >
+                      <MarkdownViewer
+                        content={entry.content}
+                        dropCap={entry.type === "essay"}
+                        allEntries={allEntries}
+                        onSelectEntrySlug={
+                          onSelectEntry
+                            ? (targetSlug) => {
+                                const matched = allEntries.find((e) => e.slug === targetSlug);
+                                if (matched) onSelectEntry(matched);
+                              }
+                            : undefined
+                        }
+                      />
+                    </SelectionQuoteBar>
 
-                {/* 双向链接 · 反向引用 */}
-                <BacklinksSection backlinks={backlinks} onSelectEntry={onSelectEntry} />
+                    {/* 双向链接 · 反向引用 */}
+                    <BacklinksSection backlinks={backlinks} onSelectEntry={onSelectEntry} />
 
-                {/* 标签匹配延伸阅读（2 篇） */}
-                <RelatedEntries entries={related} onSelectEntry={onSelectEntry} />
+                    {/* 标签匹配延伸阅读（2 篇） */}
+                    <RelatedEntries entries={related} onSelectEntry={onSelectEntry} />
+                  </>
+                ) : (
+                  <div className="my-10 rounded-[22px] border border-accent/30 bg-accent/[0.06] px-6 py-10 text-center">
+                    <p className="font-mono text-[10.5px] uppercase tracking-[0.24em] text-accent">
+                      READER PASS REQUIRED
+                    </p>
+                    <h2 className="mt-3 font-serif text-xl font-bold text-ink">
+                      请先登录访客通行证后阅读全文
+                    </h2>
+                    <p className="mt-2 text-[13px] text-muted">
+                      使用邮箱登录或 10 秒免费注册，即可解锁全站所有已发布作品。
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenReaderPass?.();
+                      }}
+                      className="mt-6 inline-flex items-center justify-center rounded-full bg-ink px-6 py-2.5 text-[13px] font-medium text-canvas transition-colors hover:bg-accent hover:text-[#171412]"
+                    >
+                      立即登录 / 注册
+                    </button>
+                  </div>
+                )}
 
                 {/* 文末标签与尾花 */}
                 <footer className="mt-12 border-t border-subtle pt-6">

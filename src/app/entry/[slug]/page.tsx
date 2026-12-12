@@ -2,6 +2,7 @@ import { ArrowLeft, BookOpen, Camera, Clock, Disc3, Film, MapPin } from "lucide-
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { CollectionMetaPlaque } from "@/components/common/CollectionMetaPlaque";
 import { MarkdownViewer } from "@/components/common/MarkdownViewer";
@@ -13,23 +14,16 @@ import {
 } from "@/components/common/ReadingEnhancements";
 import { EntryShareShell } from "@/components/entry/EntryActionBar";
 import { EntryEngagement } from "@/components/entry/EntryEngagement";
+import { EntryLoginGate } from "@/components/entry/EntryLoginGate";
 import { AutoEditorialCover } from "@/components/gallery/AutoEditorialCover";
 import { RatingStars } from "@/components/gallery/EntryCard";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
 import { extractMarkdownHeadings, pickRelatedEntries } from "@/lib/markdown-toc";
 import { findBacklinks } from "@/lib/wikilinks";
 import { formatDate } from "@/lib/motion";
-import {
-  getAllPublishedSlugs,
-  getHomeData,
-  getPublishedEntryBySlug,
-} from "@/lib/supabase/queries";
+import { getHomeData, getPublishedEntryBySlug } from "@/lib/supabase/queries";
+import { createClient } from "@/lib/supabase/server";
 import type { MediaKind } from "@/lib/types";
-
-export async function generateStaticParams() {
-  const slugs = await getAllPublishedSlugs();
-  return slugs.map((slug) => ({ slug }));
-}
 
 export async function generateMetadata({ params }: PageProps<"/entry/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -64,12 +58,28 @@ const MEDIA_KIND_LABEL: Record<MediaKind, { label: string; icon: typeof BookOpen
 };
 
 async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
+  await connection();
   const { slug } = await params;
-  const [{ entry, profile, essayIssue }, homeData] = await Promise.all([
+
+  const [supabase, { entry, profile, essayIssue }] = await Promise.all([
+    createClient(),
     getPublishedEntryBySlug(slug),
-    getHomeData(),
   ]);
   if (!entry) notFound();
+
+  const authUser = supabase ? (await supabase.auth.getUser()).data.user : null;
+  if (!authUser) {
+    return (
+      <EntryLoginGate
+        title={entry.title}
+        collectionTitle={COLLECTION_MAP[resolveEntryCollection(entry)].title}
+        dateLabel={formatDate(entry.created_at)}
+        coverUrl={"cover_url" in entry && entry.cover_url ? entry.cover_url : undefined}
+      />
+    );
+  }
+
+  const homeData = await getHomeData();
 
   const headings = extractMarkdownHeadings(entry.content);
   const related = pickRelatedEntries(entry, homeData.entries, 2);

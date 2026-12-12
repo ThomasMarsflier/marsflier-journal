@@ -34,10 +34,11 @@ export function JournalShell({
   const galleryRef = useRef<HTMLElement>(null);
   const pushedHistoryRef = useRef(false);
 
-  const { isAdmin, recordRead } = useReaderAuth();
+  const { user, isAdmin, recordRead } = useReaderAuth();
   const [entries, setEntries] = useState<Entry[]>(initialEntries);
   const [filter, setFilter] = useState<GalleryFilter>("all");
   const [activeEntry, setActiveEntry] = useState<Entry | null>(null);
+  const [pendingEntry, setPendingEntry] = useState<Entry | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [memoOpen, setMemoOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
@@ -62,7 +63,7 @@ export function JournalShell({
     return entries;
   }, [entries, filter]);
 
-  const openEntry = useCallback(
+  const revealEntry = useCallback(
     (entry: Entry) => {
       setActiveEntry(entry);
       recordRead(entry.slug);
@@ -76,6 +77,30 @@ export function JournalShell({
     },
     [recordRead],
   );
+
+  const openEntry = useCallback(
+    (entry: Entry) => {
+      if (!user) {
+        setPendingEntry(entry);
+        setReaderOpen(true);
+        return;
+      }
+      revealEntry(entry);
+    },
+    [user, revealEntry],
+  );
+
+  // 未登录用户点击文章后，一旦完成登录立刻无缝打开刚才想看的文章
+  useEffect(() => {
+    if (!user || !pendingEntry) return;
+    const target = pendingEntry;
+    const timer = window.setTimeout(() => {
+      setPendingEntry(null);
+      setReaderOpen(false);
+      revealEntry(target);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [user, pendingEntry, revealEntry]);
 
   const closeEntry = useCallback(() => {
     setActiveEntry(null);
@@ -109,6 +134,15 @@ export function JournalShell({
       if (path.startsWith("/entry/")) {
         const slug = decodeURIComponent(path.slice("/entry/".length));
         const matched = entries.find((e) => e.slug === slug) ?? null;
+        if (!user) {
+          pushedHistoryRef.current = false;
+          setActiveEntry(null);
+          if (matched) {
+            setPendingEntry(matched);
+            setReaderOpen(true);
+          }
+          return;
+        }
         pushedHistoryRef.current = Boolean(matched);
         setActiveEntry(matched);
       } else {
@@ -118,7 +152,7 @@ export function JournalShell({
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [entries]);
+  }, [entries, user]);
 
   return (
     <LayoutGroup>
@@ -201,7 +235,11 @@ export function JournalShell({
       <ReaderPassDrawer
         open={readerOpen}
         entries={entries}
-        onClose={() => setReaderOpen(false)}
+        pendingEntry={pendingEntry}
+        onClose={() => {
+          setReaderOpen(false);
+          setPendingEntry(null);
+        }}
         onSelectEntry={openEntry}
       />
     </LayoutGroup>
