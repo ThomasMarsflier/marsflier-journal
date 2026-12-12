@@ -124,7 +124,7 @@ export function MarkdownViewer({
   return (
     <div className={cn("prose-ink", dropCap && "prose-ink--dropcap", className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath]}
+        remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }]]}
         rehypePlugins={[rehypeKatex, [rehypeHighlight, { detect: true, ignoreMissing: true }]]}
         components={{
           h2: ({ node, children, ...props }) => {

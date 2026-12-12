@@ -114,7 +114,13 @@ function formatTimeHHMMSS(ts: number) {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
 }
 
-export function MarkdownEditor({ initialEntry }: { initialEntry: DbEntry | null }) {
+export function MarkdownEditor({
+  initialEntry,
+  nextEntry = null,
+}: {
+  initialEntry: DbEntry | null;
+  nextEntry?: { id: string; title: string } | null;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -474,7 +480,7 @@ export function MarkdownEditor({ initialEntry }: { initialEntry: DbEntry | null 
     originalCoverUrl,
   ]);
 
-  const handleSave = (overrideStatus?: EntryStatus) => {
+  const handleSave = (overrideStatus?: EntryStatus, afterSave?: "next") => {
     const targetStatus = overrideStatus ?? status;
     const finalSlug = slug.trim() || generateSlug(title);
     if (!slug.trim()) setSlug(finalSlug);
@@ -508,6 +514,18 @@ export function MarkdownEditor({ initialEntry }: { initialEntry: DbEntry | null 
         setStatus(targetStatus);
         clearLocalDraft(res.data.id);
         setLastLocalSavedAt(null);
+
+        if (afterSave === "next") {
+          if (nextEntry) {
+            router.push(`/admin/editor/${nextEntry.id}`);
+          } else {
+            // 当前已是最后一篇或新建状态：直接打开同集锦的全新空白卡片
+            router.push(`/admin/editor?collection=${collection}&t=${Date.now()}`);
+            router.refresh();
+          }
+          return;
+        }
+
         if (!entryId) {
           setEntryId(res.data.id);
           router.replace(`/admin/editor/${res.data.id}`);
@@ -910,6 +928,21 @@ export function MarkdownEditor({ initialEntry }: { initialEntry: DbEntry | null 
             )}
             <span>保存</span>
             <kbd className="hidden font-mono text-[10px] opacity-65 sm:inline">⌘S</kbd>
+          </button>
+
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => handleSave(undefined, "next")}
+            title={
+              nextEntry
+                ? `保存当前作品并继续编辑：《${nextEntry.title}》`
+                : "保存当前作品并直接新建下一张卡片"
+            }
+            className="inline-flex items-center gap-1.5 rounded-full border border-accent/45 bg-accent/12 px-4 py-2 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent hover:text-[#171412] disabled:opacity-60"
+          >
+            <span>继续编辑下一个</span>
+            <span aria-hidden>→</span>
           </button>
         </div>
       </div>
