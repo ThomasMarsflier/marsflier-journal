@@ -5,8 +5,8 @@ import { Suspense } from "react";
 import { LoginForm, LoginThemeButton } from "@/components/auth/LoginForm";
 
 export const metadata: Metadata = {
-  title: "创作者登录 · Marsflier",
-  description: "登录 Marsflier 创作后台",
+  title: "通行证登录 · Marsflier",
+  description: "访客邮箱登录注册与创作者后台入口",
 };
 
 export default function LoginPage() {

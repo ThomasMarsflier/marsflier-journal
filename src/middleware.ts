@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isAdminUser } from "@/lib/auth/roles";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
 export async function middleware(request: NextRequest) {
@@ -43,23 +44,32 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  // 刷新并校验当前管理员会话
+  // 刷新并校验当前会话（严格区分创作者管理员与普通访客）
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (isAdminRoute && !user) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("redirect", pathname);
-    return NextResponse.redirect(loginUrl);
+  if (isAdminRoute) {
+    if (!user) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.searchParams.set("redirect", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+    if (!isAdminUser(user)) {
+      // 普通访客严禁进入创作后台，直接安全重定向回首页画廊
+      const homeUrl = request.nextUrl.clone();
+      homeUrl.pathname = "/";
+      homeUrl.search = "";
+      return NextResponse.redirect(homeUrl);
+    }
   }
 
   if (isLoginRoute && user) {
-    const adminUrl = request.nextUrl.clone();
-    adminUrl.pathname = "/admin";
-    adminUrl.search = "";
-    return NextResponse.redirect(adminUrl);
+    const targetUrl = request.nextUrl.clone();
+    targetUrl.pathname = isAdminUser(user) ? "/admin" : "/";
+    targetUrl.search = "";
+    return NextResponse.redirect(targetUrl);
   }
 
   return response;

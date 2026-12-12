@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Bookmark,
   BookOpen,
   Camera,
   Check,
@@ -27,6 +28,7 @@ import {
 } from "@/components/common/ReadingEnhancements";
 import { AutoEditorialCover } from "@/components/gallery/AutoEditorialCover";
 import { RatingStars } from "@/components/gallery/EntryCard";
+import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { PosterExportModal } from "@/components/share/PosterExportModal";
 import { SelectionQuoteBar } from "@/components/share/SelectionQuoteBar";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
@@ -40,6 +42,7 @@ interface ReadingModalProps {
   allEntries?: Entry[];
   issueNumber?: number;
   onSelectEntry?: (entry: Entry) => void;
+  onOpenReaderPass?: () => void;
   onClose: () => void;
 }
 
@@ -54,9 +57,11 @@ export function ReadingModal({
   allEntries = [],
   issueNumber,
   onSelectEntry,
+  onOpenReaderPass,
   onClose,
 }: ReadingModalProps) {
   const lenis = useLenis();
+  const { isBookmarked, toggleBookmark } = useReaderAuth();
   const scrollBodyRef = useRef<HTMLDivElement>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [posterOpen, setPosterOpen] = useState(false);
@@ -197,6 +202,30 @@ export function ReadingModal({
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await toggleBookmark(entry.slug);
+                    if (res.needsLogin && onOpenReaderPass) {
+                      onOpenReaderPass();
+                    }
+                  }}
+                  title={isBookmarked(entry.slug) ? "取消收藏" : "收藏到访客书签"}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] transition-colors ${
+                    isBookmarked(entry.slug)
+                      ? "border-accent/50 bg-accent/15 text-accent"
+                      : "border-subtle bg-card text-muted hover:border-accent/40 hover:text-ink"
+                  }`}
+                >
+                  <Bookmark
+                    className={`size-3.5 ${isBookmarked(entry.slug) ? "fill-accent" : ""}`}
+                    strokeWidth={1.6}
+                  />
+                  <span className="hidden sm:inline">
+                    {isBookmarked(entry.slug) ? "已收藏" : "收藏"}
+                  </span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {

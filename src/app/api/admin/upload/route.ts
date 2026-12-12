@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { NextResponse } from "next/server";
+import { isAdminUser } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -14,8 +15,8 @@ export async function POST(request: Request) {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) {
-        return NextResponse.json({ error: "未登录管理员账号，无权上传" }, { status: 401 });
+      if (!user || !isAdminUser(user)) {
+        return NextResponse.json({ error: "无权上传（仅限创作者管理员）" }, { status: 403 });
       }
     }
 

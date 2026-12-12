@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, HandHeart, Loader2, MessageSquarePlus, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SubscribeInline } from "@/components/common/SubscribeInline";
+import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { EASE, formatDate } from "@/lib/motion";
 
 export interface ApprovedReaction {
@@ -19,12 +20,15 @@ interface EntryEngagementProps {
 }
 
 export function EntryEngagement({ slug, initialClaps = 0 }: EntryEngagementProps) {
+  const { user, displayName } = useReaderAuth();
   const [claps, setClaps] = useState(initialClaps);
   const [justClapped, setJustClapped] = useState(false);
   const [reactions, setReactions] = useState<ApprovedReaction[]>([]);
   const [composerOpen, setComposerOpen] = useState(false);
 
-  const [authorName, setAuthorName] = useState("");
+  const [authorNameDraft, setAuthorNameDraft] = useState<string | null>(null);
+  const authorName = authorNameDraft ?? (user ? displayName : "");
+  const setAuthorName = (val: string) => setAuthorNameDraft(val);
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitState, setSubmitState] = useState<{ kind: "ok" | "err"; text: string } | null>(null);

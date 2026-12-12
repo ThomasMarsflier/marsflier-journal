@@ -9,6 +9,7 @@ import {
 } from "next/font/google";
 import { AmbientBackdrop } from "@/components/common/AmbientBackdrop";
 import { GlobalMusicProvider } from "@/components/providers/GlobalMusicProvider";
+import { ReaderAuthProvider } from "@/components/providers/ReaderAuthProvider";
 import { SmoothScroll } from "@/components/providers/SmoothScroll";
 import { ThemeProvider, themeInitScript } from "@/components/providers/ThemeProvider";
 import "./globals.css";
@@ -87,12 +88,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-dvh bg-canvas font-sans text-ink antialiased">
         <ThemeProvider>
-          <GlobalMusicProvider>
-            <SmoothScroll>
-              <AmbientBackdrop />
-              <div className="relative z-10">{children}</div>
-            </SmoothScroll>
-          </GlobalMusicProvider>
+          <ReaderAuthProvider>
+            <GlobalMusicProvider>
+              <SmoothScroll>
+                <AmbientBackdrop />
+                <div className="relative z-10">{children}</div>
+              </SmoothScroll>
+            </GlobalMusicProvider>
+          </ReaderAuthProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminUser } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -14,8 +15,8 @@ export async function GET() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "请先登录管理员账号" }, { status: 401 });
+  if (!user || !isAdminUser(user)) {
+    return NextResponse.json({ error: "仅限创作者管理员操作" }, { status: 403 });
   }
 
   const [profileRes, entriesRes, tracksRes, reactionsRes, subsRes] = await Promise.all([

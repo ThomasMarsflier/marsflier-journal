@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { isAdminUser } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 import type {
   AspectRatio,
@@ -22,6 +23,9 @@ async function requireAdmin() {
   } = await supabase.auth.getUser();
   if (!user) {
     return { error: "登录态已失效，请重新登录。", supabase: null };
+  }
+  if (!isAdminUser(user)) {
+    return { error: "无权执行创作者后台操作（仅限站长本人）。", supabase: null };
   }
   return { error: null, supabase };
 }

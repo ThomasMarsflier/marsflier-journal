@@ -5,11 +5,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AskGardenDrawer } from "@/components/common/AskGardenDrawer";
 import { CommandSearch } from "@/components/common/CommandSearch";
 import { QuickMemoModal } from "@/components/common/QuickMemoModal";
+import { ReaderPassDrawer } from "@/components/common/ReaderPassDrawer";
 import { FloatingSidebar } from "@/components/gallery/FloatingSidebar";
 import { MasonryGallery } from "@/components/gallery/MasonryGallery";
 import { ReadingModal } from "@/components/gallery/ReadingModal";
 import { HeroColophon } from "@/components/hero/HeroColophon";
 import { InterludePortal } from "@/components/portal/InterludePortal";
+import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { isContentCollection, resolveEntryCollection } from "@/lib/collections";
 import type { Entry, FavoriteTrack, GalleryFilter, Profile, WeReadOverview } from "@/lib/types";
 
@@ -32,12 +34,14 @@ export function JournalShell({
   const galleryRef = useRef<HTMLElement>(null);
   const pushedHistoryRef = useRef(false);
 
+  const { isAdmin, recordRead } = useReaderAuth();
   const [entries, setEntries] = useState<Entry[]>(initialEntries);
   const [filter, setFilter] = useState<GalleryFilter>("all");
   const [activeEntry, setActiveEntry] = useState<Entry | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [memoOpen, setMemoOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
+  const [readerOpen, setReaderOpen] = useState(false);
 
   // 为所有随笔分配稳定期号
   const issueMap = useMemo(() => {
@@ -58,16 +62,20 @@ export function JournalShell({
     return entries;
   }, [entries, filter]);
 
-  const openEntry = useCallback((entry: Entry) => {
-    setActiveEntry(entry);
-    const targetUrl = `/entry/${entry.slug}`;
-    if (pushedHistoryRef.current) {
-      window.history.replaceState({ entrySlug: entry.slug }, "", targetUrl);
-    } else {
-      window.history.pushState({ entrySlug: entry.slug }, "", targetUrl);
-      pushedHistoryRef.current = true;
-    }
-  }, []);
+  const openEntry = useCallback(
+    (entry: Entry) => {
+      setActiveEntry(entry);
+      recordRead(entry.slug);
+      const targetUrl = `/entry/${entry.slug}`;
+      if (pushedHistoryRef.current) {
+        window.history.replaceState({ entrySlug: entry.slug }, "", targetUrl);
+      } else {
+        window.history.pushState({ entrySlug: entry.slug }, "", targetUrl);
+        pushedHistoryRef.current = true;
+      }
+    },
+    [recordRead],
+  );
 
   const closeEntry = useCallback(() => {
     setActiveEntry(null);
@@ -85,14 +93,14 @@ export function JournalShell({
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
+      } else if (isAdmin && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
         setMemoOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [isAdmin]);
 
   // 浏览器前进 / 后退与 ReadingModal 状态同步
   useEffect(() => {
@@ -145,8 +153,9 @@ export function JournalShell({
         filter={filter}
         onFilterChange={setFilter}
         onOpenSearch={() => setSearchOpen(true)}
-        onOpenQuickMemo={() => setMemoOpen(true)}
+        onOpenQuickMemo={isAdmin ? () => setMemoOpen(true) : undefined}
         onOpenAskGarden={() => setAskOpen(true)}
+        onOpenReaderPass={() => setReaderOpen(true)}
         galleryRef={galleryRef}
       />
 
@@ -155,6 +164,7 @@ export function JournalShell({
         allEntries={entries}
         issueNumber={activeEntry ? issueMap.get(activeEntry.id) : undefined}
         onSelectEntry={openEntry}
+        onOpenReaderPass={() => setReaderOpen(true)}
         onClose={closeEntry}
       />
 
@@ -180,6 +190,13 @@ export function JournalShell({
         open={askOpen}
         entries={entries}
         onClose={() => setAskOpen(false)}
+        onSelectEntry={openEntry}
+      />
+
+      <ReaderPassDrawer
+        open={readerOpen}
+        entries={entries}
+        onClose={() => setReaderOpen(false)}
         onSelectEntry={openEntry}
       />
     </LayoutGroup>

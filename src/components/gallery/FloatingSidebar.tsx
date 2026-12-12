@@ -30,11 +30,13 @@ import {
   Sparkles,
   Star,
   Terminal,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useLenis } from "lenis/react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { DARK_PALETTES, LIGHT_PALETTES, useTheme } from "@/components/providers/ThemeProvider";
 import type { GalleryFilter } from "@/lib/types";
 import { EASE } from "@/lib/motion";
@@ -82,6 +84,7 @@ interface FloatingSidebarProps {
   onOpenSearch: () => void;
   onOpenQuickMemo?: () => void;
   onOpenAskGarden?: () => void;
+  onOpenReaderPass?: () => void;
   galleryRef: RefObject<HTMLElement | null>;
 }
 
@@ -93,9 +96,11 @@ export function FloatingSidebar({
   onOpenSearch,
   onOpenQuickMemo,
   onOpenAskGarden,
+  onOpenReaderPass,
   galleryRef,
 }: FloatingSidebarProps) {
   const lenis = useLenis();
+  const { user, isAdmin, displayName } = useReaderAuth();
   const { theme, palette, lightPalette, setPalette, setLightPalette } = useTheme();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const lastScrollYRef = useRef(0);
@@ -358,13 +363,26 @@ export function FloatingSidebar({
                 <Award className="size-[16.5px]" strokeWidth={1.55} />
               </SidebarItem>
 
-              <SidebarItem
-                label="STUDIO"
-                href="/admin"
-                onTooltipChange={setTooltip}
-              >
-                <Feather className="size-[16.5px]" strokeWidth={1.55} />
-              </SidebarItem>
+              {onOpenReaderPass && (
+                <SidebarItem
+                  label={user ? `${displayName} · 访客空间` : "READER PASS · 访客登录"}
+                  onClick={onOpenReaderPass}
+                  onTooltipChange={setTooltip}
+                >
+                  <span className="relative grid place-items-center">
+                    <UserRound className="size-[16.5px]" strokeWidth={1.55} />
+                    {user && (
+                      <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-card" />
+                    )}
+                  </span>
+                </SidebarItem>
+              )}
+
+              {isAdmin && (
+                <SidebarItem label="STUDIO" href="/admin" onTooltipChange={setTooltip}>
+                  <Feather className="size-[16.5px]" strokeWidth={1.55} />
+                </SidebarItem>
+              )}
             </div>
 
             {/* 底部可滑动提示渐隐遮罩 */}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminUser } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 
 type RepurposeMode = "threads" | "script" | "xiaohongshu";
@@ -40,8 +41,8 @@ export async function POST(request: Request) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "未登录，无权调用 AI 改写台。" }, { status: 401 });
+  if (!user || !isAdminUser(user)) {
+    return NextResponse.json({ error: "仅限创作者管理员调用 AI 改写台。" }, { status: 403 });
   }
 
   // 2. 解析请求体

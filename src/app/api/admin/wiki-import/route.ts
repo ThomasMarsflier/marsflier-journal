@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminUser } from "@/lib/auth/roles";
 import { COLLECTION_MAP, isContentCollection } from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
 import type { ContentCollection, MediaKind } from "@/lib/types";
@@ -283,8 +284,8 @@ export async function GET(request: Request) {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "未登录管理员账号" }, { status: 401 });
+    if (!user || !isAdminUser(user)) {
+      return NextResponse.json({ error: "仅限创作者管理员使用维基导入" }, { status: 403 });
     }
   }
 
@@ -390,8 +391,8 @@ export async function POST(request: Request) {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "未登录管理员账号" }, { status: 401 });
+    if (!user || !isAdminUser(user)) {
+      return NextResponse.json({ error: "仅限创作者管理员使用维基导入" }, { status: 403 });
     }
   }
 

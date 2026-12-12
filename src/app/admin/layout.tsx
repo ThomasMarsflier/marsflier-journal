@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { AdminTopbar } from "@/components/admin/AdminTopbar";
+import { isAdminUser } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -20,6 +21,7 @@ async function AdminAuthShell({ children }: { children: ReactNode }) {
   } = await supabase.auth.getUser();
 
   if (!user) redirect("/login");
+  if (!isAdminUser(user)) redirect("/");
 
   return (
     <div className="min-h-dvh pb-24">

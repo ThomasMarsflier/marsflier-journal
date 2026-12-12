@@ -4,6 +4,7 @@ import {
   isAllowedDouyinUrl,
   parseDouyinText,
 } from "@/lib/douyin-parser";
+import { isAdminUser } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 
 function decodeHtmlEntities(str: string) {
@@ -35,8 +36,8 @@ export async function POST(request: Request) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "未登录，无权导入内容。" }, { status: 401 });
+  if (!user || !isAdminUser(user)) {
+    return NextResponse.json({ error: "仅限创作者管理员导入内容。" }, { status: 403 });
   }
 
   // 2. 读取粘贴的抖音链接或分享口令
