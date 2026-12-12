@@ -612,14 +612,16 @@ export function MusicPanel({
             </div>
           )}
 
-          <Link
-            href="/admin/music"
-            title="管理私藏歌单"
-            className="liquid-glass-surface liquid-glass-btn inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] text-muted hover:text-ink"
-          >
-            <Music2 className="size-3.5" strokeWidth={1.6} />
-            <span className="hidden sm:inline">管理</span>
-          </Link>
+          {isAdmin && (
+            <Link
+              href="/admin/music"
+              title="管理私藏歌单"
+              className="liquid-glass-surface liquid-glass-btn inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] text-muted hover:text-ink"
+            >
+              <Music2 className="size-3.5" strokeWidth={1.6} />
+              <span className="hidden sm:inline">管理</span>
+            </Link>
+          )}
         </div>
       </div>
 
