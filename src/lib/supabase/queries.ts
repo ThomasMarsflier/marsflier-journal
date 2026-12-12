@@ -32,7 +32,8 @@ function proxifyPublicMediaUrl(url: string | null | undefined): string {
       u.pathname.startsWith("/storage/v1/object/public/");
     const isWikiMedia = u.hostname === "upload.wikimedia.org";
     if (isSupaPublic || isWikiMedia) {
-      return `/api/media-proxy?url=${encodeURIComponent(trimmed)}`;
+      const encoded = Buffer.from(trimmed, "utf8").toString("base64url");
+      return `/api/media-proxy/${encoded}`;
     }
   } catch {
     /* ignore */
