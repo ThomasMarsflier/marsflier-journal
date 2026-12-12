@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useLenis } from "lenis/react";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { deleteEntryAction } from "@/app/admin/actions";
 import { AnnualReportPanel } from "@/components/annual/AnnualReportPanel";
 import { ArchivePanel } from "@/components/archive/ArchivePanel";
@@ -100,10 +100,24 @@ export function MasonryGallery({
   const [density, setDensity] = useState<GalleryDensity>(4);
   const [customOrders, setCustomOrders] = useState<Record<string, string[]>>({});
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
-  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+  const [dragGhostPos, setDragGhostPos] = useState<{ x: number; y: number; width: number } | null>(null);
   const [trashHover, setTrashHover] = useState(false);
   const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
   const [galleryToast, setGalleryToast] = useState<string | null>(null);
+
+  const pendingDragRef = useRef<{
+    key: string;
+    startX: number;
+    startY: number;
+    offsetX: number;
+    offsetY: number;
+    width: number;
+    active: boolean;
+  } | null>(null);
+  const justDraggedRef = useRef(false);
+  const lastSwapRef = useRef<{ targetKey: string; time: number }>({ targetKey: "", time: 0 });
+  const trashHoverRef = useRef(false);
+  const orderedKeysRef = useRef<string[]>([]);
 
   // 读取持久化的画廊缩放列数 & 访客自定义卡片排列顺序
   useEffect(() => {
@@ -127,7 +141,7 @@ export function MasonryGallery({
     return () => window.clearTimeout(id);
   }, []);
 
-  const persistOrderForFilter = (targetFilter: string, nextKeys: string[] | null) => {
+  const persistOrderForFilter = useCallback((targetFilter: string, nextKeys: string[] | null) => {
     setCustomOrders((prev) => {
       const next = { ...prev };
       if (nextKeys) {
@@ -142,7 +156,7 @@ export function MasonryGallery({
       }
       return next;
     });
-  };
+  }, []);
 
   const handleDensityChange = (next: GalleryDensity) => {
     setDensity(next);
@@ -299,7 +313,7 @@ export function MasonryGallery({
     ordered.forEach((item, index) => {
       cols[index % colCount].push(item);
     });
-    return { cols, orderedKeys: ordered.map((it) => it.key) };
+    return { cols, orderedKeys: ordered.map((it) => it.key), orderedItems: ordered };
   }, [
     colCount,
     customOrders,
@@ -315,41 +329,195 @@ export function MasonryGallery({
   const orderedKeys = columns.orderedKeys;
   const hasCustomOrder = Boolean(customOrders[filter]?.length);
 
-  const handleDropCard = (sourceKey: string, targetKey: string) => {
-    if (!sourceKey || !targetKey || sourceKey === targetKey) return;
-    const keys = [...orderedKeys];
-    const fromIdx = keys.indexOf(sourceKey);
-    const toIdx = keys.indexOf(targetKey);
-    if (fromIdx < 0 || toIdx < 0) return;
-    const [moved] = keys.splice(fromIdx, 1);
-    keys.splice(toIdx, 0, moved);
-    persistOrderForFilter(filter, keys);
-  };
+  useEffect(() => {
+    orderedKeysRef.current = orderedKeys;
+  }, [orderedKeys]);
+
+  const draggingItem = useMemo(
+    () => (draggingKey ? columns.orderedItems.find((it) => it.key === draggingKey) ?? null : null),
+    [draggingKey, columns.orderedItems],
+  );
 
   const draggingEntry = useMemo(
     () => (draggingKey ? entries.find((e) => e.id === draggingKey) ?? null : null),
     [draggingKey, entries],
   );
 
-  const handleTrashDrop = async (entry: Entry) => {
-    if (!isAdmin || deletingEntryId) return;
-    setDeletingEntryId(entry.id);
-    setTrashHover(false);
-    setDraggingKey(null);
-    setDragOverKey(null);
-    try {
-      const res = await deleteEntryAction(entry.id);
-      if (res.error) {
-        setGalleryToast(`删除失败：${res.error}`);
-      } else {
-        onEntryDeleted?.(entry.id);
-        setGalleryToast(`已删除《${entry.title}》`);
+  const handleTrashDrop = useCallback(
+    async (entry: Entry) => {
+      if (!isAdmin || deletingEntryId) return;
+      setDeletingEntryId(entry.id);
+      setTrashHover(false);
+      trashHoverRef.current = false;
+      setDraggingKey(null);
+      setDragGhostPos(null);
+      try {
+        const res = await deleteEntryAction(entry.id);
+        if (res.error) {
+          setGalleryToast(`删除失败：${res.error}`);
+        } else {
+          onEntryDeleted?.(entry.id);
+          setGalleryToast(`已删除《${entry.title}》`);
+        }
+        window.setTimeout(() => setGalleryToast(null), 2600);
+      } finally {
+        setDeletingEntryId(null);
       }
-      window.setTimeout(() => setGalleryToast(null), 2600);
-    } finally {
-      setDeletingEntryId(null);
-    }
+    },
+    [isAdmin, deletingEntryId, onEntryDeleted],
+  );
+
+  // 全局指针拖拽引擎：支持任意类型卡片（随笔/摄影/书架/音乐/导览），拖动瞬间实时触发周围卡片物理避让
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      const pending = pendingDragRef.current;
+      if (!pending) return;
+
+      const dx = e.clientX - pending.startX;
+      const dy = e.clientY - pending.startY;
+
+      if (!pending.active) {
+        if (Math.hypot(dx, dy) < 8) return;
+        pending.active = true;
+        justDraggedRef.current = true;
+        setDraggingKey(pending.key);
+      }
+
+      setDragGhostPos({
+        x: e.clientX - pending.offsetX,
+        y: e.clientY - pending.offsetY,
+        width: pending.width,
+      });
+
+      // 检测创作者是否拖入右侧删除区
+      const canTrash = isAdmin && entries.some((ent) => ent.id === pending.key);
+      const inTrash = canTrash && e.clientX >= window.innerWidth - 136;
+      if (inTrash !== trashHoverRef.current) {
+        trashHoverRef.current = inTrash;
+        setTrashHover(inTrash);
+      }
+      if (inTrash) return;
+
+      // 实时命中指针下方的目标卡片并立刻交换顺序，驱动 Framer Motion layout 流畅避让动效
+      const els = document.elementsFromPoint(e.clientX, e.clientY);
+      let targetKey: string | null = null;
+      for (const el of els) {
+        const cardEl = (el as HTMLElement).closest?.("[data-card-key]") as HTMLElement | null;
+        const k = cardEl?.dataset.cardKey;
+        if (k && k !== pending.key) {
+          targetKey = k;
+          break;
+        }
+      }
+
+      if (targetKey) {
+        const now = performance.now();
+        if (lastSwapRef.current.targetKey === targetKey && now - lastSwapRef.current.time < 160) {
+          return;
+        }
+        const keys = [...orderedKeysRef.current];
+        const fromIdx = keys.indexOf(pending.key);
+        const toIdx = keys.indexOf(targetKey);
+        if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
+          const [moved] = keys.splice(fromIdx, 1);
+          keys.splice(toIdx, 0, moved);
+          orderedKeysRef.current = keys;
+          lastSwapRef.current = { targetKey, time: now };
+          persistOrderForFilter(filter, keys);
+        }
+      }
+    };
+
+    const onPointerUp = () => {
+      const pending = pendingDragRef.current;
+      if (!pending) return;
+      const wasActive = pending.active;
+      const draggedKey = pending.key;
+      const droppedInTrash = trashHoverRef.current;
+
+      pendingDragRef.current = null;
+      trashHoverRef.current = false;
+      setTrashHover(false);
+      setDraggingKey(null);
+      setDragGhostPos(null);
+
+      if (wasActive && droppedInTrash && isAdmin) {
+        const targetEntry = entries.find((ent) => ent.id === draggedKey);
+        if (targetEntry) {
+          void handleTrashDrop(targetEntry);
+        }
+      }
+
+      if (wasActive) {
+        window.setTimeout(() => {
+          justDraggedRef.current = false;
+        }, 120);
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+    };
+  }, [entries, filter, handleTrashDrop, isAdmin, persistOrderForFilter]);
+
+  const startCardPointerDrag = (key: string, e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    // 移动端单指滑动留给页面滚动，桌面鼠标/触控板直接按住拖移
+    if (e.pointerType === "touch") return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    pendingDragRef.current = {
+      key,
+      startX: e.clientX,
+      startY: e.clientY,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      width: rect.width,
+      active: false,
+    };
   };
+
+  const renderCardContent = (item: GalleryItem) =>
+    item.kind === "start-here" ? (
+      <StartHereCard
+        intro={profile.start_here.intro}
+        featuredEntries={featuredEntries}
+        onSelectEntry={onSelectEntry}
+      />
+    ) : item.kind === "weread-book" ? (
+      <BookCard
+        book={item.book}
+        readTimeSeconds={item.readTimeSeconds}
+        showSourceBadge
+        onOpenNotes={setActiveWeReadBook}
+      />
+    ) : item.kind === "music-track" ? (
+      <MusicTrackCard
+        track={item.track}
+        isCurrent={playingTrackId === item.track.id}
+        isPlaying={isTrackPlaying}
+        onSelect={handleSelectInlineTrack}
+      />
+    ) : (
+      <EntryCard
+        entry={item.entry}
+        issueNumber={item.issueNumber}
+        onSelect={(selected) => {
+          if (filter === "photo" && selected.type === "photo") {
+            const idx = photoEntries.findIndex((p) => p.id === selected.id);
+            if (idx >= 0) {
+              setLightboxIndex(idx);
+              return;
+            }
+          }
+          onSelectEntry(selected);
+        }}
+      />
+    );
 
   const handleShuffleCards = () => {
     if (orderedKeys.length <= 1) return;
@@ -909,42 +1077,23 @@ export function MasonryGallery({
                   >
                     {colItems.map((item, rowIndex) => {
                       const isDragging = draggingKey === item.key;
-                      const isDragOver = dragOverKey === item.key && draggingKey !== item.key;
                       return (
                         <motion.div
                           key={item.key}
-                          layout
-                          transition={{ type: "spring", stiffness: 320, damping: 28 }}
-                          draggable
-                          onDragStart={(e) => {
-                            const ev = e as unknown as React.DragEvent;
-                            ev.dataTransfer?.setData("text/plain", item.key);
-                            if (ev.dataTransfer) ev.dataTransfer.effectAllowed = "move";
-                            setDraggingKey(item.key);
-                          }}
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            if (dragOverKey !== item.key) setDragOverKey(item.key);
-                          }}
-                          onDragLeave={() => {
-                            setDragOverKey((prev) => (prev === item.key ? null : prev));
-                          }}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            const source =
-                              draggingKey || e.dataTransfer?.getData("text/plain") || "";
-                            handleDropCard(source, item.key);
-                            setDraggingKey(null);
-                            setDragOverKey(null);
-                          }}
-                          onDragEnd={() => {
-                            setDraggingKey(null);
-                            setDragOverKey(null);
+                          layout="position"
+                          transition={{ type: "spring", stiffness: 360, damping: 28, mass: 0.78 }}
+                          data-card-key={item.key}
+                          onPointerDown={(e) => startCardPointerDrag(item.key, e)}
+                          onDragStart={(e) => e.preventDefault()}
+                          onClickCapture={(e) => {
+                            if (justDraggedRef.current) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                            }
                           }}
                           className={cn(
-                            "group/drag relative cursor-grab rounded-[22px] transition-all active:cursor-grabbing",
-                            isDragging && "scale-[0.97] opacity-45",
-                            isDragOver && "scale-[0.985] ring-2 ring-accent ring-offset-2 ring-offset-canvas",
+                            "group/drag relative select-none cursor-grab rounded-[22px] transition-opacity active:cursor-grabbing [&_img]:pointer-events-none",
+                            isDragging && "opacity-25 ring-2 ring-dashed ring-accent/55",
                           )}
                         >
                           {/* 悬停轻现的拖拽把手提示 */}
@@ -960,42 +1109,7 @@ export function MasonryGallery({
                             rowIndex={rowIndex}
                             colCount={colCount}
                           >
-                            {item.kind === "start-here" ? (
-                              <StartHereCard
-                                intro={profile.start_here.intro}
-                                featuredEntries={featuredEntries}
-                                onSelectEntry={onSelectEntry}
-                              />
-                            ) : item.kind === "weread-book" ? (
-                              <BookCard
-                                book={item.book}
-                                readTimeSeconds={item.readTimeSeconds}
-                                showSourceBadge
-                                onOpenNotes={setActiveWeReadBook}
-                              />
-                            ) : item.kind === "music-track" ? (
-                              <MusicTrackCard
-                                track={item.track}
-                                isCurrent={playingTrackId === item.track.id}
-                                isPlaying={isTrackPlaying}
-                                onSelect={handleSelectInlineTrack}
-                              />
-                            ) : (
-                              <EntryCard
-                                entry={item.entry}
-                                issueNumber={item.issueNumber}
-                                onSelect={(selected) => {
-                                  if (filter === "photo" && selected.type === "photo") {
-                                    const idx = photoEntries.findIndex((p) => p.id === selected.id);
-                                    if (idx >= 0) {
-                                      setLightboxIndex(idx);
-                                      return;
-                                    }
-                                  }
-                                  onSelectEntry(selected);
-                                }}
-                              />
-                            )}
+                            {renderCardContent(item)}
                           </CardFlyIn>
                         </motion.div>
                       );
@@ -1045,6 +1159,23 @@ export function MasonryGallery({
         }}
       />
 
+      {/* 随指针丝滑悬浮的实体拖拽卡片影分身 */}
+      {draggingItem && dragGhostPos && (
+        <div
+          aria-hidden
+          style={{
+            position: "fixed",
+            left: dragGhostPos.x,
+            top: dragGhostPos.y,
+            width: dragGhostPos.width,
+            transform: trashHover ? "scale(0.84) rotate(-4deg)" : "scale(1.03) rotate(1.8deg)",
+          }}
+          className="pointer-events-none z-40 rounded-[22px] opacity-95 shadow-[0_28px_60px_-12px_rgba(0,0,0,0.45)] transition-transform duration-150"
+        >
+          {renderCardContent(draggingItem)}
+        </div>
+      )}
+
       {/* 创作者专属：拖拽作品卡片时在屏幕右侧滑出的删除区 */}
       <AnimatePresence>
         {isAdmin && draggingEntry && (
@@ -1053,18 +1184,8 @@ export function MasonryGallery({
             animate={{ opacity: 1, x: 0, scale: trashHover ? 1.06 : 1 }}
             exit={{ opacity: 0, x: 48, scale: 0.92 }}
             transition={{ type: "spring", stiffness: 360, damping: 28 }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-              if (!trashHover) setTrashHover(true);
-            }}
-            onDragLeave={() => setTrashHover(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              void handleTrashDrop(draggingEntry);
-            }}
             className={cn(
-              "fixed right-4 top-1/2 z-50 flex w-28 -translate-y-1/2 flex-col items-center justify-center gap-2.5 rounded-[28px] border-2 border-dashed px-3 py-10 text-center shadow-2xl backdrop-blur-2xl transition-colors",
+              "pointer-events-none fixed right-4 top-1/2 z-50 flex w-28 -translate-y-1/2 flex-col items-center justify-center gap-2.5 rounded-[28px] border-2 border-dashed px-3 py-10 text-center shadow-2xl backdrop-blur-2xl transition-colors",
               trashHover
                 ? "border-red-500 bg-red-600/90 text-white shadow-[0_0_40px_rgba(239,68,68,0.55)]"
                 : "border-red-500/55 bg-card/90 text-red-500",
