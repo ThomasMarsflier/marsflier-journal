@@ -221,6 +221,9 @@ export function JournalShell({
           onOpenReaderPass={() => setReaderOpen(true)}
           discourseUnlocked={canViewDiscourse}
           onDiscourseUnlocked={() => setDiscourseUnlocked(true)}
+          onEntryDeleted={(deletedId) => {
+            setEntries((prev) => prev.filter((item) => item.id !== deletedId));
+          }}
         />
       </main>
 

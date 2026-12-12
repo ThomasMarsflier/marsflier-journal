@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { AnimatePresence, motion, useScroll, useSpring, useTransform } from "framer-motion";
 import {
   ArrowUp,
   Columns2,
@@ -12,10 +12,12 @@ import {
   RotateCcw,
   Search,
   Shuffle,
+  Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { useLenis } from "lenis/react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { deleteEntryAction } from "@/app/admin/actions";
 import { AnnualReportPanel } from "@/components/annual/AnnualReportPanel";
 import { ArchivePanel } from "@/components/archive/ArchivePanel";
 import { BookCard } from "@/components/bookshelf/BookCard";
@@ -65,6 +67,7 @@ interface MasonryGalleryProps {
   onOpenReaderPass?: () => void;
   discourseUnlocked?: boolean;
   onDiscourseUnlocked?: () => void;
+  onEntryDeleted?: (entryId: string) => void;
 }
 
 type GalleryItem =
@@ -88,6 +91,7 @@ export function MasonryGallery({
   onOpenReaderPass,
   discourseUnlocked = false,
   onDiscourseUnlocked,
+  onEntryDeleted,
 }: MasonryGalleryProps) {
   const lenis = useLenis();
   const { isAdmin } = useReaderAuth();
@@ -97,6 +101,9 @@ export function MasonryGallery({
   const [customOrders, setCustomOrders] = useState<Record<string, string[]>>({});
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+  const [trashHover, setTrashHover] = useState(false);
+  const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
+  const [galleryToast, setGalleryToast] = useState<string | null>(null);
 
   // 读取持久化的画廊缩放列数 & 访客自定义卡片排列顺序
   useEffect(() => {
@@ -317,6 +324,31 @@ export function MasonryGallery({
     const [moved] = keys.splice(fromIdx, 1);
     keys.splice(toIdx, 0, moved);
     persistOrderForFilter(filter, keys);
+  };
+
+  const draggingEntry = useMemo(
+    () => (draggingKey ? entries.find((e) => e.id === draggingKey) ?? null : null),
+    [draggingKey, entries],
+  );
+
+  const handleTrashDrop = async (entry: Entry) => {
+    if (!isAdmin || deletingEntryId) return;
+    setDeletingEntryId(entry.id);
+    setTrashHover(false);
+    setDraggingKey(null);
+    setDragOverKey(null);
+    try {
+      const res = await deleteEntryAction(entry.id);
+      if (res.error) {
+        setGalleryToast(`删除失败：${res.error}`);
+      } else {
+        onEntryDeleted?.(entry.id);
+        setGalleryToast(`已删除《${entry.title}》`);
+      }
+      window.setTimeout(() => setGalleryToast(null), 2600);
+    } finally {
+      setDeletingEntryId(null);
+    }
   };
 
   const handleShuffleCards = () => {
@@ -1012,6 +1044,59 @@ export function MasonryGallery({
           onSelectEntry(photo);
         }}
       />
+
+      {/* 创作者专属：拖拽作品卡片时在屏幕右侧滑出的删除区 */}
+      <AnimatePresence>
+        {isAdmin && draggingEntry && (
+          <motion.div
+            initial={{ opacity: 0, x: 48, scale: 0.92 }}
+            animate={{ opacity: 1, x: 0, scale: trashHover ? 1.06 : 1 }}
+            exit={{ opacity: 0, x: 48, scale: 0.92 }}
+            transition={{ type: "spring", stiffness: 360, damping: 28 }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              if (!trashHover) setTrashHover(true);
+            }}
+            onDragLeave={() => setTrashHover(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              void handleTrashDrop(draggingEntry);
+            }}
+            className={cn(
+              "fixed right-4 top-1/2 z-50 flex w-28 -translate-y-1/2 flex-col items-center justify-center gap-2.5 rounded-[28px] border-2 border-dashed px-3 py-10 text-center shadow-2xl backdrop-blur-2xl transition-colors",
+              trashHover
+                ? "border-red-500 bg-red-600/90 text-white shadow-[0_0_40px_rgba(239,68,68,0.55)]"
+                : "border-red-500/55 bg-card/90 text-red-500",
+            )}
+          >
+            <Trash2
+              className={cn("size-7 transition-transform duration-200", trashHover && "scale-125 -rotate-6")}
+              strokeWidth={1.8}
+            />
+            <span className="font-serif text-[13px] font-bold leading-snug">
+              {trashHover ? "松手立即删除" : "拖到这里删除"}
+            </span>
+            <span className="line-clamp-2 font-mono text-[10px] opacity-80">
+              {draggingEntry.title}
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 删除操作轻量提示 */}
+      <AnimatePresence>
+        {galleryToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border border-accent/40 bg-card/95 px-5 py-2 text-[13px] text-ink shadow-xl backdrop-blur-xl"
+          >
+            {galleryToast}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.section>
   );
 }
