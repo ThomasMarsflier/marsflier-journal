@@ -81,6 +81,19 @@ export function ReaderAuthProvider({ children }: { children: ReactNode }) {
         setRecentSlugs((prev) => Array.from(new Set([...cloudRecent, ...prev])).slice(0, 12));
       }
       setLoading(false);
+
+      // 每次浏览器会话静默上报一次登录活跃记录（仅创作者可在 /admin/users 查看）
+      if (u) {
+        try {
+          const beatKey = `marsflier:beat:${u.id}`;
+          if (!window.sessionStorage.getItem(beatKey)) {
+            window.sessionStorage.setItem(beatKey, "1");
+            void fetch("/api/community/heartbeat", { method: "POST" });
+          }
+        } catch {
+          /* ignore */
+        }
+      }
     };
 
     void supabase.auth.getUser().then(({ data }) => syncUser(data.user ?? null));
