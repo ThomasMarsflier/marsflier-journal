@@ -10,6 +10,7 @@ import { FloatingSidebar } from "@/components/gallery/FloatingSidebar";
 import { MasonryGallery } from "@/components/gallery/MasonryGallery";
 import { ReadingModal } from "@/components/gallery/ReadingModal";
 import { HeroColophon } from "@/components/hero/HeroColophon";
+import { FilmReelInterlude } from "@/components/portal/FilmReelInterlude";
 import { InterludePortal } from "@/components/portal/InterludePortal";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { isContentCollection, resolveEntryCollection } from "@/lib/collections";
@@ -204,6 +205,12 @@ export function JournalShell({
           galleryRef={galleryRef}
           profile={profile}
           onEnterSection={setFilter}
+        />
+
+        <FilmReelInterlude
+          entries={entries}
+          profile={profile}
+          onSelectEntry={openEntry}
         />
 
         <MasonryGallery
