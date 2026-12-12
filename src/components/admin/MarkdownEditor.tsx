@@ -480,7 +480,45 @@ export function MarkdownEditor({
     originalCoverUrl,
   ]);
 
-  const handleSave = (overrideStatus?: EntryStatus, afterSave?: "next") => {
+  const resetForNewEntry = () => {
+    setEntryId(undefined);
+    setTitle("");
+    setSlug("");
+    setExcerpt("");
+    setContentMd("");
+    setCoverUrl("");
+    setOriginalCoverUrl("");
+    setTags([]);
+    setTagDraft("");
+    setStatus("draft");
+    setIsPinned(false);
+    setFigureName("");
+    setFigureEra("");
+    setFigureRole("");
+    setFigureQuote("");
+    setPoliticsStance("");
+    setPoliticsRegion("");
+    setPoliticsContext("");
+    setPromptModel("");
+    setPromptCategory("");
+    setPromptUseCase("");
+    setPromptBody("");
+    setTechStack("");
+    setTechRepo("");
+    setTechLevel("");
+    setStudySubject("");
+    setStudySource("");
+    setStudyStatus("");
+    setMediaAuthor("");
+    setPhotoLocation("");
+    setPhotoCamera("");
+    setPhotoShotAt("");
+    setLastLocalSavedAt(null);
+    router.replace(`/admin/editor?collection=${collection}`);
+    flash("ok", "已保存上一篇，正在新建下一张卡片");
+  };
+
+  const handleSave = (overrideStatus?: EntryStatus, afterSave?: "next" | "new") => {
     const targetStatus = overrideStatus ?? status;
     const finalSlug = slug.trim() || generateSlug(title);
     if (!slug.trim()) setSlug(finalSlug);
@@ -515,13 +553,16 @@ export function MarkdownEditor({
         clearLocalDraft(res.data.id);
         setLastLocalSavedAt(null);
 
+        if (afterSave === "new") {
+          resetForNewEntry();
+          return;
+        }
+
         if (afterSave === "next") {
           if (nextEntry) {
             router.push(`/admin/editor/${nextEntry.id}`);
           } else {
-            // 当前已是最后一篇或新建状态：直接打开同集锦的全新空白卡片
-            router.push(`/admin/editor?collection=${collection}&t=${Date.now()}`);
-            router.refresh();
+            resetForNewEntry();
           }
           return;
         }
@@ -933,17 +974,26 @@ export function MarkdownEditor({
           <button
             type="button"
             disabled={isSaving}
-            onClick={() => handleSave(undefined, "next")}
-            title={
-              nextEntry
-                ? `保存当前作品并继续编辑：《${nextEntry.title}》`
-                : "保存当前作品并直接新建下一张卡片"
-            }
-            className="inline-flex items-center gap-1.5 rounded-full border border-accent/45 bg-accent/12 px-4 py-2 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent hover:text-[#171412] disabled:opacity-60"
+            onClick={() => handleSave(undefined, "new")}
+            title="保存当前作品并立刻新建下一张同集锦卡片"
+            className="inline-flex items-center gap-1 rounded-full border border-accent/45 bg-accent/12 px-3.5 py-2 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent hover:text-[#171412] disabled:opacity-60"
           >
-            <span>继续编辑下一个</span>
-            <span aria-hidden>→</span>
+            <span>保存并新建</span>
+            <span aria-hidden>+</span>
           </button>
+
+          {nextEntry && (
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => handleSave(undefined, "next")}
+              title={`保存当前作品并继续编辑：《${nextEntry.title}》`}
+              className="inline-flex items-center gap-1 rounded-full border border-subtle bg-card px-3.5 py-2 text-[12.5px] text-muted transition-colors hover:border-accent/45 hover:text-ink disabled:opacity-60"
+            >
+              <span>编辑下一篇</span>
+              <span aria-hidden>→</span>
+            </button>
+          )}
         </div>
       </div>
 
