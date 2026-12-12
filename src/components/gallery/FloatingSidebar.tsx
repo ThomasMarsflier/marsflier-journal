@@ -98,7 +98,9 @@ export function FloatingSidebar({
   const lenis = useLenis();
   const { theme, palette, lightPalette, setPalette, setLightPalette } = useTheme();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const lastScrollYRef = useRef(0);
   const [visible, setVisible] = useState(false);
+  const [mobileDockHidden, setMobileDockHidden] = useState(false);
   const [hoveredFilter, setHoveredFilter] = useState<GalleryFilter | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const [paletteMenu, setPaletteMenu] = useState<{ x: number; y: number } | null>(null);
@@ -106,11 +108,24 @@ export function FloatingSidebar({
   const [canScrollBottom, setCanScrollBottom] = useState(false);
   const { scrollY } = useScroll();
 
-  // 进入内容画廊（第 3 屏）后才显现，避免遮挡扉页与视频门厅
-  useMotionValueEvent(scrollY, "change", () => {
+  // 进入内容画廊（第 3 屏）后才显现；移动端下滑阅读时自动藏起底部坞，上滑时轻盈浮现，
+  // 彻底解决与手机浏览器底部工具栏显隐冲突和遮挡问题
+  useMotionValueEvent(scrollY, "change", (latest) => {
     const el = galleryRef.current;
     const next = el ? el.getBoundingClientRect().top <= window.innerHeight * 0.35 : false;
     setVisible((prev) => (prev === next ? prev : next));
+
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      const delta = latest - lastScrollYRef.current;
+      if (delta > 12 && !paletteMenu) {
+        setMobileDockHidden(true);
+      } else if (delta < -10) {
+        setMobileDockHidden(false);
+      }
+    } else if (mobileDockHidden) {
+      setMobileDockHidden(false);
+    }
+    lastScrollYRef.current = latest;
   });
 
   // 监听侧边栏滚动位置，控制上下渐变提示与丝滑滚轮滑动
@@ -178,11 +193,12 @@ export function FloatingSidebar({
             exit={{ opacity: 0, scale: 0.94 }}
             transition={{ duration: 0.55, ease: EASE }}
             className={cn(
-              "liquid-glass-surface fixed z-30 overflow-hidden rounded-[22px]",
-              // 移动端：贴合安全区的底部横向可滑动液态玻璃坞
+              "liquid-glass-surface fixed z-30 overflow-hidden rounded-[22px] transition-transform duration-300 ease-out will-change-transform",
+              // 移动端：贴合安全区的底部横向可滑动液态玻璃坞（下滑自动收起，避免与浏览器底边栏冲突）
               "bottom-[max(12px,env(safe-area-inset-bottom))] left-1/2 max-w-[calc(100vw-20px)] -translate-x-1/2",
+              mobileDockHidden && "max-md:pointer-events-none max-md:translate-y-[140%] max-md:opacity-0",
               // 桌面端：左侧竖向紧凑排列，鼠标滚轮丝滑滑动
-              "md:bottom-auto md:left-4 md:top-1/2 md:max-h-[78dvh] md:w-[54px] md:max-w-none md:translate-x-0 md:-translate-y-1/2",
+              "md:bottom-auto md:left-4 md:top-1/2 md:max-h-[78dvh] md:w-[54px] md:max-w-none md:translate-x-0 md:-translate-y-1/2 md:opacity-100",
             )}
             onMouseLeave={() => {
               setHoveredFilter(null);

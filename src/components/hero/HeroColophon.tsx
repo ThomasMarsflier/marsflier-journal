@@ -87,7 +87,7 @@ export function HeroColophon({ profile, stats, galleryRef }: HeroColophonProps) 
       <section
         ref={sectionRef}
         id="colophon"
-        className="sticky top-0 z-0 h-screen overflow-hidden"
+        className="sticky top-0 z-0 h-[100svh] overflow-hidden"
         aria-label="个人扉页"
       >
       {/* 沉浸式高清视觉底图：暗夜呈现曜石展厅电影感，暖纸保持极淡纸韵 */}

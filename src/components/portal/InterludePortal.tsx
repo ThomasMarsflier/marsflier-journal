@@ -50,10 +50,9 @@ export function InterludePortal({
     offset: ["start end", "start start"],
   });
 
-  // 电影移焦退场：视频背景微缩、柔和虚化并沉入景深；操作坞提前轻盈隐去，绝不与第 3 屏碰撞
+  // 电影景深退场：纯 GPU 合成缩放与透明度渐隐，手机端 120Hz 零掉帧
   const bgScale = useTransform(exitProgress, [0, 1], [1, 0.93]);
   const bgOpacity = useTransform(exitProgress, [0, 0.85, 1], [1, 0.45, 0.18]);
-  const bgBlur = useTransform(exitProgress, [0, 0.75, 1], ["blur(0px)", "blur(10px)", "blur(18px)"]);
   const uiOpacity = useTransform(exitProgress, [0, 0.45], [1, 0]);
   const uiY = useTransform(exitProgress, [0, 0.45], [0, -36]);
   const uiScale = useTransform(exitProgress, [0, 0.45], [1, 0.94]);
@@ -212,7 +211,7 @@ export function InterludePortal({
       ref={portalRef}
       id="portal"
       aria-label="入口门厅"
-      className="sticky top-0 z-10 flex h-screen min-h-[640px] flex-col justify-between overflow-hidden rounded-t-[32px] border-t border-white/10 bg-[#08080C] text-[#F7F5F0] shadow-[0_-28px_90px_rgba(0,0,0,0.65)]"
+      className="sticky top-0 z-10 flex h-[100svh] min-h-[600px] flex-col justify-between overflow-hidden rounded-t-[32px] border-t border-white/10 bg-[#08080C] text-[#F7F5F0] shadow-[0_-28px_90px_rgba(0,0,0,0.65)]"
     >
       {/* 顶部微光细线 */}
       <div
@@ -220,10 +219,10 @@ export function InterludePortal({
         className="pointer-events-none absolute inset-x-16 top-0 z-20 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
       />
 
-      {/* 全幅多通道自动循环视频背景层（带滚离移焦虚化与景深微缩） */}
+      {/* 全幅多通道自动循环视频背景层（纯 GPU 合成缩放与渐隐，手机端零掉帧） */}
       <motion.div
         aria-hidden
-        style={{ scale: bgScale, opacity: bgOpacity, filter: bgBlur }}
+        style={{ scale: bgScale, opacity: bgOpacity }}
         className="pointer-events-none absolute inset-0 z-0 overflow-hidden will-change-transform"
       >
         {/* 底层高清静态兜底图 */}

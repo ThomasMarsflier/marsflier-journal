@@ -253,7 +253,7 @@ export function MasonryGallery({
       id="gallery"
       aria-label="内容画廊"
       style={{ borderTopLeftRadius: sheetRadius, borderTopRightRadius: sheetRadius }}
-      className="relative z-20 min-h-screen overflow-x-clip border-t border-white/15 bg-canvas shadow-[0_-40px_110px_rgba(0,0,0,0.45)] dark:bg-[#09090D]/96 dark:shadow-[0_-48px_130px_rgba(0,0,0,0.92)] dark:backdrop-blur-3xl"
+      className="relative z-20 min-h-screen overflow-x-clip border-t border-white/15 bg-canvas shadow-[0_-40px_110px_rgba(0,0,0,0.45)] dark:bg-[#09090D] dark:shadow-[0_-48px_130px_rgba(0,0,0,0.92)] md:dark:bg-[#09090D]/96 md:dark:backdrop-blur-3xl"
     >
       {/* 升起时的三色碰撞液态折射顶部光晕桥接 */}
       <motion.div
@@ -707,7 +707,7 @@ export function MasonryGallery({
                 return (
                   <motion.div
                     key={`col-${colCount}-${colIndex}`}
-                    style={isEvenCol ? { y: evenY } : undefined}
+                    style={isEvenCol && baseColCount >= 4 ? { y: evenY } : undefined}
                     className={cn("flex flex-col", gridGapCls, isEvenCol && (colCount >= 5 ? "sm:mt-3" : "sm:mt-5"))}
                   >
                     {colItems.map((item, rowIndex) => (
