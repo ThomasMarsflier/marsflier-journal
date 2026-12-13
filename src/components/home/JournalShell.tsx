@@ -10,6 +10,7 @@ import { FloatingSidebar } from "@/components/gallery/FloatingSidebar";
 import { MasonryGallery } from "@/components/gallery/MasonryGallery";
 import { ReadingModal } from "@/components/gallery/ReadingModal";
 import { HeroColophon } from "@/components/hero/HeroColophon";
+import { DailyLuminaireShowcase } from "@/components/portal/DailyLuminaireShowcase";
 import { FilmReelInterlude } from "@/components/portal/FilmReelInterlude";
 import { InterludePortal } from "@/components/portal/InterludePortal";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
@@ -205,6 +206,12 @@ export function JournalShell({
               galleryRef.current?.scrollIntoView({ behavior: "smooth" });
             });
           }}
+        />
+
+        <DailyLuminaireShowcase
+          entries={entries}
+          profile={profile}
+          onSelectEntry={openEntry}
         />
 
         <InterludePortal

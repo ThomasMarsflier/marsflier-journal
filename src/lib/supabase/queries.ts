@@ -114,6 +114,7 @@ function mapProfile(row: DbSiteProfile): Profile {
     now_items: Array.isArray(startHere.now_items) ? startHere.now_items : undefined,
     uses_items: Array.isArray(startHere.uses_items) ? startHere.uses_items : undefined,
     friend_links: Array.isArray(startHere.friend_links) ? startHere.friend_links : undefined,
+    daily_figure_heading: startHere.daily_figure_heading?.trim() || "每日人物。",
     portal_headline: startHere.portal_headline?.trim() || mockProfile.portal_headline,
     portal_video_url: startHere.portal_video_url?.trim() || mockProfile.portal_video_url,
     portal_section_videos: {

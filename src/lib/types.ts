@@ -126,6 +126,7 @@ export interface Profile {
   now_items?: NowItem[];
   uses_items?: UseToolItem[];
   friend_links?: FriendLink[];
+  daily_figure_heading?: string;
   portal_headline?: string;
   portal_video_url?: string;
   portal_section_videos?: Partial<Record<GalleryFilter, string>>;
@@ -255,6 +256,7 @@ export interface DbSiteProfile {
     now_items?: NowItem[];
     uses_items?: UseToolItem[];
     friend_links?: FriendLink[];
+    daily_figure_heading?: string;
     portal_headline?: string;
     portal_video_url?: string;
     portal_section_videos?: Partial<Record<GalleryFilter, string>>;

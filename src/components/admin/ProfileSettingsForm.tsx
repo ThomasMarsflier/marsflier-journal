@@ -65,6 +65,9 @@ export function ProfileSettingsForm({
     Partial<Record<GalleryFilter, SectionBannerConfig>>
   >(initialProfile?.start_here_config?.section_banners ?? {});
   const [activeBannerTab, setActiveBannerTab] = useState<GalleryFilter>("all");
+  const [dailyFigureHeading, setDailyFigureHeading] = useState(
+    initialProfile?.start_here_config?.daily_figure_heading ?? "每日人物。",
+  );
   const [portalHeadline, setPortalHeadline] = useState(
     initialProfile?.start_here_config?.portal_headline ?? "Embrace your own life",
   );
@@ -216,6 +219,7 @@ export function ProfileSettingsForm({
                   ),
               ),
           ),
+          daily_figure_heading: dailyFigureHeading.trim() || undefined,
           portal_headline: portalHeadline.trim() || undefined,
           portal_video_url: portalVideoUrl.trim() || undefined,
           portal_section_videos: Object.fromEntries(
@@ -873,6 +877,20 @@ export function ProfileSettingsForm({
                   <Film className="size-3.5 text-accent" strokeWidth={1.6} />
                   第 2 屏门厅花体标语与悬停视频（MP4 / WebM 自动循环）
                 </span>
+              </div>
+
+              {/* 第 1 屏与第 2 屏之间「每日人物」顶部自定义大标题 */}
+              <div className="space-y-1.5 rounded-[14px] border border-subtle bg-canvas/60 p-3.5">
+                <label className="block text-[12px] font-medium text-ink">
+                  每日人物展映区顶部大标题（位于第 1 屏与第 2 屏之间）
+                </label>
+                <input
+                  type="text"
+                  value={dailyFigureHeading}
+                  onChange={(e) => setDailyFigureHeading(e.target.value)}
+                  placeholder="每日人物。"
+                  className="w-full rounded-[10px] border border-subtle bg-card px-3 py-2 text-[14px] focus:border-accent/50 focus:outline-none"
+                />
               </div>
 
               {/* 第 2 屏上方花体英文标语（可根据视频明暗自动适配字色） */}

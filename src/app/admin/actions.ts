@@ -205,6 +205,7 @@ export interface SaveProfileInput {
     now_items?: { title: string; detail: string }[];
     uses_items?: { name: string; category: string; note: string }[];
     friend_links?: { name: string; url: string; note?: string }[];
+    daily_figure_heading?: string;
     portal_headline?: string;
     portal_video_url?: string;
     portal_section_videos?: Partial<Record<string, string>>;
