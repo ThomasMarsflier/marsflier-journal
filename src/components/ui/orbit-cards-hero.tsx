@@ -11,10 +11,10 @@ import {
 } from "react";
 
 export interface OrbitCardItem {
-  title: string;
-  subtitle: string;
-  accentClass: "ic-g" | "ic-p" | "ic-o" | "ic-b" | "ic-k" | "ic-t";
-  bgImage?: string;
+  /** Short uppercase index/kicker, e.g. "01 · ESSAYS" */
+  kicker: string;
+  /** Flowing calligraphic English word, e.g. "Essays" */
+  scriptWord: string;
 }
 
 export interface OrbitNavItem {
@@ -37,10 +37,12 @@ export interface OrbitHeroProps {
   onPrimaryCta?: () => void;
   secondaryCta: string;
   onSecondaryCta?: () => void;
-  portraitUrl: string;
-  portraitAlt?: string;
+  /** Borderless transparent cutout centerpiece image */
+  headImageUrl?: string;
+  headImageAlt?: string;
   orbitCards?: OrbitCardItem[];
   tileImages?: string[];
+  leftCardStatus?: string;
   leftCardTitle: string;
   leftCardSubtitle: string;
   leftCardStats?: { label: string; value: number }[];
@@ -75,9 +77,16 @@ const ORBIT_CSS = `
   pointer-events:none;
   z-index:0;
   background:
-    radial-gradient(62% 48% at 50% 66%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 72%),
-    radial-gradient(44% 38% at 18% 36%, color-mix(in srgb, var(--accent-2) 10%, transparent) 0%, transparent 70%),
-    radial-gradient(44% 38% at 84% 38%, color-mix(in srgb, var(--accent-3) 10%, transparent) 0%, transparent 70%);
+    radial-gradient(58% 46% at 50% 68%, color-mix(in srgb, var(--accent) 13%, transparent) 0%, transparent 72%),
+    radial-gradient(40% 34% at 16% 34%, color-mix(in srgb, var(--accent-2) 9%, transparent) 0%, transparent 70%),
+    radial-gradient(40% 34% at 84% 36%, color-mix(in srgb, var(--accent-3) 9%, transparent) 0%, transparent 70%);
+}
+.dark .oh-ambient{
+  background:
+    radial-gradient(44% 40% at 50% 70%, color-mix(in srgb, var(--accent) 24%, transparent) 0%, transparent 68%),
+    radial-gradient(36% 32% at 50% 72%, rgba(255,255,255,0.08) 0%, transparent 60%),
+    radial-gradient(40% 34% at 18% 36%, color-mix(in srgb, var(--accent-2) 11%, transparent) 0%, transparent 70%),
+    radial-gradient(40% 34% at 82% 38%, color-mix(in srgb, var(--accent-3) 11%, transparent) 0%, transparent 70%);
 }
 .oh-stage-wrap{
   position:relative;
@@ -110,20 +119,26 @@ const ORBIT_CSS = `
 }
 .oh .abs{position:absolute}
 
-/* top header */
+/* top header: 3-column grid so left / center / right can NEVER overlap */
+.oh .oh-topbar{
+  position:absolute;
+  left:56px;
+  right:56px;
+  top:22px;
+  z-index:30;
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  gap:20px;
+}
 .oh .oh-brand{
-  left:64px;
-  top:24px;
-  z-index:20;
+  justify-self:start;
   display:flex;
   align-items:center;
   gap:12px;
 }
 .oh .oh-menu{
-  left:50%;
-  top:26px;
-  transform:translateX(-50%);
-  z-index:20;
+  justify-self:center;
   height:40px;
   border-radius:9999px;
   background:var(--bg-glass);
@@ -157,19 +172,17 @@ const ORBIT_CSS = `
   box-shadow:inset 0 0 0 1px var(--border-subtle), 0 4px 12px -4px rgba(0,0,0,.16);
 }
 .oh .oh-right-header{
-  right:64px;
-  top:24px;
-  z-index:20;
+  justify-self:end;
   display:flex;
   align-items:center;
   gap:10px;
 }
 
-/* headline */
+/* headline: calligraphic Marsflier + refined italic slogan */
 .oh .oh-eyebrow{
   left:0;
   right:0;
-  top:98px;
+  top:94px;
   text-align:center;
   font-family:var(--font-mono), ui-monospace, monospace;
   font-size:11px;
@@ -181,45 +194,51 @@ const ORBIT_CSS = `
 .oh .h1{
   left:0;
   right:0;
-  top:126px;
+  top:116px;
   text-align:center;
   color:var(--text-primary);
   z-index:10;
 }
 .oh .h1 .l1{
   display:block;
+  font-family:var(--font-script), "Snell Roundhand", "Apple Chancery", cursive;
+  font-weight:400;
+  font-size:122px;
+  line-height:1.06;
+  letter-spacing:0.02em;
+}
+.oh .h1 .l1-dot{
   font-family:var(--font-serif), Georgia, serif;
-  font-weight:600;
-  font-size:88px;
-  line-height:1.04;
-  letter-spacing:-0.04em;
+  font-size:0.62em;
+  margin-left:4px;
+  color:var(--accent);
 }
 .oh .h1 .l2{
   display:block;
-  margin-top:4px;
+  margin-top:2px;
   font-family:var(--font-serif), Georgia, serif;
   font-style:italic;
   font-weight:400;
-  font-size:52px;
-  line-height:1.18;
-  letter-spacing:-0.01em;
-  color:color-mix(in srgb, var(--text-primary) 86%, var(--accent) 14%);
+  font-size:36px;
+  line-height:1.25;
+  letter-spacing:0.04em;
+  color:color-mix(in srgb, var(--text-primary) 84%, var(--accent) 16%);
 }
 .oh .sub{
   left:0;
   right:0;
   top:308px;
   text-align:center;
-  font-size:15.5px;
+  font-size:15px;
   line-height:24px;
   color:var(--text-secondary);
-  letter-spacing:0.01em;
+  letter-spacing:0.02em;
   z-index:10;
 }
 .oh .cta-row{
   left:0;
   right:0;
-  top:378px;
+  top:376px;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -295,7 +314,7 @@ const ORBIT_CSS = `
 }
 .oh .btn-secondary:hover svg{transform:translateY(2px)}
 
-/* centre: the portrait in its 3D orbit of curved glass cards */
+/* centre: borderless sculptural monochrome head in 3D calligraphic card orbit */
 .oh .scene{
   left:0;
   top:0;
@@ -306,37 +325,39 @@ const ORBIT_CSS = `
   pointer-events:none;
 }
 .oh .world{position:absolute;inset:0;transform-style:preserve-3d}
-.oh .portrait-pedestal{
+.oh .head-aura{
   position:absolute;
-  left:545px;
+  left:480px;
   top:470px;
-  width:350px;
-  height:470px;
-  transform:translateZ(0);
-  border-radius:175px 175px 28px 28px;
-  overflow:hidden;
-  background:var(--bg-card);
-  box-shadow:
-    0 0 0 1px var(--border-subtle),
-    0 28px 70px -20px rgba(0,0,0,.42),
-    0 0 60px -16px color-mix(in srgb, var(--accent) 26%, transparent);
+  width:480px;
+  height:460px;
+  border-radius:50%;
+  background:radial-gradient(circle, color-mix(in srgb, var(--accent) 20%, transparent) 0%, transparent 68%);
+  filter:blur(34px);
+  opacity:0.45;
+  transform:translateZ(-30px);
 }
-.oh .portrait-pedestal img{
-  width:100%;
-  height:100%;
-  object-fit:cover;
-  object-position:center 22%;
-  display:block;
+.dark .oh .head-aura{
+  background:radial-gradient(circle, color-mix(in srgb, var(--accent) 34%, rgba(255,255,255,0.22)) 0%, transparent 66%);
+  opacity:0.78;
 }
-.oh .portrait-pedestal::after{
-  content:"";
+.oh .man{
   position:absolute;
-  inset:0;
-  background:
-    linear-gradient(to top, var(--bg-canvas) 0%, color-mix(in srgb, var(--bg-canvas) 45%, transparent) 16%, transparent 42%),
-    radial-gradient(ellipse at 50% 35%, transparent 55%, rgba(0,0,0,.22) 100%);
-  pointer-events:none;
+  left:360px;
+  top:444px;
+  width:720px;
+  height:537px;
+  max-width:none;
+  object-fit:contain;
+  transform:translateZ(0);
+  -webkit-mask-image:linear-gradient(to bottom, #000 84%, transparent 100%);
+  mask-image:linear-gradient(to bottom, #000 84%, transparent 100%);
+  filter:drop-shadow(0 18px 34px rgba(20,18,16,0.14));
 }
+.dark .oh .man{
+  filter:brightness(1.08) contrast(1.06) drop-shadow(0 0 28px color-mix(in srgb, var(--accent) 26%, rgba(255,255,255,0.12)));
+}
+
 .oh .ringwrap{position:absolute;left:729px;top:675px;width:0;height:0;transform-style:preserve-3d}
 .oh .orb{position:absolute;left:0;top:0;transform-style:preserve-3d;transform:rotateX(15.7deg) rotateZ(-2.8deg)}
 .oh .spin,.oh .pnl{position:absolute;left:0;top:0;transform-style:preserve-3d}
@@ -347,88 +368,88 @@ const ORBIT_CSS = `
   clip-path:inset(0 0 50% 0);
 }
 .oh .st{position:absolute;overflow:hidden;transition:opacity .5s}
-.oh .pn{position:absolute;left:0;top:0;border-radius:14px;overflow:hidden}
+.oh .pn{position:absolute;left:0;top:0;border-radius:16px;overflow:hidden}
+
+/* Luxury editorial calligraphic glass plaque */
 .oh .pn.glass{
   background:linear-gradient(
-    115deg,
-    color-mix(in srgb, var(--bg-card) 94%, var(--text-primary) 6%),
-    var(--bg-card) 48%,
-    color-mix(in srgb, var(--bg-card) 86%, var(--accent) 14%)
+    125deg,
+    color-mix(in srgb, var(--bg-card) 96%, #fff 4%) 0%,
+    color-mix(in srgb, var(--bg-card) 88%, var(--bg-canvas) 12%) 56%,
+    color-mix(in srgb, var(--bg-card) 84%, var(--accent) 16%) 100%
   );
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 14%, transparent),
-    inset 0 -14px 24px rgba(0,0,0,.06);
+    inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 16%, transparent),
+    inset 0 1px 0 rgba(255,255,255,0.75),
+    inset 0 -14px 26px rgba(0,0,0,.05);
 }
 .dark .oh .pn.glass{
   background:linear-gradient(
-    115deg,
-    color-mix(in srgb, var(--bg-card) 92%, #fff 8%),
-    var(--bg-card) 52%,
-    color-mix(in srgb, var(--bg-card) 82%, var(--accent) 18%)
+    125deg,
+    color-mix(in srgb, var(--bg-card) 90%, #fff 10%) 0%,
+    color-mix(in srgb, var(--bg-card) 96%, #000 4%) 55%,
+    color-mix(in srgb, var(--bg-card) 78%, var(--accent) 22%) 100%
   );
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, rgba(255,255,255,.14)),
-    inset 0 -14px 26px rgba(0,0,0,.35);
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, rgba(255,255,255,.16)),
+    inset 0 1px 0 color-mix(in srgb, var(--accent) 28%, rgba(255,255,255,.2)),
+    inset 0 -14px 26px rgba(0,0,0,.45);
 }
 .oh .pn.tile{
   background-color:var(--bg-card);
   background-position:center;
   background-size:cover;
   background-repeat:no-repeat;
-  box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--bg-card) 75%, #fff 25%);
+  filter:grayscale(0.32) contrast(1.06);
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb, #fff 55%, var(--border-subtle));
 }
 .dark .oh .pn.tile{
-  box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 32%, rgba(255,255,255,.22));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, rgba(255,255,255,.22));
 }
 .oh .pn.drk{
   background:var(--clash-gradient);
-  opacity:0.88;
-  box-shadow:inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent);
+  opacity:0.82;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, #fff 28%, transparent);
 }
-.oh .pn .ct{position:absolute;inset:0;transition:opacity .35s}
+.oh .pn .ct{
+  position:absolute;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:6px 14px;
+  text-align:center;
+  transition:opacity .35s;
+}
+.oh .pn .kicker{
+  font-family:var(--font-mono), ui-monospace, monospace;
+  font-size:8.5px;
+  font-weight:600;
+  letter-spacing:0.24em;
+  text-transform:uppercase;
+  color:var(--accent);
+  line-height:1;
+  white-space:nowrap;
+}
+.oh .pn .script-word{
+  margin-top:4px;
+  font-family:var(--font-script), "Snell Roundhand", "Apple Chancery", cursive;
+  font-weight:400;
+  font-size:33px;
+  line-height:1.08;
+  letter-spacing:0.02em;
+  color:var(--text-primary);
+  white-space:nowrap;
+}
 .oh .bk .pn .ct{opacity:0}
 .oh .bk .pn,
 .oh .bk .pn.tile,
 .oh .bk .pn.drk{
   background:color-mix(in srgb, var(--bg-card) 86%, var(--text-primary) 14%) !important;
   box-shadow:inset 0 0 0 1px var(--border-subtle) !important;
+  filter:none !important;
 }
-.oh .pn i{
-  position:absolute;
-  left:18px;
-  top:50%;
-  width:28px;
-  height:28px;
-  margin-top:-14px;
-  border-radius:9px;
-  display:grid;
-  place-items:center;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.55);
-}
-.oh .pn i svg{width:13px;height:13px}
-.oh .pn b{
-  position:absolute;
-  left:56px;
-  font-size:18px;
-  font-weight:600;
-  letter-spacing:-0.02em;
-  color:var(--text-primary);
-  line-height:20px;
-}
-.oh .pn small{
-  position:absolute;
-  left:56px;
-  font-size:10.5px;
-  color:var(--text-secondary);
-  letter-spacing:0.01em;
-  white-space:nowrap;
-}
-.oh .ic-g{background:linear-gradient(150deg,#b7f488,#59b847)}
-.oh .ic-p{background:linear-gradient(150deg,#d2c3ff,#8a6ef3)}
-.oh .ic-o{background:linear-gradient(150deg,#ffc594,#ea5b1c)}
-.oh .ic-b{background:linear-gradient(150deg,#9ec5ff,#3b78e7)}
-.oh .ic-k{background:linear-gradient(150deg,#ffb8cc,#d63354)}
-.oh .ic-t{background:linear-gradient(150deg,#98f0dd,#2fa895)}
 
 /* connector pulse lines */
 .oh .lines{left:0;top:0;width:1440px;height:960px;pointer-events:none;overflow:visible}
@@ -463,7 +484,7 @@ const ORBIT_CSS = `
     0 0 0 1px var(--border-subtle),
     0 24px 48px -18px rgba(0,0,0,.72);
 }
-.oh .cardL{left:92px;top:258px;width:214px;height:208px;transform:rotate(-6deg)}
+.oh .cardL{left:88px;top:256px;width:218px;height:212px;transform:rotate(-6deg)}
 .oh .cardR{left:1132px;top:356px;width:204px;height:196px;transform:rotate(8deg);border-radius:22px;cursor:pointer;transition:box-shadow .25s ease}
 .oh .cardR:hover{
   box-shadow:
@@ -474,16 +495,35 @@ const ORBIT_CSS = `
 .oh .cardL .wave{
   position:absolute;
   left:24px;
-  top:24px;
-  width:36px;
-  height:36px;
+  top:22px;
+  width:34px;
+  height:34px;
   border-radius:50%;
   background:color-mix(in srgb, var(--accent) 14%, var(--bg-canvas));
   border:1px solid var(--border-subtle);
   display:flex;
   align-items:center;
   justify-content:center;
-  gap:2.5px;
+  gap:2.4px;
+}
+.oh .cardL .status-chip{
+  position:absolute;
+  right:20px;
+  top:28px;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-family:var(--font-mono), ui-monospace, monospace;
+  font-size:10px;
+  letter-spacing:0.08em;
+  color:var(--text-secondary);
+}
+.oh .cardL .status-dot{
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#10b981;
+  box-shadow:0 0 0 3px rgba(16,185,129,0.22);
 }
 .oh .wave b{width:2px;border-radius:2px;background:var(--accent);animation:oh-eq 1.2s ease-in-out infinite}
 .oh .wave b:nth-child(1){height:5px;animation-delay:-.2s}
@@ -505,12 +545,12 @@ const ORBIT_CSS = `
   line-height:18px;
   color:var(--text-secondary);
 }
-.oh .cardL h4{left:24px;top:74px;right:20px}
+.oh .cardL h4{left:24px;top:72px;right:20px}
 .oh .cardL .mini-stats{
   position:absolute;
   left:24px;
   right:20px;
-  bottom:22px;
+  bottom:20px;
   display:flex;
   gap:14px;
   padding-top:10px;
@@ -551,9 +591,9 @@ const ORBIT_CSS = `
 .oh .badge .star{position:absolute;left:33px;top:33px;width:30px;height:30px}
 
 /* corners */
-.oh .corner-bl{left:64px;bottom:34px;z-index:20;max-width:360px}
+.oh .corner-bl{left:56px;bottom:32px;z-index:20;max-width:380px}
 .oh .tl-line{display:block;width:30px;height:2px;background:var(--accent);border-radius:1px;margin-bottom:12px}
-.oh .corner-br{right:64px;bottom:34px;z-index:20;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.oh .corner-br{right:56px;bottom:32px;z-index:20;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 .oh .br-star{width:22px;height:24px}
 .oh .br-line{display:block;width:28px;height:2px;background:var(--accent);border-radius:1px}
 .oh .calm{font-size:14.5px;line-height:20px;color:var(--text-secondary);letter-spacing:0.01em}
@@ -580,7 +620,7 @@ const ORBIT_CSS = `
 .oh .h1 .l2{animation:oh-rise .95s cubic-bezier(.2,.8,.2,1) .34s both}
 .oh .sub{animation:oh-rise .85s cubic-bezier(.2,.8,.2,1) .5s both}
 .oh .cta-row{animation:oh-rise .8s cubic-bezier(.2,.8,.2,1) .64s both}
-.oh .portrait-pedestal{animation:oh-head 1.3s cubic-bezier(.2,.8,.2,1) .38s both}
+.oh .man{animation:oh-head 1.3s cubic-bezier(.2,.8,.2,1) .38s both}
 .oh .ringwrap{animation:oh-ringin 1.6s cubic-bezier(.2,.8,.2,1) .55s both}
 .oh .st,.oh .path{animation:oh-facein 1.1s ease .75s both}
 .oh .cardL{animation:oh-popL 1s cubic-bezier(.2,1.25,.35,1) .9s both}
@@ -599,38 +639,36 @@ const ORBIT_CSS = `
 }
 `;
 
-const SPARK_SVG =
-  '<svg viewBox="0 0 12 12"><path d="M6 1.2L7.3 4.7L10.8 6L7.3 7.3L6 10.8L4.7 7.3L1.2 6L4.7 4.7Z" fill="#fff"/></svg>';
-
 type PanelSpec =
   | { phi: number; arc: number; y: number; h: number; kind: "card"; cardIdx: number }
   | { phi: number; arc: number; y: number; h: number; kind: "tile"; tileIdx: number; pos?: string }
   | { phi: number; arc: number; y: number; h: number; kind: "drk" | "glass" };
 
+// Wider minimum arc (28–36deg) on every text card so calligraphic English NEVER clips
 const PANEL_LAYOUT: PanelSpec[] = [
-  { phi: -18.1, arc: 33.5, y: -34.3, h: 84.2, kind: "card", cardIdx: 0 },
-  { phi: -4.9, arc: 29.2, y: 102, h: 74.5, kind: "card", cardIdx: 1 },
-  { phi: 47.3, arc: 38.9, y: 43.6, h: 74.1, kind: "card", cardIdx: 2 },
-  { phi: -41.5, arc: 29.6, y: 86.4, h: 89.7, kind: "tile", tileIdx: 0 },
-  { phi: 44.3, arc: 29, y: 157.6, h: 75.6, kind: "tile", tileIdx: 1, pos: "50% 35%" },
-  { phi: -103.8, arc: 24, y: -30, h: 92, kind: "card", cardIdx: 3 },
-  { phi: 112.6, arc: 20.8, y: -22, h: 90, kind: "drk" },
-  { phi: -105.2, arc: 21, y: 90.9, h: 73, kind: "tile", tileIdx: 2 },
-  { phi: -127.3, arc: 16, y: 72.5, h: 78, kind: "glass" },
-  { phi: 115.5, arc: 25, y: 120, h: 70, kind: "card", cardIdx: 4 },
-  { phi: 150, arc: 22, y: -30, h: 92, kind: "card", cardIdx: 5 },
-  { phi: 178, arc: 26, y: 70, h: 84, kind: "tile", tileIdx: 3 },
-  { phi: -150, arc: 22, y: -25, h: 100, kind: "glass" },
-  { phi: -175, arc: 18, y: 150, h: 50, kind: "glass" },
+  { phi: -18.1, arc: 34.5, y: -34.3, h: 86, kind: "card", cardIdx: 0 },
+  { phi: -4.9, arc: 31.5, y: 102, h: 78, kind: "card", cardIdx: 1 },
+  { phi: 47.3, arc: 36.5, y: 43.6, h: 80, kind: "card", cardIdx: 2 },
+  { phi: -45.5, arc: 27.5, y: 86.4, h: 88, kind: "tile", tileIdx: 0 },
+  { phi: 44.3, arc: 27, y: 156, h: 74, kind: "tile", tileIdx: 1, pos: "50% 35%" },
+  { phi: -103.8, arc: 31, y: -30, h: 86, kind: "card", cardIdx: 3 },
+  { phi: 112.6, arc: 20, y: -22, h: 84, kind: "drk" },
+  { phi: -105.2, arc: 22, y: 90.9, h: 74, kind: "tile", tileIdx: 2 },
+  { phi: -130.5, arc: 16, y: 72.5, h: 76, kind: "glass" },
+  { phi: 115.5, arc: 31, y: 118, h: 76, kind: "card", cardIdx: 4 },
+  { phi: 152, arc: 31, y: -30, h: 86, kind: "card", cardIdx: 5 },
+  { phi: 178, arc: 25, y: 70, h: 82, kind: "tile", tileIdx: 3 },
+  { phi: -152, arc: 20, y: -25, h: 92, kind: "glass" },
+  { phi: -175, arc: 18, y: 150, h: 52, kind: "glass" },
 ];
 
 const DEFAULT_CARDS: OrbitCardItem[] = [
-  { title: "Essays", subtitle: "慢读随笔 · 深度思考", accentClass: "ic-g" },
-  { title: "Fragments", subtitle: "灵感闪念 · 只言片语", accentClass: "ic-p" },
-  { title: "Frames", subtitle: "35mm 光影 · 胶片暗房", accentClass: "ic-o" },
-  { title: "Bookshelf", subtitle: "微信读书 · 藏书笔记", accentClass: "ic-b" },
-  { title: "Vinyl", subtitle: "私藏黑胶 · 访客歌单", accentClass: "ic-k" },
-  { title: "Studio", subtitle: "访客广场 · 自由创作", accentClass: "ic-t" },
+  { kicker: "01 · ESSAYS", scriptWord: "Essays" },
+  { kicker: "02 · NOTES", scriptWord: "Fragments" },
+  { kicker: "03 · FILM", scriptWord: "Frames" },
+  { kicker: "04 · SHELF", scriptWord: "Library" },
+  { kicker: "05 · AUDIO", scriptWord: "Vinyl" },
+  { kicker: "06 · SPACE", scriptWord: "Studio" },
 ];
 
 function escapeHtml(text: string): string {
@@ -652,9 +690,8 @@ function buildPanelInnerHtml(
     return (
       `<div class="pn glass" style="width:${widthStr}px;height:${spec.h}px">` +
       `<div class="ct">` +
-      `<i class="${card.accentClass}">${SPARK_SVG}</i>` +
-      `<b style="top:${spec.h / 2 - 20}px">${escapeHtml(card.title)}</b>` +
-      `<small style="top:${spec.h / 2 + 5}px">${escapeHtml(card.subtitle)}</small>` +
+      `<span class="kicker">${escapeHtml(card.kicker)}</span>` +
+      `<span class="script-word">${escapeHtml(card.scriptWord)}</span>` +
       `</div></div>`
     );
   }
@@ -699,10 +736,11 @@ export function OrbitHero({
   onPrimaryCta,
   secondaryCta,
   onSecondaryCta,
-  portraitUrl,
-  portraitAlt = "Portrait",
+  headImageUrl = "/images/orbit-head.webp",
+  headImageAlt = "Sculptural Monochrome Portrait",
   orbitCards,
   tileImages = [],
+  leftCardStatus,
   leftCardTitle,
   leftCardSubtitle,
   leftCardStats = [],
@@ -715,7 +753,7 @@ export function OrbitHero({
   bottomRightTitle = "Less noise.",
   bottomRightSubtitle = "More clarity.",
   onScrollDown,
-  ringSeconds = 46,
+  ringSeconds = 48,
   className,
 }: OrbitHeroProps) {
   const rootRef = useRef<HTMLElement>(null);
@@ -727,12 +765,8 @@ export function OrbitHero({
     () => (orbitCards && orbitCards.length > 0 ? orbitCards : DEFAULT_CARDS),
     [orbitCards],
   );
-  const resolvedTiles = useMemo(
-    () => (tileImages.length > 0 ? tileImages : [portraitUrl]),
-    [tileImages, portraitUrl],
-  );
+  const resolvedTiles = useMemo(() => tileImages.filter(Boolean), [tileImages]);
 
-  // Track viewport width for desktop stage scaling vs mobile responsive layout
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
@@ -742,7 +776,6 @@ export function OrbitHero({
       const compact = w < 900;
       setIsCompact(compact);
       if (!compact) {
-        // Fit comfortably within both width and viewport height so Page 1 feels crisp on 13"~27" screens
         const scaleByWidth = w / 1440;
         const scaleByHeight = Math.max(0.72, Math.min(1.06, h / 940));
         const s = Math.min(scaleByWidth, scaleByHeight);
@@ -759,7 +792,6 @@ export function OrbitHero({
     };
   }, []);
 
-  // Build and animate the 3D cylindrical curved panel ring (runs on whichever stage is mounted)
   useEffect(() => {
     const spin = isCompact ? mobileSpinRef.current : desktopSpinRef.current;
     if (!spin) return;
@@ -852,31 +884,37 @@ export function OrbitHero({
       {isCompact ? (
         /* ---------------- 移动端 / 小屏平板专属响应式舞台 ---------------- */
         <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-xl flex-col justify-between px-5 pb-7 pt-5">
-          {/* 顶栏 */}
           <header className="in-nav flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               {brandSlot ?? (
-                <span className="font-serif text-lg font-semibold tracking-tight text-ink">
+                <span className="font-script text-2xl tracking-wide text-ink">
                   {brand}
-                  <sup className="ml-0.5 text-[10px] text-accent">°</sup>
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2">{rightHeaderSlot}</div>
+            <div className="flex items-center gap-1.5">{rightHeaderSlot}</div>
           </header>
 
-          {/* 主标题 + 双按钮 */}
-          <div className="mt-6 text-center">
+          <div className="mt-5 text-center">
             <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-muted">
               {eyebrow}
             </p>
-            <h1 className="mt-3 font-serif text-[clamp(2.6rem,11vw,3.8rem)] font-semibold leading-[1.06] tracking-tight text-ink">
-              {titleLine1}
-              <span className="mt-1 block font-serif text-[clamp(1.25rem,5vw,1.75rem)] font-normal italic text-ink/85">
+            <h1 className="mt-2 text-ink">
+              <span
+                style={{
+                  fontFamily:
+                    'var(--font-script), "Snell Roundhand", "Apple Chancery", cursive',
+                }}
+                className="font-script block text-[clamp(3.6rem,15vw,5.2rem)] font-normal leading-[1.06] tracking-[0.02em]"
+              >
+                {titleLine1}
+                <span className="ml-0.5 font-serif text-[0.65em] text-accent">.</span>
+              </span>
+              <span className="mt-1 block font-serif text-[clamp(1.1rem,4.4vw,1.5rem)] font-normal italic text-ink/85">
                 {titleLine2}
               </span>
             </h1>
-            <p className="mx-auto mt-3.5 max-w-md text-[13.5px] leading-6 text-muted">
+            <p className="mx-auto mt-3 max-w-md text-[13px] leading-6 text-muted">
               {subtitleLines.map((line, i) => (
                 <span key={i}>
                   {i > 0 && <br />}
@@ -884,12 +922,20 @@ export function OrbitHero({
                 </span>
               ))}
             </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-              <button type="button" onClick={onPrimaryCta} className="btn-primary !h-11 !px-5 !text-[13.5px]">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={onPrimaryCta}
+                className="btn-primary !h-11 !px-5 !text-[13.5px]"
+              >
                 <span>{primaryCta}</span>
                 <ArrowSvg d="M1.5 6h9M7 2.5L10.5 6 7 9.5" />
               </button>
-              <button type="button" onClick={onSecondaryCta} className="btn-secondary !h-11 !pl-3 !pr-4 !text-[13.5px]">
+              <button
+                type="button"
+                onClick={onSecondaryCta}
+                className="btn-secondary !h-11 !pl-3 !pr-4 !text-[13.5px]"
+              >
                 <i>
                   <ArrowSvg d="M6 2.5v7M3 6.5L6 9.5l3-3" />
                 </i>
@@ -898,8 +944,8 @@ export function OrbitHero({
             </div>
           </div>
 
-          {/* 移动端居中 3D 环绕画廊舞台（等比微缩居中，完整保留 3D 旋转玻璃卡环） */}
-          <div className="relative mx-auto my-3 h-[286px] w-full overflow-hidden">
+          {/* 移动端居中无边框黑白艺术人像 + 3D 花体环绕卡环 */}
+          <div className="relative mx-auto my-2 h-[290px] w-full overflow-hidden">
             <div
               className="pointer-events-none absolute left-1/2 top-1/2 h-[540px] w-[780px] -translate-x-1/2 -translate-y-1/2"
               style={{ transform: "scale(0.54)", transformOrigin: "center center" }}
@@ -910,13 +956,19 @@ export function OrbitHero({
               >
                 <div className="world">
                   <div
-                    className="portrait-pedestal"
-                    style={{ left: "215px", top: "48px", width: "350px", height: "440px" }}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={portraitUrl} alt={portraitAlt} fetchPriority="high" decoding="async" />
-                  </div>
-                  <div className="ringwrap" style={{ left: "390px", top: "252px" }}>
+                    className="head-aura"
+                    style={{ left: "160px", top: "40px", width: "460px", height: "460px" }}
+                  />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="man"
+                    style={{ left: "30px", top: "14px", width: "720px", height: "537px" }}
+                    src={headImageUrl}
+                    alt={headImageAlt}
+                    fetchPriority="high"
+                    decoding="async"
+                  />
+                  <div className="ringwrap" style={{ left: "390px", top: "248px" }}>
                     <div className="orb">
                       <div className="spin" ref={mobileSpinRef} />
                     </div>
@@ -926,7 +978,6 @@ export function OrbitHero({
             </div>
           </div>
 
-          {/* 移动端双浮卡 + 底部信息 */}
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-subtle bg-card/90 p-3.5 shadow-card backdrop-blur-xl">
               <div className="mb-2 flex items-center gap-2">
@@ -992,37 +1043,43 @@ export function OrbitHero({
         <div className="oh-stage-wrap">
           <div className="oh-stage-scaler">
             <div className="oh-stage">
-              {/* 顶部三段导航 */}
-              <div className="abs oh-brand in-nav">
-                {brandSlot ?? (
-                  <span className="font-serif text-[22px] font-semibold tracking-tight text-ink">
-                    {brand}
-                    <sup className="ml-0.5 text-[11px] text-accent">°</sup>
-                  </span>
+              {/* 顶部三栏 Grid 导航：严格防重叠 */}
+              <header className="oh-topbar in-nav">
+                <div className="oh-brand">
+                  {brandSlot ?? (
+                    <span className="font-script text-[26px] tracking-wide text-ink">
+                      {brand}
+                    </span>
+                  )}
+                </div>
+
+                {navItems.length > 0 ? (
+                  <nav className="oh-menu" aria-label="快速导航">
+                    {navItems.map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={item.onClick}
+                        className={item.active ? "on" : undefined}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </nav>
+                ) : (
+                  <div />
                 )}
-              </div>
 
-              {navItems.length > 0 && (
-                <nav className="abs oh-menu in-nav" aria-label="快速导航">
-                  {navItems.map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={item.onClick}
-                      className={item.active ? "on" : undefined}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </nav>
-              )}
+                <div className="oh-right-header">{rightHeaderSlot}</div>
+              </header>
 
-              <div className="abs oh-right-header in-nav">{rightHeaderSlot}</div>
-
-              {/* 居中大标题与双行动按钮 */}
+              {/* 居中花体大标题与双行动按钮 */}
               <p className="abs oh-eyebrow in-nav">{eyebrow}</p>
               <h1 className="abs h1">
-                <span className="l1">{titleLine1}</span>
+                <span className="l1">
+                  {titleLine1}
+                  <span className="l1-dot">.</span>
+                </span>
                 <span className="l2">{titleLine2}</span>
               </h1>
               <p className="abs sub">
@@ -1063,18 +1120,18 @@ export function OrbitHero({
                 <path className="pulse r" d="M1216 550C1214 606 1176 648 1016 664" />
               </svg>
 
-              {/* 中心 3D 环绕卡片与肖像拱门 */}
+              {/* 中心无边框黑白雕塑感人像 + 3D 花体环绕卡环 */}
               <div className="abs scene">
                 <div className="world">
-                  <div className="portrait-pedestal">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={portraitUrl}
-                      alt={portraitAlt}
-                      fetchPriority="high"
-                      decoding="async"
-                    />
-                  </div>
+                  <div className="head-aura" aria-hidden />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="man"
+                    src={headImageUrl}
+                    alt={headImageAlt}
+                    fetchPriority="high"
+                    decoding="async"
+                  />
                   <div className="ringwrap">
                     <div className="orb">
                       <div className="spin" ref={desktopSpinRef} />
@@ -1096,8 +1153,14 @@ export function OrbitHero({
                     <b />
                     <b />
                   </span>
+                  {leftCardStatus && (
+                    <span className="status-chip">
+                      <span className="status-dot" />
+                      {leftCardStatus}
+                    </span>
+                  )}
                   <h4>{leftCardTitle}</h4>
-                  <p style={{ left: 24, top: 102, right: 20 }}>{leftCardSubtitle}</p>
+                  <p style={{ left: 24, top: 100, right: 20 }}>{leftCardSubtitle}</p>
                   {leftCardStats.length > 0 && (
                     <div className="mini-stats">
                       {leftCardStats.slice(0, 3).map((s) => (

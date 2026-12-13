@@ -70,12 +70,12 @@ const SOCIAL_ICON: Record<
 };
 
 const ORBIT_COLLECTIONS: OrbitCardItem[] = [
-  { title: "Essays", subtitle: "慢读随笔 · 深度思考", accentClass: "ic-g" },
-  { title: "Fragments", subtitle: "灵感闪念 · 只言片语", accentClass: "ic-p" },
-  { title: "Frames", subtitle: "35mm 光影 · 胶片暗房", accentClass: "ic-o" },
-  { title: "Bookshelf", subtitle: "微信读书 · 藏书笔记", accentClass: "ic-b" },
-  { title: "Vinyl", subtitle: "私藏黑胶 · 访客歌单", accentClass: "ic-k" },
-  { title: "Studio", subtitle: "访客广场 · 自由创作", accentClass: "ic-t" },
+  { kicker: "01 · ESSAYS", scriptWord: "Essays" },
+  { kicker: "02 · NOTES", scriptWord: "Fragments" },
+  { kicker: "03 · FILM", scriptWord: "Frames" },
+  { kicker: "04 · SHELF", scriptWord: "Library" },
+  { kicker: "05 · AUDIO", scriptWord: "Vinyl" },
+  { kicker: "06 · SPACE", scriptWord: "Studio" },
 ];
 
 export function HeroColophon({
@@ -102,7 +102,6 @@ export function HeroColophon({
     }
   }, [galleryRef, lenis]);
 
-  // 快捷循环切换当前明/暗模式下的色板，方便在扉页直接体验全部 6 套主题
   const cyclePalette = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
       if (theme === "dark") {
@@ -127,12 +126,11 @@ export function HeroColophon({
       }
       if (covers.length >= 6) break;
     }
-    if (covers.length === 0) {
-      if (profile.hero_backdrop_url) covers.push(profile.hero_backdrop_url);
-      if (profile.portrait_url) covers.push(profile.portrait_url);
+    if (covers.length === 0 && profile.hero_backdrop_url) {
+      covers.push(profile.hero_backdrop_url);
     }
     return covers;
-  }, [entries, profile.hero_backdrop_url, profile.portrait_url]);
+  }, [entries, profile.hero_backdrop_url]);
 
   const rightCardAvatars = useMemo(() => {
     const list: string[] = [];
@@ -188,11 +186,12 @@ export function HeroColophon({
         onPrimaryCta={onEnterCommunity}
         secondaryCta="推开数字门厅"
         onSecondaryCta={scrollToPortal}
-        portraitUrl={profile.portrait_url}
-        portraitAlt={`${profile.name} 的视觉肖像`}
+        headImageUrl="/images/orbit-head.webp"
+        headImageAlt={`${profile.name} 艺术人像`}
         orbitCards={ORBIT_COLLECTIONS}
         tileImages={tileImages}
         navItems={navItems}
+        leftCardStatus={profile.status.label}
         leftCardTitle="数字花园脉搏"
         leftCardSubtitle="持续生长的随笔、书架与黑胶"
         leftCardStats={stats}
@@ -214,7 +213,7 @@ export function HeroColophon({
                   fontFamily:
                     'var(--font-script), "Snell Roundhand", "Apple Chancery", cursive',
                 }}
-                className="font-script text-[21px] leading-none tracking-[0.03em] text-ink"
+                className="font-script text-[22px] leading-none tracking-[0.03em] text-ink"
               >
                 {profile.name}
               </div>
@@ -226,9 +225,6 @@ export function HeroColophon({
         }
         rightHeaderSlot={
           <>
-            <div className="hidden xl:block">
-              <StatusPill label={profile.status.label} detail={profile.status.detail} />
-            </div>
             <HeroReaderPassButton onClick={onOpenReaderPass} />
             <button
               type="button"
@@ -336,29 +332,5 @@ function HeroReaderPassButton({ onClick }: { onClick: () => void }) {
         </>
       )}
     </motion.button>
-  );
-}
-
-function StatusPill({ label, detail }: { label: string; detail: string }) {
-  return (
-    <div className="liquid-glass-surface flex items-center gap-2 rounded-full py-2 pl-3 pr-3.5">
-      <span className="relative flex size-2.5 shrink-0 items-center justify-center">
-        <motion.span
-          className="absolute inset-0 rounded-full bg-emerald-500/50"
-          animate={{ scale: [1, 2.4], opacity: [0.6, 0] }}
-          transition={{ duration: 2.4, repeat: Infinity, ease: "easeOut" }}
-        />
-        <motion.span
-          className="relative size-2 rounded-full bg-emerald-500"
-          animate={{ opacity: [0.65, 1, 0.65] }}
-          transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
-        />
-      </span>
-      <span className="text-[12.5px]">
-        <span className="font-medium">{label}</span>
-        <span className="mx-1.5 text-muted">·</span>
-        <span className="text-muted">{detail}</span>
-      </span>
-    </div>
   );
 }
