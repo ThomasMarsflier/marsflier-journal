@@ -431,7 +431,13 @@ export function DailyLuminaireShowcase({
         <p className="font-mono text-[10.5px] uppercase tracking-[0.34em] text-muted">
           {todayLabel} · CREATOR STUDIO
         </p>
-        <h2 className="mt-3 font-display text-[clamp(2.2rem,5vw,3.6rem)] font-bold tracking-[-0.025em] text-ink">
+        <h2
+          className={
+            hasChineseChars(heading)
+              ? "font-xingkai mt-3 text-[clamp(2.4rem,5.4vw,4rem)] font-bold tracking-[0.06em] text-ink"
+              : "font-display mt-3 text-[clamp(2.2rem,5vw,3.6rem)] font-bold tracking-[-0.025em] text-ink"
+          }
+        >
           {heading}
         </h2>
         <p className="mt-3 max-w-md text-[14px] leading-relaxed text-muted">
@@ -657,7 +663,11 @@ export function DailyLuminaireShowcase({
 
         <div className="mt-2 inline-flex items-center gap-2.5">
           <h2
-            className="font-display text-[clamp(2rem,4.5vw,3.4rem)] font-bold leading-[1.06] tracking-[-0.025em] transition-colors duration-500"
+            className={
+              hasChineseChars(heading)
+                ? "font-xingkai text-[clamp(2.35rem,5.2vw,3.9rem)] font-bold leading-[1.08] tracking-[0.06em] transition-colors duration-500"
+                : "font-display text-[clamp(2rem,4.5vw,3.4rem)] font-bold leading-[1.06] tracking-[-0.025em] transition-colors duration-500"
+            }
             style={{
               color: topIsDark ? "#111216" : "#FAF8F4",
               textShadow: topIsDark
