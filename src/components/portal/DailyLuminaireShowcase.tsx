@@ -558,7 +558,7 @@ export function DailyLuminaireShowcase({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.92, y: -18 }}
               transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-              className="luminaire-3d-card relative h-[52vh] max-h-[560px] w-auto aspect-[3/4] sm:h-[60vh] md:h-[64vh]"
+              className="luminaire-3d-card relative h-[52vh] max-h-[580px] w-fit max-w-[84vw] sm:h-[60vh] md:h-[64vh]"
             >
               {/* 立体纵深柔影 */}
               <div
@@ -567,14 +567,14 @@ export function DailyLuminaireShowcase({
                 style={{ transform: "translateZ(-60px)" }}
               />
 
-              {/* 无边框竖屏写真主体 */}
-              <div className="relative size-full overflow-hidden rounded-[20px] shadow-[0_42px_96px_-20px_rgba(0,0,0,0.78),0_0_0_1px_rgba(255,255,255,0.12)]">
+              {/* 无边框竖屏写真主体（按原图真实比例完整展示，永不截断） */}
+              <div className="relative h-full w-fit overflow-hidden rounded-[20px] shadow-[0_42px_96px_-20px_rgba(0,0,0,0.78),0_0_0_1px_rgba(255,255,255,0.12)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={current.photo_url}
                   alt={current.name}
                   decoding="async"
-                  className="size-full object-cover object-center"
+                  className="block h-full w-auto max-w-[84vw] object-contain"
                 />
                 {/* 随 3D 转动掠过画面的柔和镜面流光 */}
                 <div
