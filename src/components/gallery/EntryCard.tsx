@@ -151,6 +151,15 @@ function EssayCardBody({ entry, issueNumber }: { entry: EssayEntry; issueNumber?
 /* ---------------- 2. 闪念金句卡（支持任意比例 + 可选封面图） ---------------- */
 function ThoughtCardBody({ entry }: { entry: ThoughtEntry }) {
   const aspectCls = getAspectClass(entry.aspect_ratio, "1:1");
+  const displayBody =
+    entry.excerpt?.trim() ||
+    entry.content?.trim() ||
+    entry.title?.trim() ||
+    "";
+  const showTitle =
+    Boolean(entry.title?.trim()) &&
+    entry.title.trim() !== "无题" &&
+    !displayBody.startsWith(entry.title.trim());
 
   if (entry.cover_url) {
     return (
@@ -182,9 +191,16 @@ function ThoughtCardBody({ entry }: { entry: ThoughtEntry }) {
           </span>
         </div>
 
-        <p className="relative my-auto py-3 font-serif text-[18px] leading-[1.75] tracking-wide sm:text-[19px]">
-          {entry.excerpt}
-        </p>
+        <div className="relative my-auto py-3">
+          {showTitle && (
+            <h3 className="mb-1.5 font-serif text-[14px] font-semibold tracking-wide text-white/80">
+              {entry.title}
+            </h3>
+          )}
+          <p className="line-clamp-5 font-serif text-[18px] leading-[1.75] tracking-wide text-[#F6F4EF] sm:text-[19px]">
+            {displayBody}
+          </p>
+        </div>
 
         <div className="relative flex items-center justify-between border-t border-white/20 pt-3 font-mono text-[11px] text-white/70">
           <span className="truncate">{entry.tags[0] ? `#${entry.tags[0]}` : "随想"}</span>
@@ -215,9 +231,19 @@ function ThoughtCardBody({ entry }: { entry: ThoughtEntry }) {
         </span>
       </div>
 
-      <p className="my-auto py-3 font-serif text-[18px] leading-[1.8] tracking-wide text-ink sm:text-[20px]">
-        {entry.excerpt}
-      </p>
+      <div className="my-auto py-3">
+        {showTitle && (
+          <h3 className="mb-1.5 font-serif text-[14px] font-semibold tracking-wide text-muted">
+            {entry.title}
+          </h3>
+        )}
+        <p
+          className="line-clamp-5 font-serif text-[18px] leading-[1.8] tracking-wide text-ink sm:text-[20px]"
+          style={{ color: "var(--text-primary)" }}
+        >
+          {displayBody}
+        </p>
+      </div>
 
       <div className="flex items-center justify-between border-t border-subtle pt-3.5 font-mono text-[11px] text-muted">
         <span className="truncate">{entry.tags[0] ? `#${entry.tags[0]}` : "随想"}</span>
