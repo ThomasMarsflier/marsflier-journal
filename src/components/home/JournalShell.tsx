@@ -189,11 +189,18 @@ export function JournalShell({
       <main>
         <HeroColophon
           profile={profile}
+          entries={entries}
           stats={stats}
           galleryRef={portalRef}
           onOpenReaderPass={() => setReaderOpen(true)}
           onEnterCommunity={() => {
             setFilter("community");
+            window.requestAnimationFrame(() => {
+              galleryRef.current?.scrollIntoView({ behavior: "smooth" });
+            });
+          }}
+          onJumpSection={(targetFilter) => {
+            setFilter(targetFilter);
             window.requestAnimationFrame(() => {
               galleryRef.current?.scrollIntoView({ behavior: "smooth" });
             });

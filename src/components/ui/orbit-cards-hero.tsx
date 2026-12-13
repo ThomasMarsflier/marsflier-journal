@@ -1,0 +1,1206 @@
+"use client";
+
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+
+export interface OrbitCardItem {
+  title: string;
+  subtitle: string;
+  accentClass: "ic-g" | "ic-p" | "ic-o" | "ic-b" | "ic-k" | "ic-t";
+  bgImage?: string;
+}
+
+export interface OrbitNavItem {
+  label: string;
+  active?: boolean;
+  onClick?: () => void;
+}
+
+export interface OrbitHeroProps {
+  brand: string;
+  brandSlot?: ReactNode;
+  navItems?: OrbitNavItem[];
+  rightHeaderSlot?: ReactNode;
+  eyebrow?: string;
+  titleLine1: string;
+  titleLine2: string;
+  /** Use "\n" for a line break. */
+  subtitle: string;
+  primaryCta: string;
+  onPrimaryCta?: () => void;
+  secondaryCta: string;
+  onSecondaryCta?: () => void;
+  portraitUrl: string;
+  portraitAlt?: string;
+  orbitCards?: OrbitCardItem[];
+  tileImages?: string[];
+  leftCardTitle: string;
+  leftCardSubtitle: string;
+  leftCardStats?: { label: string; value: number }[];
+  rightCardTitle: string;
+  rightCardSubtitle: string;
+  rightCardAvatars?: string[];
+  onRightCardClick?: () => void;
+  badgeText?: string;
+  bottomLeftSlot?: ReactNode;
+  bottomRightTitle?: string;
+  bottomRightSubtitle?: string;
+  onScrollDown?: () => void;
+  /** Seconds for one full turn of the card ring. */
+  ringSeconds?: number;
+  className?: string;
+}
+
+const ORBIT_CSS = `
+:where(.oh *){box-sizing:border-box}
+.oh{
+  position:relative;
+  width:100%;
+  min-height:100svh;
+  overflow:hidden;
+  background:var(--bg-canvas);
+  color:var(--text-primary);
+  isolation:isolate;
+}
+.oh-ambient{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  z-index:0;
+  background:
+    radial-gradient(62% 48% at 50% 66%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 72%),
+    radial-gradient(44% 38% at 18% 36%, color-mix(in srgb, var(--accent-2) 10%, transparent) 0%, transparent 70%),
+    radial-gradient(44% 38% at 84% 38%, color-mix(in srgb, var(--accent-3) 10%, transparent) 0%, transparent 70%);
+}
+.oh-stage-wrap{
+  position:relative;
+  z-index:1;
+  width:100%;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height:100svh;
+}
+.oh-stage-scaler{
+  position:relative;
+  width:calc(1440px * var(--oh-s, 1));
+  height:calc(960px * var(--oh-s, 1));
+  flex-shrink:0;
+}
+.oh .oh-stage{
+  position:absolute;
+  left:0;
+  top:0;
+  width:1440px;
+  height:960px;
+  transform:scale(var(--oh-s, 1));
+  transform-origin:0 0;
+  color:var(--text-primary);
+  -webkit-font-smoothing:antialiased;
+  line-height:normal;
+  letter-spacing:normal;
+  text-align:left;
+}
+.oh .abs{position:absolute}
+
+/* top header */
+.oh .oh-brand{
+  left:64px;
+  top:24px;
+  z-index:20;
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.oh .oh-menu{
+  left:50%;
+  top:26px;
+  transform:translateX(-50%);
+  z-index:20;
+  height:40px;
+  border-radius:9999px;
+  background:var(--bg-glass);
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+  box-shadow:inset 0 0 0 1px var(--border-subtle), 0 8px 24px -14px rgba(0,0,0,.22);
+  display:flex;
+  align-items:center;
+  padding:0 5px;
+  gap:2px;
+}
+.oh .oh-menu button{
+  height:30px;
+  padding:0 16px;
+  border-radius:9999px;
+  font-size:13px;
+  font-weight:500;
+  color:var(--text-secondary);
+  letter-spacing:0.01em;
+  transition:background .25s ease, color .25s ease, box-shadow .25s ease;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.oh .oh-menu button:hover{
+  color:var(--text-primary);
+  background:color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+.oh .oh-menu button.on{
+  background:var(--bg-card);
+  color:var(--text-primary);
+  box-shadow:inset 0 0 0 1px var(--border-subtle), 0 4px 12px -4px rgba(0,0,0,.16);
+}
+.oh .oh-right-header{
+  right:64px;
+  top:24px;
+  z-index:20;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+
+/* headline */
+.oh .oh-eyebrow{
+  left:0;
+  right:0;
+  top:98px;
+  text-align:center;
+  font-family:var(--font-mono), ui-monospace, monospace;
+  font-size:11px;
+  letter-spacing:0.32em;
+  text-transform:uppercase;
+  color:var(--text-secondary);
+  z-index:10;
+}
+.oh .h1{
+  left:0;
+  right:0;
+  top:126px;
+  text-align:center;
+  color:var(--text-primary);
+  z-index:10;
+}
+.oh .h1 .l1{
+  display:block;
+  font-family:var(--font-serif), Georgia, serif;
+  font-weight:600;
+  font-size:88px;
+  line-height:1.04;
+  letter-spacing:-0.04em;
+}
+.oh .h1 .l2{
+  display:block;
+  margin-top:4px;
+  font-family:var(--font-serif), Georgia, serif;
+  font-style:italic;
+  font-weight:400;
+  font-size:52px;
+  line-height:1.18;
+  letter-spacing:-0.01em;
+  color:color-mix(in srgb, var(--text-primary) 86%, var(--accent) 14%);
+}
+.oh .sub{
+  left:0;
+  right:0;
+  top:308px;
+  text-align:center;
+  font-size:15.5px;
+  line-height:24px;
+  color:var(--text-secondary);
+  letter-spacing:0.01em;
+  z-index:10;
+}
+.oh .cta-row{
+  left:0;
+  right:0;
+  top:378px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:14px;
+  z-index:15;
+}
+.oh .btn-primary{
+  height:48px;
+  padding:0 26px;
+  border-radius:9999px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  font-size:14.5px;
+  font-weight:500;
+  letter-spacing:0.01em;
+  cursor:pointer;
+  background:#1D2E4A;
+  color:#F6F7F4;
+  border:1px solid #1D2E4A;
+  box-shadow:0 14px 32px -12px rgba(29,46,74,.55);
+  transition:transform .25s ease, box-shadow .25s ease, filter .25s ease;
+}
+.oh .btn-primary:hover{
+  transform:translateY(-2px);
+  box-shadow:0 18px 38px -12px rgba(29,46,74,.68);
+}
+.dark .oh .btn-primary{
+  background:var(--accent);
+  color:#11100E;
+  border-color:color-mix(in srgb, var(--accent) 80%, #fff 20%);
+  box-shadow:0 14px 34px -10px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.dark .oh .btn-primary:hover{
+  filter:brightness(1.08);
+}
+.oh .btn-primary svg,
+.oh .btn-secondary svg{
+  width:14px;
+  height:14px;
+  transition:transform .3s cubic-bezier(.3,1.4,.5,1);
+}
+.oh .btn-primary:hover svg{transform:translateX(3px)}
+.oh .btn-secondary{
+  height:48px;
+  padding:0 22px 0 14px;
+  border-radius:9999px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  font-size:14.5px;
+  font-weight:500;
+  cursor:pointer;
+  background:var(--bg-card);
+  color:var(--text-primary);
+  box-shadow:inset 0 0 0 1px var(--border-subtle), 0 8px 22px -12px rgba(0,0,0,.22);
+  transition:transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+}
+.oh .btn-secondary:hover{
+  transform:translateY(-2px);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--border-subtle)), 0 12px 26px -12px rgba(0,0,0,.28);
+}
+.oh .btn-secondary i{
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  background:var(--text-primary);
+  color:var(--bg-canvas);
+  display:grid;
+  place-items:center;
+}
+.oh .btn-secondary:hover svg{transform:translateY(2px)}
+
+/* centre: the portrait in its 3D orbit of curved glass cards */
+.oh .scene{
+  left:0;
+  top:0;
+  width:1440px;
+  height:960px;
+  perspective:1980px;
+  perspective-origin:907px 730px;
+  pointer-events:none;
+}
+.oh .world{position:absolute;inset:0;transform-style:preserve-3d}
+.oh .portrait-pedestal{
+  position:absolute;
+  left:545px;
+  top:470px;
+  width:350px;
+  height:470px;
+  transform:translateZ(0);
+  border-radius:175px 175px 28px 28px;
+  overflow:hidden;
+  background:var(--bg-card);
+  box-shadow:
+    0 0 0 1px var(--border-subtle),
+    0 28px 70px -20px rgba(0,0,0,.42),
+    0 0 60px -16px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.oh .portrait-pedestal img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 22%;
+  display:block;
+}
+.oh .portrait-pedestal::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:
+    linear-gradient(to top, var(--bg-canvas) 0%, color-mix(in srgb, var(--bg-canvas) 45%, transparent) 16%, transparent 42%),
+    radial-gradient(ellipse at 50% 35%, transparent 55%, rgba(0,0,0,.22) 100%);
+  pointer-events:none;
+}
+.oh .ringwrap{position:absolute;left:729px;top:675px;width:0;height:0;transform-style:preserve-3d}
+.oh .orb{position:absolute;left:0;top:0;transform-style:preserve-3d;transform:rotateX(15.7deg) rotateZ(-2.8deg)}
+.oh .spin,.oh .pnl{position:absolute;left:0;top:0;transform-style:preserve-3d}
+.oh .path{
+  position:absolute;
+  border-radius:50%;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 18%, transparent);
+  clip-path:inset(0 0 50% 0);
+}
+.oh .st{position:absolute;overflow:hidden;transition:opacity .5s}
+.oh .pn{position:absolute;left:0;top:0;border-radius:14px;overflow:hidden}
+.oh .pn.glass{
+  background:linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--bg-card) 94%, var(--text-primary) 6%),
+    var(--bg-card) 48%,
+    color-mix(in srgb, var(--bg-card) 86%, var(--accent) 14%)
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 14%, transparent),
+    inset 0 -14px 24px rgba(0,0,0,.06);
+}
+.dark .oh .pn.glass{
+  background:linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--bg-card) 92%, #fff 8%),
+    var(--bg-card) 52%,
+    color-mix(in srgb, var(--bg-card) 82%, var(--accent) 18%)
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, rgba(255,255,255,.14)),
+    inset 0 -14px 26px rgba(0,0,0,.35);
+}
+.oh .pn.tile{
+  background-color:var(--bg-card);
+  background-position:center;
+  background-size:cover;
+  background-repeat:no-repeat;
+  box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--bg-card) 75%, #fff 25%);
+}
+.dark .oh .pn.tile{
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 32%, rgba(255,255,255,.22));
+}
+.oh .pn.drk{
+  background:var(--clash-gradient);
+  opacity:0.88;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent);
+}
+.oh .pn .ct{position:absolute;inset:0;transition:opacity .35s}
+.oh .bk .pn .ct{opacity:0}
+.oh .bk .pn,
+.oh .bk .pn.tile,
+.oh .bk .pn.drk{
+  background:color-mix(in srgb, var(--bg-card) 86%, var(--text-primary) 14%) !important;
+  box-shadow:inset 0 0 0 1px var(--border-subtle) !important;
+}
+.oh .pn i{
+  position:absolute;
+  left:18px;
+  top:50%;
+  width:28px;
+  height:28px;
+  margin-top:-14px;
+  border-radius:9px;
+  display:grid;
+  place-items:center;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55);
+}
+.oh .pn i svg{width:13px;height:13px}
+.oh .pn b{
+  position:absolute;
+  left:56px;
+  font-size:18px;
+  font-weight:600;
+  letter-spacing:-0.02em;
+  color:var(--text-primary);
+  line-height:20px;
+}
+.oh .pn small{
+  position:absolute;
+  left:56px;
+  font-size:10.5px;
+  color:var(--text-secondary);
+  letter-spacing:0.01em;
+  white-space:nowrap;
+}
+.oh .ic-g{background:linear-gradient(150deg,#b7f488,#59b847)}
+.oh .ic-p{background:linear-gradient(150deg,#d2c3ff,#8a6ef3)}
+.oh .ic-o{background:linear-gradient(150deg,#ffc594,#ea5b1c)}
+.oh .ic-b{background:linear-gradient(150deg,#9ec5ff,#3b78e7)}
+.oh .ic-k{background:linear-gradient(150deg,#ffb8cc,#d63354)}
+.oh .ic-t{background:linear-gradient(150deg,#98f0dd,#2fa895)}
+
+/* connector pulse lines */
+.oh .lines{left:0;top:0;width:1440px;height:960px;pointer-events:none;overflow:visible}
+.oh .lines path{
+  fill:none;
+  stroke:color-mix(in srgb, var(--text-primary) 22%, transparent);
+  stroke-width:1.15;
+}
+.oh .lines .pulse{
+  stroke:var(--accent);
+  stroke-width:1.7;
+  stroke-linecap:round;
+  stroke-dasharray:28 600;
+  animation:oh-pulse 5.5s cubic-bezier(.45,0,.3,1) 2.2s infinite both;
+}
+.oh .lines .pulse.r{animation-delay:4s}
+
+/* floating tilted cards */
+.oh .card{
+  position:absolute;
+  border-radius:24px;
+  background:var(--bg-card);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 45%, transparent),
+    0 0 0 1px var(--border-subtle),
+    var(--card-shadow);
+  z-index:12;
+}
+.dark .oh .card{
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--accent) 22%, rgba(255,255,255,.08)),
+    0 0 0 1px var(--border-subtle),
+    0 24px 48px -18px rgba(0,0,0,.72);
+}
+.oh .cardL{left:92px;top:258px;width:214px;height:208px;transform:rotate(-6deg)}
+.oh .cardR{left:1132px;top:356px;width:204px;height:196px;transform:rotate(8deg);border-radius:22px;cursor:pointer;transition:box-shadow .25s ease}
+.oh .cardR:hover{
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--accent) 35%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--border-subtle)),
+    var(--card-shadow-hover);
+}
+.oh .cardL .wave{
+  position:absolute;
+  left:24px;
+  top:24px;
+  width:36px;
+  height:36px;
+  border-radius:50%;
+  background:color-mix(in srgb, var(--accent) 14%, var(--bg-canvas));
+  border:1px solid var(--border-subtle);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:2.5px;
+}
+.oh .wave b{width:2px;border-radius:2px;background:var(--accent);animation:oh-eq 1.2s ease-in-out infinite}
+.oh .wave b:nth-child(1){height:5px;animation-delay:-.2s}
+.oh .wave b:nth-child(2){height:11px;animation-delay:-.5s}
+.oh .wave b:nth-child(3){height:16px;animation-delay:-.1s}
+.oh .wave b:nth-child(4){height:11px;animation-delay:-.7s}
+.oh .wave b:nth-child(5){height:5px;animation-delay:-.35s}
+.oh .card h4{
+  position:absolute;
+  font-size:16.5px;
+  line-height:22px;
+  font-weight:600;
+  letter-spacing:-0.015em;
+  color:var(--text-primary);
+}
+.oh .card p{
+  position:absolute;
+  font-size:12.5px;
+  line-height:18px;
+  color:var(--text-secondary);
+}
+.oh .cardL h4{left:24px;top:74px;right:20px}
+.oh .cardL .mini-stats{
+  position:absolute;
+  left:24px;
+  right:20px;
+  bottom:22px;
+  display:flex;
+  gap:14px;
+  padding-top:10px;
+  border-top:1px solid var(--border-subtle);
+}
+.oh .cardR h4{left:24px;top:76px;right:20px}
+.oh .cardR p{left:24px;top:126px;right:20px}
+.oh .stack{position:absolute;left:24px;top:24px;display:flex}
+.oh .stack i{
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  background:var(--bg-canvas) center/cover;
+  box-shadow:0 0 0 2px var(--bg-card);
+  margin-right:-8px;
+}
+.oh .stack i.plus{
+  background:var(--accent);
+  display:grid;
+  place-items:center;
+  font-style:normal;
+  font-size:16px;
+  font-weight:500;
+  color:#11100E;
+  box-shadow:0 4px 12px -4px rgba(0,0,0,.22), 0 0 0 2px var(--bg-card);
+}
+
+/* rotating circular badge */
+.oh .badge{left:1268px;top:156px;width:96px;height:96px;z-index:10}
+.oh .badge .orb{width:96px;height:96px;animation:oh-spin 22s linear infinite}
+.oh .badge text{
+  font-family:var(--font-mono), ui-monospace, monospace;
+  font-size:8.2px;
+  font-weight:600;
+  letter-spacing:.18em;
+  fill:var(--text-secondary);
+}
+.oh .badge .star{position:absolute;left:33px;top:33px;width:30px;height:30px}
+
+/* corners */
+.oh .corner-bl{left:64px;bottom:34px;z-index:20;max-width:360px}
+.oh .tl-line{display:block;width:30px;height:2px;background:var(--accent);border-radius:1px;margin-bottom:12px}
+.oh .corner-br{right:64px;bottom:34px;z-index:20;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.oh .br-star{width:22px;height:24px}
+.oh .br-line{display:block;width:28px;height:2px;background:var(--accent);border-radius:1px}
+.oh .calm{font-size:14.5px;line-height:20px;color:var(--text-secondary);letter-spacing:0.01em}
+
+/* motion */
+@keyframes oh-rise{from{opacity:0;translate:0 18px;filter:blur(10px)}to{opacity:1;translate:0 0;filter:blur(0)}}
+@keyframes oh-drop{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
+@keyframes oh-head{from{opacity:0;transform:translateY(56px) scale(.96);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+@keyframes oh-popL{from{opacity:0;transform:rotate(-16deg) translate(-30px,20px) scale(.86);filter:blur(8px)}to{opacity:1;transform:rotate(-6deg);filter:none}}
+@keyframes oh-popR{from{opacity:0;transform:rotate(18deg) translate(30px,20px) scale(.86);filter:blur(8px)}to{opacity:1;transform:rotate(8deg);filter:none}}
+@keyframes oh-floatA{0%,100%{translate:0 0;rotate:0deg}50%{translate:0 -9px;rotate:-1.2deg}}
+@keyframes oh-floatB{0%,100%{translate:0 0;rotate:0deg}50%{translate:0 -8px;rotate:1.4deg}}
+@keyframes oh-draw{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+@keyframes oh-pulse{0%{stroke-dashoffset:26;opacity:0}8%{opacity:1}55%{opacity:1}70%,100%{stroke-dashoffset:-330;opacity:0}}
+@keyframes oh-spin{to{transform:rotate(360deg)}}
+@keyframes oh-twinkle{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(.78) rotate(45deg)}}
+@keyframes oh-eq{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.45)}}
+@keyframes oh-pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes oh-ringin{from{transform:translateY(50px) scale(.76)}to{transform:none}}
+@keyframes oh-facein{from{opacity:0}to{opacity:1}}
+
+.oh .in-nav{animation:oh-drop .75s cubic-bezier(.2,.8,.2,1) .08s both}
+.oh .h1 .l1{animation:oh-rise .95s cubic-bezier(.2,.8,.2,1) .2s both}
+.oh .h1 .l2{animation:oh-rise .95s cubic-bezier(.2,.8,.2,1) .34s both}
+.oh .sub{animation:oh-rise .85s cubic-bezier(.2,.8,.2,1) .5s both}
+.oh .cta-row{animation:oh-rise .8s cubic-bezier(.2,.8,.2,1) .64s both}
+.oh .portrait-pedestal{animation:oh-head 1.3s cubic-bezier(.2,.8,.2,1) .38s both}
+.oh .ringwrap{animation:oh-ringin 1.6s cubic-bezier(.2,.8,.2,1) .55s both}
+.oh .st,.oh .path{animation:oh-facein 1.1s ease .75s both}
+.oh .cardL{animation:oh-popL 1s cubic-bezier(.2,1.25,.35,1) .9s both}
+.oh .cardR{animation:oh-popR 1s cubic-bezier(.2,1.25,.35,1) 1.05s both}
+.oh .cardL .float{animation:oh-floatA 6s ease-in-out 2s infinite}
+.oh .cardR .float{animation:oh-floatB 6.8s ease-in-out 2.4s infinite}
+.oh .float{position:absolute;inset:0;border-radius:inherit}
+.oh .lines .base{stroke-dasharray:var(--len);animation:oh-draw 1.2s cubic-bezier(.5,0,.2,1) 1.3s both}
+.oh .badge{animation:oh-pop .9s cubic-bezier(.2,1.3,.4,1) .9s both}
+.oh .badge .star,.oh .br-star{animation:oh-twinkle 4s ease-in-out 1.8s infinite}
+.oh .corner{animation:oh-rise .95s cubic-bezier(.2,.8,.2,1) 1.1s both}
+
+@media (prefers-reduced-motion: reduce){
+  .oh *, .oh *::before{animation:none !important}
+  .oh .lines .pulse{display:none}
+}
+`;
+
+const SPARK_SVG =
+  '<svg viewBox="0 0 12 12"><path d="M6 1.2L7.3 4.7L10.8 6L7.3 7.3L6 10.8L4.7 7.3L1.2 6L4.7 4.7Z" fill="#fff"/></svg>';
+
+type PanelSpec =
+  | { phi: number; arc: number; y: number; h: number; kind: "card"; cardIdx: number }
+  | { phi: number; arc: number; y: number; h: number; kind: "tile"; tileIdx: number; pos?: string }
+  | { phi: number; arc: number; y: number; h: number; kind: "drk" | "glass" };
+
+const PANEL_LAYOUT: PanelSpec[] = [
+  { phi: -18.1, arc: 33.5, y: -34.3, h: 84.2, kind: "card", cardIdx: 0 },
+  { phi: -4.9, arc: 29.2, y: 102, h: 74.5, kind: "card", cardIdx: 1 },
+  { phi: 47.3, arc: 38.9, y: 43.6, h: 74.1, kind: "card", cardIdx: 2 },
+  { phi: -41.5, arc: 29.6, y: 86.4, h: 89.7, kind: "tile", tileIdx: 0 },
+  { phi: 44.3, arc: 29, y: 157.6, h: 75.6, kind: "tile", tileIdx: 1, pos: "50% 35%" },
+  { phi: -103.8, arc: 24, y: -30, h: 92, kind: "card", cardIdx: 3 },
+  { phi: 112.6, arc: 20.8, y: -22, h: 90, kind: "drk" },
+  { phi: -105.2, arc: 21, y: 90.9, h: 73, kind: "tile", tileIdx: 2 },
+  { phi: -127.3, arc: 16, y: 72.5, h: 78, kind: "glass" },
+  { phi: 115.5, arc: 25, y: 120, h: 70, kind: "card", cardIdx: 4 },
+  { phi: 150, arc: 22, y: -30, h: 92, kind: "card", cardIdx: 5 },
+  { phi: 178, arc: 26, y: 70, h: 84, kind: "tile", tileIdx: 3 },
+  { phi: -150, arc: 22, y: -25, h: 100, kind: "glass" },
+  { phi: -175, arc: 18, y: 150, h: 50, kind: "glass" },
+];
+
+const DEFAULT_CARDS: OrbitCardItem[] = [
+  { title: "Essays", subtitle: "慢读随笔 · 深度思考", accentClass: "ic-g" },
+  { title: "Fragments", subtitle: "灵感闪念 · 只言片语", accentClass: "ic-p" },
+  { title: "Frames", subtitle: "35mm 光影 · 胶片暗房", accentClass: "ic-o" },
+  { title: "Bookshelf", subtitle: "微信读书 · 藏书笔记", accentClass: "ic-b" },
+  { title: "Vinyl", subtitle: "私藏黑胶 · 访客歌单", accentClass: "ic-k" },
+  { title: "Studio", subtitle: "访客广场 · 自由创作", accentClass: "ic-t" },
+];
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function buildPanelInnerHtml(
+  spec: PanelSpec,
+  widthStr: string,
+  cards: OrbitCardItem[],
+  tiles: string[],
+): string {
+  if (spec.kind === "card") {
+    const card = cards[spec.cardIdx % cards.length] ?? DEFAULT_CARDS[0];
+    return (
+      `<div class="pn glass" style="width:${widthStr}px;height:${spec.h}px">` +
+      `<div class="ct">` +
+      `<i class="${card.accentClass}">${SPARK_SVG}</i>` +
+      `<b style="top:${spec.h / 2 - 20}px">${escapeHtml(card.title)}</b>` +
+      `<small style="top:${spec.h / 2 + 5}px">${escapeHtml(card.subtitle)}</small>` +
+      `</div></div>`
+    );
+  }
+  if (spec.kind === "tile") {
+    const src = tiles[spec.tileIdx % Math.max(1, tiles.length)];
+    if (src) {
+      const safeSrc = src.replace(/["'()\\]/g, "");
+      const pos = spec.pos ?? "50% 42%";
+      return `<div class="pn tile" style="width:${widthStr}px;height:${spec.h}px;background-image:url('${safeSrc}');background-position:${pos}"></div>`;
+    }
+    return `<div class="pn glass" style="width:${widthStr}px;height:${spec.h}px"></div>`;
+  }
+  return `<div class="pn ${spec.kind}" style="width:${widthStr}px;height:${spec.h}px"></div>`;
+}
+
+function ArrowSvg({ d }: { d: string }) {
+  return (
+    <svg
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+export function OrbitHero({
+  brand,
+  brandSlot,
+  navItems = [],
+  rightHeaderSlot,
+  eyebrow = "NO.01 — DIGITAL GARDEN — 2026",
+  titleLine1,
+  titleLine2,
+  subtitle,
+  primaryCta,
+  onPrimaryCta,
+  secondaryCta,
+  onSecondaryCta,
+  portraitUrl,
+  portraitAlt = "Portrait",
+  orbitCards,
+  tileImages = [],
+  leftCardTitle,
+  leftCardSubtitle,
+  leftCardStats = [],
+  rightCardTitle,
+  rightCardSubtitle,
+  rightCardAvatars = [],
+  onRightCardClick,
+  badgeText = "MARSFLIER DIGITAL GARDEN • SLOW READING •",
+  bottomLeftSlot,
+  bottomRightTitle = "Less noise.",
+  bottomRightSubtitle = "More clarity.",
+  onScrollDown,
+  ringSeconds = 46,
+  className,
+}: OrbitHeroProps) {
+  const rootRef = useRef<HTMLElement>(null);
+  const desktopSpinRef = useRef<HTMLDivElement>(null);
+  const mobileSpinRef = useRef<HTMLDivElement>(null);
+  const [isCompact, setIsCompact] = useState(false);
+
+  const cards = useMemo(
+    () => (orbitCards && orbitCards.length > 0 ? orbitCards : DEFAULT_CARDS),
+    [orbitCards],
+  );
+  const resolvedTiles = useMemo(
+    () => (tileImages.length > 0 ? tileImages : [portraitUrl]),
+    [tileImages, portraitUrl],
+  );
+
+  // Track viewport width for desktop stage scaling vs mobile responsive layout
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth || window.innerWidth;
+      const h = window.innerHeight || 960;
+      const compact = w < 900;
+      setIsCompact(compact);
+      if (!compact) {
+        // Fit comfortably within both width and viewport height so Page 1 feels crisp on 13"~27" screens
+        const scaleByWidth = w / 1440;
+        const scaleByHeight = Math.max(0.72, Math.min(1.06, h / 940));
+        const s = Math.min(scaleByWidth, scaleByHeight);
+        el.style.setProperty("--oh-s", String(Number(s.toFixed(4))));
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    window.addEventListener("resize", update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
+  // Build and animate the 3D cylindrical curved panel ring (runs on whichever stage is mounted)
+  useEffect(() => {
+    const spin = isCompact ? mobileSpinRef.current : desktopSpinRef.current;
+    if (!spin) return;
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const R = 339;
+    const MAXSTEP = 3.4;
+    const SPEED = 360 / ringSeconds;
+
+    spin.innerHTML = "";
+    const parent = spin.parentElement;
+    parent?.querySelector(".path")?.remove();
+
+    const path = document.createElement("div");
+    path.className = "path";
+    path.style.cssText = `width:${2 * (R + 3)}px;height:${2 * (R + 3)}px;left:${-(R + 3)}px;top:${-(R + 3)}px;transform:translateY(-52px) rotateX(90deg)`;
+    parent?.insertBefore(path, spin);
+
+    const panels = PANEL_LAYOUT.map((spec) => {
+      const n = Math.ceil(spec.arc / MAXSTEP);
+      const d = spec.arc / n;
+      const rad = Math.PI / 180;
+      const W = R * spec.arc * rad;
+      const slice = W / n;
+      const chord = 2 * R * Math.sin((d * rad) / 2) + 1.2;
+      const el = document.createElement("div");
+      el.className = "pnl";
+      const innerHtml = buildPanelInnerHtml(spec, W.toFixed(1), cards, resolvedTiles);
+      let html = "";
+      for (let i = 0; i < n; i++) {
+        const a = spec.phi - spec.arc / 2 + d * (i + 0.5);
+        html +=
+          `<div class="st" style="width:${chord.toFixed(2)}px;height:${spec.h}px;left:${(-chord / 2).toFixed(2)}px;top:${spec.y - spec.h / 2}px;transform:rotateY(${a.toFixed(3)}deg) translateZ(${(R * Math.cos((d * rad) / 2)).toFixed(2)}px)">` +
+          `<div style="position:absolute;top:0;left:${(-(i * slice) - (chord - slice) / 2).toFixed(2)}px">${innerHtml}</div>` +
+          `</div>`;
+      }
+      el.innerHTML = html;
+      spin.appendChild(el);
+      return { el, phi: spec.phi, back: null as boolean | null };
+    });
+
+    const place = (a: number) => {
+      spin.style.transform = `rotateY(${a.toFixed(2)}deg)`;
+      for (const p of panels) {
+        const b = Math.cos(((p.phi + a) * Math.PI) / 180) < 0.02;
+        if (b !== p.back) {
+          p.back = b;
+          p.el.classList.toggle("bk", b);
+        }
+      }
+    };
+
+    place(0);
+    if (prefersReduced) {
+      return () => {
+        path.remove();
+      };
+    }
+
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      place(((now - t0) / 1000) * SPEED);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      path.remove();
+    };
+  }, [isCompact, ringSeconds, cards, resolvedTiles]);
+
+  const subtitleLines = subtitle.split("\n");
+  const rightSubtitleLines = rightCardSubtitle.split("\n");
+
+  return (
+    <section
+      ref={rootRef}
+      id="colophon"
+      aria-label="个人扉页"
+      className={`oh ${className ?? ""}`}
+    >
+      <style>{ORBIT_CSS}</style>
+      <div aria-hidden className="oh-ambient" />
+
+      {isCompact ? (
+        /* ---------------- 移动端 / 小屏平板专属响应式舞台 ---------------- */
+        <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-xl flex-col justify-between px-5 pb-7 pt-5">
+          {/* 顶栏 */}
+          <header className="in-nav flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              {brandSlot ?? (
+                <span className="font-serif text-lg font-semibold tracking-tight text-ink">
+                  {brand}
+                  <sup className="ml-0.5 text-[10px] text-accent">°</sup>
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">{rightHeaderSlot}</div>
+          </header>
+
+          {/* 主标题 + 双按钮 */}
+          <div className="mt-6 text-center">
+            <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-muted">
+              {eyebrow}
+            </p>
+            <h1 className="mt-3 font-serif text-[clamp(2.6rem,11vw,3.8rem)] font-semibold leading-[1.06] tracking-tight text-ink">
+              {titleLine1}
+              <span className="mt-1 block font-serif text-[clamp(1.25rem,5vw,1.75rem)] font-normal italic text-ink/85">
+                {titleLine2}
+              </span>
+            </h1>
+            <p className="mx-auto mt-3.5 max-w-md text-[13.5px] leading-6 text-muted">
+              {subtitleLines.map((line, i) => (
+                <span key={i}>
+                  {i > 0 && <br />}
+                  {line}
+                </span>
+              ))}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <button type="button" onClick={onPrimaryCta} className="btn-primary !h-11 !px-5 !text-[13.5px]">
+                <span>{primaryCta}</span>
+                <ArrowSvg d="M1.5 6h9M7 2.5L10.5 6 7 9.5" />
+              </button>
+              <button type="button" onClick={onSecondaryCta} className="btn-secondary !h-11 !pl-3 !pr-4 !text-[13.5px]">
+                <i>
+                  <ArrowSvg d="M6 2.5v7M3 6.5L6 9.5l3-3" />
+                </i>
+                <span>{secondaryCta}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 移动端居中 3D 环绕画廊舞台（等比微缩居中，完整保留 3D 旋转玻璃卡环） */}
+          <div className="relative mx-auto my-3 h-[286px] w-full overflow-hidden">
+            <div
+              className="pointer-events-none absolute left-1/2 top-1/2 h-[540px] w-[780px] -translate-x-1/2 -translate-y-1/2"
+              style={{ transform: "scale(0.54)", transformOrigin: "center center" }}
+            >
+              <div
+                className="relative h-full w-full"
+                style={{ perspective: "1800px", perspectiveOrigin: "50% 48%" }}
+              >
+                <div className="world">
+                  <div
+                    className="portrait-pedestal"
+                    style={{ left: "215px", top: "48px", width: "350px", height: "440px" }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={portraitUrl} alt={portraitAlt} fetchPriority="high" decoding="async" />
+                  </div>
+                  <div className="ringwrap" style={{ left: "390px", top: "252px" }}>
+                    <div className="orb">
+                      <div className="spin" ref={mobileSpinRef} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 移动端双浮卡 + 底部信息 */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-subtle bg-card/90 p-3.5 shadow-card backdrop-blur-xl">
+              <div className="mb-2 flex items-center gap-2">
+                <span className="inline-flex size-6 items-center justify-center gap-[2px] rounded-full border border-subtle bg-accent/12">
+                  <b className="h-2 w-[1.5px] rounded-full bg-accent" />
+                  <b className="h-3.5 w-[1.5px] rounded-full bg-accent" />
+                  <b className="h-2.5 w-[1.5px] rounded-full bg-accent" />
+                </span>
+                <span className="text-[12px] font-semibold text-ink">{leftCardTitle}</span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2 pt-1">
+                {leftCardStats.slice(0, 3).map((s) => (
+                  <div key={s.label} className="min-w-0">
+                    <div className="font-mono text-base font-semibold tabular-nums text-ink">
+                      {String(s.value).padStart(2, "0")}
+                    </div>
+                    <div className="truncate text-[10px] text-muted">{s.label}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onRightCardClick ?? onPrimaryCta}
+              className="rounded-2xl border border-subtle bg-card/90 p-3.5 text-left shadow-card backdrop-blur-xl transition-colors hover:border-accent/50"
+            >
+              <div className="mb-2 flex items-center">
+                {rightCardAvatars.slice(0, 2).map((src, idx) => (
+                  <span
+                    key={idx}
+                    className="-mr-1.5 inline-block size-6 rounded-full bg-cover bg-center ring-2 ring-card"
+                    style={{ backgroundImage: `url(${src})` }}
+                  />
+                ))}
+                <span className="grid size-6 place-items-center rounded-full bg-accent text-xs font-semibold text-[#11100E] ring-2 ring-card">
+                  +
+                </span>
+              </div>
+              <div className="text-[12.5px] font-semibold text-ink">{rightCardTitle}</div>
+              <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-4 text-muted">
+                {rightCardSubtitle.replace(/\n/g, " ")}
+              </div>
+            </button>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between gap-2 pt-1">
+            <div>{bottomLeftSlot}</div>
+            {onScrollDown && (
+              <button
+                type="button"
+                onClick={onScrollDown}
+                className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-glass px-3 py-1.5 text-[11px] text-muted backdrop-blur-xl transition-colors hover:text-ink"
+              >
+                <span>推开数字门厅</span>
+                <ArrowSvg d="M6 2.5v7M3 6.5L6 9.5l3-3" />
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* ---------------- 桌面端 1440×960 剧场级 3D 环绕舞台 ---------------- */
+        <div className="oh-stage-wrap">
+          <div className="oh-stage-scaler">
+            <div className="oh-stage">
+              {/* 顶部三段导航 */}
+              <div className="abs oh-brand in-nav">
+                {brandSlot ?? (
+                  <span className="font-serif text-[22px] font-semibold tracking-tight text-ink">
+                    {brand}
+                    <sup className="ml-0.5 text-[11px] text-accent">°</sup>
+                  </span>
+                )}
+              </div>
+
+              {navItems.length > 0 && (
+                <nav className="abs oh-menu in-nav" aria-label="快速导航">
+                  {navItems.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={item.onClick}
+                      className={item.active ? "on" : undefined}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </nav>
+              )}
+
+              <div className="abs oh-right-header in-nav">{rightHeaderSlot}</div>
+
+              {/* 居中大标题与双行动按钮 */}
+              <p className="abs oh-eyebrow in-nav">{eyebrow}</p>
+              <h1 className="abs h1">
+                <span className="l1">{titleLine1}</span>
+                <span className="l2">{titleLine2}</span>
+              </h1>
+              <p className="abs sub">
+                {subtitleLines.map((line, i) => (
+                  <span key={i}>
+                    {i > 0 && <br />}
+                    {line}
+                  </span>
+                ))}
+              </p>
+
+              <div className="abs cta-row">
+                <button type="button" onClick={onPrimaryCta} className="btn-primary">
+                  <span>{primaryCta}</span>
+                  <ArrowSvg d="M1.5 6h9M7 2.5L10.5 6 7 9.5" />
+                </button>
+                <button type="button" onClick={onSecondaryCta} className="btn-secondary">
+                  <i>
+                    <ArrowSvg d="M6 2.5v7M3 6.5L6 9.5l3-3" />
+                  </i>
+                  <span>{secondaryCta}</span>
+                </button>
+              </div>
+
+              {/* 脉冲光缆连接线 */}
+              <svg className="abs lines" viewBox="0 0 1440 960" aria-hidden>
+                <path
+                  className="base"
+                  style={{ "--len": "240" } as CSSProperties}
+                  d="M219 462C219 532 262 606 420 620"
+                />
+                <path
+                  className="base"
+                  style={{ "--len": "230" } as CSSProperties}
+                  d="M1216 550C1214 606 1176 648 1016 664"
+                />
+                <path className="pulse" d="M219 462C219 532 262 606 420 620" />
+                <path className="pulse r" d="M1216 550C1214 606 1176 648 1016 664" />
+              </svg>
+
+              {/* 中心 3D 环绕卡片与肖像拱门 */}
+              <div className="abs scene">
+                <div className="world">
+                  <div className="portrait-pedestal">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={portraitUrl}
+                      alt={portraitAlt}
+                      fetchPriority="high"
+                      decoding="async"
+                    />
+                  </div>
+                  <div className="ringwrap">
+                    <div className="orb">
+                      <div className="spin" ref={desktopSpinRef} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 左悬浮倾斜卡片：实时脉搏与花园统计 */}
+              <div className="card cardL">
+                <div
+                  className="float card"
+                  style={{ position: "absolute", inset: 0, boxShadow: "none", background: "transparent" }}
+                >
+                  <span className="wave" aria-hidden>
+                    <b />
+                    <b />
+                    <b />
+                    <b />
+                    <b />
+                  </span>
+                  <h4>{leftCardTitle}</h4>
+                  <p style={{ left: 24, top: 102, right: 20 }}>{leftCardSubtitle}</p>
+                  {leftCardStats.length > 0 && (
+                    <div className="mini-stats">
+                      {leftCardStats.slice(0, 3).map((s) => (
+                        <div key={s.label}>
+                          <div className="font-mono text-[17px] font-semibold leading-none tabular-nums text-ink">
+                            {String(s.value).padStart(2, "0")}
+                          </div>
+                          <div className="mt-1 text-[10px] text-muted">{s.label}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 右悬浮倾斜卡片：访客创作广场入口 */}
+              <button
+                type="button"
+                onClick={onRightCardClick ?? onPrimaryCta}
+                className="card cardR text-left"
+              >
+                <div
+                  className="float card"
+                  style={{ position: "absolute", inset: 0, boxShadow: "none", background: "transparent" }}
+                >
+                  <span className="stack" aria-hidden>
+                    {rightCardAvatars.slice(0, 3).map((src, idx) => (
+                      <i key={idx} style={{ backgroundImage: `url(${src})` }} />
+                    ))}
+                    <i className="plus">+</i>
+                  </span>
+                  <h4>{rightCardTitle}</h4>
+                  <p>
+                    {rightSubtitleLines.map((line, i) => (
+                      <span key={i}>
+                        {i > 0 && <br />}
+                        {line}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+              </button>
+
+              {/* 右上旋转环形徽章 + 闪烁四角星 */}
+              <div className="abs badge" aria-hidden>
+                <svg className="orb" viewBox="0 0 96 96">
+                  <defs>
+                    <path
+                      id="oh-circ"
+                      d="M48 48m-38 0a38 38 0 1 1 76 0a38 38 0 1 1 -76 0"
+                    />
+                  </defs>
+                  <text>
+                    <textPath href="#oh-circ" startOffset="0" textLength="232">
+                      {badgeText}
+                    </textPath>
+                  </text>
+                </svg>
+                <svg className="star" viewBox="-15 -15 30 30">
+                  <path
+                    d="M0-15C1-4 3-1.6 13 0C3 1.6 1 4 0 15C-1 4-3 1.6-13 0C-3-1.6-1-4 0-15Z"
+                    fill="var(--accent)"
+                  />
+                </svg>
+              </div>
+
+              {/* 左下角：社交与订阅 */}
+              <div className="abs corner-bl corner">
+                <span className="tl-line" />
+                {bottomLeftSlot}
+              </div>
+
+              {/* 右下角：四角星 + 格言 + 下滑入口 */}
+              <div className="abs corner-br corner">
+                <svg className="br-star" viewBox="-11 -12 22 24" aria-hidden>
+                  <path
+                    d="M0-12C.8-3.2 2.4-1.2 10 0C2.4 1.2.8 3.2 0 12C-.8 3.2-2.4 1.2-10 0C-2.4-1.2-.8-3.2 0-12Z"
+                    fill="var(--accent)"
+                  />
+                </svg>
+                <span className="br-line" />
+                <p className="calm">
+                  {bottomRightTitle}
+                  <br />
+                  {bottomRightSubtitle}
+                </p>
+                {onScrollDown && (
+                  <button
+                    type="button"
+                    onClick={onScrollDown}
+                    className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-subtle bg-glass px-3.5 py-1.5 text-[11.5px] text-muted backdrop-blur-xl transition-colors hover:border-accent/50 hover:text-ink"
+                  >
+                    <span>向下滑动，推开数字门厅</span>
+                    <ArrowSvg d="M6 2.5v7M3 6.5L6 9.5l3-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default OrbitHero;
