@@ -288,6 +288,8 @@ export function DailyLuminaireShowcase({
   );
 
   const [offset, setOffset] = useState(0);
+  const [baseIdx, setBaseIdx] = useState(0);
+  const [todayLabel, setTodayLabel] = useState("");
   const [cycleTick, setCycleTick] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
   const [danmakuOn, setDanmakuOn] = useState(true);
@@ -299,7 +301,15 @@ export function DailyLuminaireShowcase({
   const wheelLockRef = useRef(0);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
-  const baseIdx = useMemo(() => getDailySeedIndex(luminaires.length), [luminaires.length]);
+  // Next.js 16 cacheComponents 下禁止在渲染阶段同步调用 new Date()，移至客户端挂载后计算当日索引与日期
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setBaseIdx(getDailySeedIndex(luminaires.length));
+      setTodayLabel(formatTodayLabel());
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [luminaires.length]);
+
   const activeIndex =
     luminaires.length > 0
       ? ((baseIdx + offset) % luminaires.length + luminaires.length) % luminaires.length
@@ -416,7 +426,6 @@ export function DailyLuminaireShowcase({
   const rawHeading = profile.daily_figure_heading?.trim();
   const heading =
     !rawHeading || rawHeading === "每日人物。" ? "Daily Luminaire." : rawHeading;
-  const todayLabel = formatTodayLabel();
 
   // 未配置任何自定义人物时：访客完全隐藏；创作者看到极简引导入口
   if (!current) {
@@ -429,7 +438,7 @@ export function DailyLuminaireShowcase({
         className="sticky top-0 z-[8] flex h-[100svh] min-h-[560px] w-full flex-col items-center justify-center rounded-t-[28px] bg-canvas px-6 text-center shadow-[0_-24px_80px_rgba(0,0,0,0.35)] sm:rounded-t-[32px]"
       >
         <p className="font-mono text-[10.5px] uppercase tracking-[0.34em] text-muted">
-          {todayLabel} · CREATOR STUDIO
+          {todayLabel ? `${todayLabel} · ` : ""}CREATOR STUDIO
         </p>
         <h2
           className={
@@ -658,7 +667,8 @@ export function DailyLuminaireShowcase({
             color: topIsDark ? "rgba(17,18,22,0.7)" : "rgba(250,248,244,0.72)",
           }}
         >
-          {todayLabel} · {isPortrait ? "3D PORTRAIT STAGE" : "TRACKPAD SWIPE TO EXPLORE"}
+          {todayLabel ? `${todayLabel} · ` : ""}
+          {isPortrait ? "3D PORTRAIT STAGE" : "TRACKPAD SWIPE TO EXPLORE"}
         </p>
 
         <div className="mt-2 inline-flex items-center gap-2.5">
