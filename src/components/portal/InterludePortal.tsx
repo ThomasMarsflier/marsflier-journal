@@ -78,9 +78,41 @@ export function InterludePortal({
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [isPortalNear, setIsPortalNear] = useState(false);
+  const [isPortalVisible, setIsPortalVisible] = useState(false);
   // 根据当前激活视频上方区域的实时亮度，动态切换花体字色（亮背景深墨 / 暮色象牙白 / 暗夜暖珠光）
   const [headlineTone, setHeadlineTone] = useState<"dark-ink" | "ivory" | "pearl">("pearl");
   const sampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // 视口可见性监听：只有滑动接近第 2 屏时才加载/播放背景视频，离开第 2 屏后自动暂停，显著加快手机端首屏打开速度
+  useEffect(() => {
+    const el = portalRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      const fallback = window.setTimeout(() => {
+        setIsPortalNear(true);
+        setIsPortalVisible(true);
+      }, 0);
+      return () => window.clearTimeout(fallback);
+    }
+    const nearObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setIsPortalNear(true);
+      },
+      { rootMargin: "240px 0px" },
+    );
+    const visibleObserver = new IntersectionObserver(
+      ([entry]) => {
+        setIsPortalVisible(entry.isIntersecting);
+      },
+      { threshold: 0.05 },
+    );
+    nearObserver.observe(el);
+    visibleObserver.observe(el);
+    return () => {
+      nearObserver.disconnect();
+      visibleObserver.disconnect();
+    };
+  }, [portalRef]);
 
   // 根据当前转盘指向的分区决定激活的视频 URL；若未单独配置，平滑回退到默认视频
   const activeVideoUrl: string | null = useMemo(() => {
@@ -97,14 +129,14 @@ export function InterludePortal({
     uniqueVideos,
   ]);
 
-  // 同步所有已挂载视频的自动循环播放与静音状态（仅当前激活视频在非静音时出声）
+  // 同步当前激活视频的播放/暂停与静音状态（离开第 2 屏自动暂停，释放手机 GPU 与解码器）
   useEffect(() => {
     for (const url of uniqueVideos) {
       const el = videoRefs.current[url];
       if (!el) continue;
       const isActive = url === activeVideoUrl;
       el.muted = isMuted || !isActive;
-      if (isPlaying) {
+      if (isPlaying && isPortalVisible && isActive) {
         if (el.paused) {
           el.play().catch(() => {
             /* 忽略浏览器自动播放策略拦截 */
@@ -114,11 +146,11 @@ export function InterludePortal({
         el.pause();
       }
     }
-  }, [activeVideoUrl, isMuted, isPlaying, uniqueVideos]);
+  }, [activeVideoUrl, isMuted, isPlaying, isPortalVisible, uniqueVideos]);
 
-  // 实时采样当前激活视频顶部中央区域亮度，自适应调整上方花体字颜色与光晕
+  // 仅当第 2 屏在视口内时采样视频顶部亮度（节流至 750ms），避免后台空转阻塞手机滑动
   useEffect(() => {
-    if (!activeVideoUrl) return;
+    if (!activeVideoUrl || !isPortalVisible) return;
     if (!sampleCanvasRef.current) {
       const c = document.createElement("canvas");
       c.width = 16;
@@ -161,9 +193,9 @@ export function InterludePortal({
     };
 
     sampleOnce();
-    const timer = window.setInterval(sampleOnce, 320);
+    const timer = window.setInterval(sampleOnce, 750);
     return () => window.clearInterval(timer);
-  }, [activeVideoUrl, isPlaying]);
+  }, [activeVideoUrl, isPlaying, isPortalVisible]);
 
   const portalHeadline = profile.portal_headline?.trim() || "Embrace your own life";
   const headlineStyle =
@@ -235,8 +267,8 @@ export function InterludePortal({
           }`}
         />
 
-        {/* 按需加载当前激活视频（避免同时预加载 7 段 81MB 视频，节省 85% 流量与手机带宽） */}
-        {activeVideoUrl && (
+        {/* 按需加载当前激活视频：接近第 2 屏时才挂载，避免首屏抢占手机带宽 */}
+        {isPortalNear && activeVideoUrl && (
           <video
             key={activeVideoUrl}
             ref={(node) => {

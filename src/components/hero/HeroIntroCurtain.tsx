@@ -25,6 +25,15 @@ export function HeroIntroCurtain({ name, onFinish }: HeroIntroCurtainProps) {
       return;
     }
 
+    // 手机端跳过全屏开场幕布，首帧秒开不等待
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      const instantMobile = window.setTimeout(() => {
+        setVisible(false);
+        onFinish?.();
+      }, 0);
+      return () => window.clearTimeout(instantMobile);
+    }
+
     try {
       if (window.sessionStorage.getItem("marsflier:intro-seen") === "1") {
         const instant = window.setTimeout(() => {

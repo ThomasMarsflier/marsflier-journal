@@ -755,6 +755,7 @@ export function OrbitHero({
   }, []);
 
   useEffect(() => {
+    const rootEl = rootRef.current;
     const spin = isCompact ? mobileSpinRef.current : desktopSpinRef.current;
     if (!spin) return;
 
@@ -763,7 +764,8 @@ export function OrbitHero({
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const R = 352;
-    const MAXSTEP = 3.2;
+    // 移动端增大单切片弧度，直接减少近半 3D DOM 节点，显著提升手机端首屏与滑动帧率
+    const MAXSTEP = isCompact ? 5.6 : 3.2;
     const SPEED = 360 / ringSeconds;
 
     spin.innerHTML = "";
@@ -817,15 +819,49 @@ export function OrbitHero({
     }
 
     let raf = 0;
-    const t0 = performance.now();
+    let running = true;
+    let angle = 0;
+    let lastTime = performance.now();
+
     const tick = (now: number) => {
-      place(((now - t0) / 1000) * SPEED);
+      if (!running) return;
+      const dt = Math.min(0.1, (now - lastTime) / 1000);
+      lastTime = now;
+      angle += dt * SPEED;
+      place(angle);
       raf = requestAnimationFrame(tick);
     };
+
+    const startLoop = () => {
+      if (running) return;
+      running = true;
+      lastTime = performance.now();
+      raf = requestAnimationFrame(tick);
+    };
+
+    const stopLoop = () => {
+      running = false;
+      cancelAnimationFrame(raf);
+    };
+
     raf = requestAnimationFrame(tick);
 
+    // 离开第 1 屏视口后自动暂停 3D 环绕动画，释放手机 CPU/GPU 给第 2、3 屏流畅滑动
+    let observer: IntersectionObserver | null = null;
+    if (rootEl && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) startLoop();
+          else stopLoop();
+        },
+        { threshold: 0.02 },
+      );
+      observer.observe(rootEl);
+    }
+
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
+      observer?.disconnect();
       path.remove();
     };
   }, [isCompact, ringSeconds, cards]);
