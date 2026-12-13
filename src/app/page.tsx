@@ -2,16 +2,48 @@ import { cacheLife, cacheTag } from "next/cache";
 import { Suspense } from "react";
 import { JournalShell } from "@/components/home/JournalShell";
 import { getHomeData } from "@/lib/supabase/queries";
+import type { WeReadOverview } from "@/lib/types";
 import { fetchWeReadOverview } from "@/lib/weread";
+
+const EMPTY_WEREAD: WeReadOverview = {
+  configured: false,
+  mode: "monthly",
+  shelf: {
+    totalPublic: 0,
+    finishedCount: 0,
+    books: [],
+    albums: [],
+  },
+  stats: {
+    totalReadTimeSeconds: 0,
+    readDays: 0,
+    dayAverageSeconds: 0,
+    readStat: [],
+    preferCategory: [],
+    preferTime: [],
+    buckets: [],
+    readLongest: [],
+  },
+};
+
+/** 微信读书接口限时 1.8 秒，超时立即降级，绝不阻塞首页打开 */
+async function fetchWeReadWithTimeout(): Promise<WeReadOverview> {
+  return Promise.race([
+    fetchWeReadOverview("monthly").catch(() => EMPTY_WEREAD),
+    new Promise<WeReadOverview>((resolve) => {
+      setTimeout(() => resolve(EMPTY_WEREAD), 1800);
+    }),
+  ]);
+}
 
 async function getCachedHomePayload() {
   "use cache";
-  cacheLife({ revalidate: 30, stale: 30, expire: 300 });
+  cacheLife({ revalidate: 300, stale: 300, expire: 3600 });
   cacheTag("home-data");
 
   const [{ profile, entries, tracks }, weread] = await Promise.all([
     getHomeData(),
-    fetchWeReadOverview("monthly"),
+    fetchWeReadWithTimeout(),
   ]);
 
   const stats = [
@@ -41,10 +73,17 @@ function HomeFallback() {
   return (
     <div className="grid min-h-dvh place-items-center bg-canvas text-muted">
       <div className="flex flex-col items-center gap-3">
-        <div className="grid size-11 place-items-center rounded-[6px] border-[1.5px] border-accent text-accent">
-          <span className="font-serif text-xl font-bold leading-none">墨</span>
-        </div>
-        <span className="font-mono text-[11px] uppercase tracking-[0.28em]">Loading Ink Journal…</span>
+        <span
+          style={{
+            fontFamily: 'var(--font-script), "Snell Roundhand", "Apple Chancery", cursive',
+          }}
+          className="font-script text-4xl text-ink"
+        >
+          Marsflier<span className="font-serif text-accent">.</span>
+        </span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.28em]">
+          Opening Digital Garden…
+        </span>
       </div>
     </div>
   );

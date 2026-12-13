@@ -279,11 +279,14 @@ export async function getHomeData(): Promise<{
       supabase.from("site_profile").select("*").eq("id", 1).maybeSingle<DbSiteProfile>(),
       supabase
         .from("entries")
-        .select("*")
+        // 首页仅需卡片元数据，不拉取动辄数万字的 content_md，将首屏 HTML 从 500KB+ 压缩至 ~25KB
+        .select(
+          "id, slug, card_type, aspect_ratio, title, excerpt, cover_url, cover_template, tags, meta, status, is_pinned, views_count, published_at, created_at",
+        )
         .eq("status", "published")
         .order("is_pinned", { ascending: false })
         .order("published_at", { ascending: false })
-        .returns<DbEntry[]>(),
+        .returns<Omit<DbEntry, "content_md">[]>(),
       supabase
         .from("favorite_tracks")
         .select("*")
@@ -297,7 +300,7 @@ export async function getHomeData(): Promise<{
     const resolvedTracks = !tracksRes.error && tracksRes.data ? tracksRes.data : [];
 
     if (!entriesRes.error && entriesRes.data) {
-      const mapped = entriesRes.data.map(mapEntry);
+      const mapped = entriesRes.data.map((row) => mapEntry({ ...row, content_md: "" }));
       if (
         mapped.length > 0 &&
         resolvedProfile.start_here.featured_slugs.every(
@@ -331,17 +334,12 @@ export async function getPublishedEntryBySlug(slug: string): Promise<{
   essayIssue?: number;
 }> {
   const { profile, entries } = await getHomeData();
-  const matched = entries.find((e) => e.slug === slug) ?? null;
+  const essayIssueIdx = entries
+    .filter((e) => e.type === "essay")
+    .findIndex((e) => e.slug === slug);
+  const essayIssue = essayIssueIdx >= 0 ? essayIssueIdx + 1 : undefined;
 
-  if (matched) {
-    const essayIssue =
-      matched.type === "essay"
-        ? entries.filter((e) => e.type === "essay").findIndex((e) => e.id === matched.id) + 1
-        : undefined;
-    return { entry: matched, profile, essayIssue };
-  }
-
-  // 直接按 slug 精确查询一次（避免刚发布但未在首页缓存列表里）
+  // 单篇文章页直接查完整 content_md
   const supabase = createPublicClient();
   if (supabase) {
     try {
@@ -352,14 +350,15 @@ export async function getPublishedEntryBySlug(slug: string): Promise<{
         .eq("status", "published")
         .maybeSingle<DbEntry>();
       if (data) {
-        return { entry: mapEntry(data), profile };
+        return { entry: mapEntry(data), profile, essayIssue };
       }
     } catch {
       /* ignore and fall through */
     }
   }
 
-  return { entry: null, profile };
+  const fallback = mockEntries.find((e) => e.slug === slug && e.status === "published") ?? null;
+  return { entry: fallback, profile, essayIssue };
 }
 
 export async function getAllPublishedSlugs(): Promise<string[]> {

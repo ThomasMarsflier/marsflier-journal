@@ -67,10 +67,47 @@ export function ReadingModal({
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [posterOpen, setPosterOpen] = useState(false);
   const [posterQuote, setPosterQuote] = useState("");
+  const [loadedContentMap, setLoadedContentMap] = useState<Record<string, string>>({});
+  const [loadingSlug, setLoadingSlug] = useState<string | null>(null);
+
+  // 首页轻量化不含全文，点击文章时按需瞬时拉取并缓存正文
+  useEffect(() => {
+    if (!entry || !user) return;
+    if (entry.content && entry.content.trim().length > 0) return;
+    if (loadedContentMap[entry.slug] !== undefined) return;
+    let active = true;
+    const slug = entry.slug;
+    const startTimer = window.setTimeout(() => {
+      if (active) setLoadingSlug(slug);
+    }, 0);
+    fetch(`/api/entries/${encodeURIComponent(slug)}`)
+      .then((res) => (res.ok ? res.json() : { content: "" }))
+      .then((data) => {
+        if (!active) return;
+        setLoadedContentMap((prev) => ({ ...prev, [slug]: data?.content ?? "" }));
+        setLoadingSlug((prev) => (prev === slug ? null : prev));
+      })
+      .catch(() => {
+        if (!active) return;
+        setLoadedContentMap((prev) => ({ ...prev, [slug]: "" }));
+        setLoadingSlug((prev) => (prev === slug ? null : prev));
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(startTimer);
+    };
+  }, [entry, user, loadedContentMap]);
+
+  const resolvedContent = entry
+    ? entry.content && entry.content.trim().length > 0
+      ? entry.content
+      : (loadedContentMap[entry.slug] ?? "")
+    : "";
+  const isLoadingContent = Boolean(entry && loadingSlug === entry.slug && !resolvedContent);
 
   const headings = useMemo(
-    () => (entry ? extractMarkdownHeadings(entry.content) : []),
-    [entry],
+    () => (resolvedContent ? extractMarkdownHeadings(resolvedContent) : []),
+    [resolvedContent],
   );
   const related = useMemo(
     () => (entry ? pickRelatedEntries(entry, allEntries, 2) : []),
@@ -312,19 +349,27 @@ export function ReadingModal({
                         setPosterOpen(true);
                       }}
                     >
-                      <MarkdownViewer
-                        content={entry.content}
-                        dropCap={entry.type === "essay"}
-                        allEntries={allEntries}
-                        onSelectEntrySlug={
-                          onSelectEntry
-                            ? (targetSlug) => {
-                                const matched = allEntries.find((e) => e.slug === targetSlug);
-                                if (matched) onSelectEntry(matched);
-                              }
-                            : undefined
-                        }
-                      />
+                      {isLoadingContent ? (
+                        <div className="space-y-3 py-6">
+                          <div className="h-4 w-3/4 animate-pulse rounded bg-ink/10" />
+                          <div className="h-4 w-full animate-pulse rounded bg-ink/10" />
+                          <div className="h-4 w-5/6 animate-pulse rounded bg-ink/10" />
+                        </div>
+                      ) : (
+                        <MarkdownViewer
+                          content={resolvedContent}
+                          dropCap={entry.type === "essay"}
+                          allEntries={allEntries}
+                          onSelectEntrySlug={
+                            onSelectEntry
+                              ? (targetSlug) => {
+                                  const matched = allEntries.find((e) => e.slug === targetSlug);
+                                  if (matched) onSelectEntry(matched);
+                                }
+                              : undefined
+                          }
+                        />
+                      )}
                     </SelectionQuoteBar>
 
                     {/* 精选评论（所有作品开放评论，需创作者在后台审核后精选公开） */}
