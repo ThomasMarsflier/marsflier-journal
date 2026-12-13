@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useScroll, useTransform } from "framer-motion";
-import { ChevronLeft, ChevronRight, MessageSquareText, PenLine } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessageSquareText, PenLine, Plus } from "lucide-react";
 import Link from "next/link";
 import {
   useCallback,
@@ -12,8 +12,7 @@ import {
   type RefObject,
 } from "react";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
-import { resolveEntryCollection } from "@/lib/collections";
-import type { Entry, Profile } from "@/lib/types";
+import type { DailyLuminaireItem, Entry, Profile } from "@/lib/types";
 
 interface DailyLuminaireShowcaseProps {
   sectionRef: RefObject<HTMLElement | null>;
@@ -25,16 +24,18 @@ interface DailyLuminaireShowcaseProps {
 
 type ContrastTone = "light-text" | "dark-text";
 
-interface ContrastState {
+interface ImageMetrics {
   topTone: ContrastTone;
   nameTone: ContrastTone;
   introTone: ContrastTone;
+  isPortrait: boolean;
 }
 
-const DEFAULT_CONTRAST: ContrastState = {
+const DEFAULT_METRICS: ImageMetrics = {
   topTone: "light-text",
   nameTone: "light-text",
   introTone: "light-text",
+  isPortrait: false,
 };
 
 interface WhisperItem {
@@ -45,7 +46,7 @@ interface WhisperItem {
 
 const AUTO_ADVANCE_MS = 10_000;
 
-const DANMAKU_CSS = `
+const SHOWCASE_CSS = `
 @keyframes luminaire-rise {
   0% {
     transform: translate3d(0, 104vh, 0);
@@ -80,9 +81,52 @@ const DANMAKU_CSS = `
   transform-origin: left center;
   animation: luminaire-progress 10s linear forwards;
 }
+
+/* 竖屏照片专属：3D 立体缓慢转动 + 浮空呼吸 + 表面流光 */
+@keyframes luminaire-portrait-3d {
+  0% {
+    transform: rotateY(-15deg) rotateX(3deg) translateY(0px);
+  }
+  25% {
+    transform: rotateY(0deg) rotateX(-2deg) translateY(-10px);
+  }
+  50% {
+    transform: rotateY(15deg) rotateX(2.5deg) translateY(-3px);
+  }
+  75% {
+    transform: rotateY(0deg) rotateX(-2.5deg) translateY(-12px);
+  }
+  100% {
+    transform: rotateY(-15deg) rotateX(3deg) translateY(0px);
+  }
+}
+@keyframes luminaire-sheen {
+  0%, 100% {
+    opacity: 0.14;
+    transform: translateX(-28%) skewX(-18deg);
+  }
+  50% {
+    opacity: 0.34;
+    transform: translateX(36%) skewX(-18deg);
+  }
+}
+.luminaire-3d-stage {
+  perspective: 1650px;
+  perspective-origin: 50% 48%;
+}
+.luminaire-3d-card {
+  transform-style: preserve-3d;
+  will-change: transform;
+  animation: luminaire-portrait-3d 12s ease-in-out infinite;
+}
+.luminaire-3d-sheen {
+  animation: luminaire-sheen 12s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .luminaire-whisper,
-  .luminaire-dot-fill {
+  .luminaire-dot-fill,
+  .luminaire-3d-card,
+  .luminaire-3d-sheen {
     animation: none;
   }
 }
@@ -107,8 +151,22 @@ function formatTodayLabel(): string {
   return `${y}.${m}.${d}`;
 }
 
-function sampleImageContrast(img: HTMLImageElement): ContrastState {
-  if (!img.naturalWidth || !img.naturalHeight) return DEFAULT_CONTRAST;
+function analyzeImage(img: HTMLImageElement): ImageMetrics {
+  const nw = img.naturalWidth;
+  const nh = img.naturalHeight;
+  if (!nw || !nh) return DEFAULT_METRICS;
+  const isPortrait = nh > nw * 1.05;
+
+  // 竖屏模式采用暗化柔焦氛围底图，统一使用高对比象牙白字色
+  if (isPortrait) {
+    return {
+      topTone: "light-text",
+      nameTone: "light-text",
+      introTone: "light-text",
+      isPortrait: true,
+    };
+  }
+
   try {
     const canvas = document.createElement("canvas");
     const W = 24;
@@ -116,7 +174,7 @@ function sampleImageContrast(img: HTMLImageElement): ContrastState {
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return DEFAULT_CONTRAST;
+    if (!ctx) return { ...DEFAULT_METRICS, isPortrait };
     ctx.drawImage(img, 0, 0, W, H);
     const { data } = ctx.getImageData(0, 0, W, H);
 
@@ -142,20 +200,27 @@ function sampleImageContrast(img: HTMLImageElement): ContrastState {
       topTone: topLum > 0.56 ? "dark-text" : "light-text",
       nameTone: nameLum > 0.56 ? "dark-text" : "light-text",
       introTone: introLum > 0.56 ? "dark-text" : "light-text",
+      isPortrait: false,
     };
   } catch {
-    return DEFAULT_CONTRAST;
+    return { ...DEFAULT_METRICS, isPortrait };
   }
 }
 
-/** 从人物档案中提炼精致短句，与访客精选评论一起构成底部上浮弹幕 */
-function buildEditorialWhispers(
-  entry: Entry,
+function buildWhispers(
+  item: DailyLuminaireItem,
   comments: { id: string; author_name: string; body: string }[],
 ): WhisperItem[] {
   const list: WhisperItem[] = [];
 
-  for (const c of comments.slice(0, 6)) {
+  for (const line of item.danmaku ?? []) {
+    const trimmed = line.trim();
+    if (trimmed) {
+      list.push({ id: `d-${item.id}-${list.length}`, text: trimmed });
+    }
+  }
+
+  for (const c of comments.slice(0, 5)) {
     const body = c.body.trim();
     if (body) {
       list.push({
@@ -166,40 +231,26 @@ function buildEditorialWhispers(
     }
   }
 
-  const meta = (entry.meta ?? {}) as Record<string, unknown>;
-  if (typeof meta.quote === "string" && meta.quote.trim()) {
-    list.push({ id: `q-${entry.id}`, text: `“${meta.quote.trim()}”` });
-  }
-  if (typeof meta.role === "string" && meta.role.trim()) {
-    list.push({ id: `r-${entry.id}`, text: meta.role.trim() });
-  }
-  if (typeof meta.era === "string" && meta.era.trim()) {
-    list.push({ id: `e-${entry.id}`, text: meta.era.trim() });
+  if (item.subtitle?.trim()) {
+    list.push({ id: `sub-${item.id}`, text: item.subtitle.trim() });
   }
 
-  // 将人物简介拆分为优雅的短句弹幕
-  const excerptSentences = (entry.excerpt || "")
+  const introParts = (item.intro || "")
     .split(/[。！？!?\n；;]/)
     .map((s) => s.trim())
     .filter((s) => s.length >= 6);
 
-  excerptSentences.slice(0, 4).forEach((s, idx) => {
+  introParts.slice(0, 4).forEach((s, idx) => {
     list.push({
-      id: `ex-${entry.id}-${idx}`,
+      id: `in-${item.id}-${idx}`,
       text: s.length > 32 ? `${s.slice(0, 31)}…` : s,
     });
   });
 
-  for (const tag of entry.tags.slice(0, 4)) {
-    if (tag.trim()) {
-      list.push({ id: `t-${entry.id}-${tag}`, text: `# ${tag.trim()}` });
-    }
-  }
-
   if (list.length === 0) {
     list.push(
-      { id: "fb-1", text: `${entry.title} · Daily Luminaire` },
-      { id: "fb-2", text: "A quiet portrait in the digital garden." },
+      { id: `fb-1-${item.id}`, text: `${item.name} · Daily Luminaire` },
+      { id: `fb-2-${item.id}`, text: "A quiet portrait in the digital garden." },
     );
   }
 
@@ -208,11 +259,10 @@ function buildEditorialWhispers(
 
 /**
  * 全屏沉浸式「Daily Luminaire」独立页面（位于第 1 屏与第 2 屏门厅之间）：
- * - 全屏 100svh sticky 舞台 + 与第 2 屏门厅一致的电影景深退场过渡动画
- * - 支持创作者在后台自由勾选展示哪些人物（未勾选时自动轮播全部名人集）
- * - 每 10 秒自动平滑切换；支持触控板双指左右滑动、手机左右滑动、键盘方向键与圆点切换
- * - 姓名采用无边框大号行楷/花体，顶部英文大标题、姓名区、底部无边框简介区三区独立自适应背景对比度
- * - 精致上浮弹幕从画面下方轻盈升起（融合访客精选留言与人物语录/标签）
+ * - 完全由创作者在后台 /admin/profile 自由上传与编排，不再默认读取画廊名人卡片
+ * - 横屏照片：全幅无边框电影展映，自动按区域采样对比度
+ * - 竖屏照片：自动切换为「3D 立体缓慢转动」悬浮艺术画框 + 同色调柔焦沉浸背景
+ * - 每 10 秒自动轮播，支持触控板左右滑动、手机左右轻扫、精致底部上浮弹幕与同款幕布景深过渡
  */
 export function DailyLuminaireShowcase({
   sectionRef,
@@ -223,27 +273,25 @@ export function DailyLuminaireShowcase({
 }: DailyLuminaireShowcaseProps) {
   const { isAdmin } = useReaderAuth();
 
-  // 根据创作者后台勾选的 daily_figure_slugs 筛选并排序；未勾选时自动取全部带封面的名人集
-  const luminaires = useMemo(() => {
-    const withCover = entries.filter((item) => Boolean(item.cover_url));
-    const configuredSlugs = profile.daily_figure_slugs ?? [];
-    if (configuredSlugs.length > 0) {
-      const bySlug = new Map(withCover.map((e) => [e.slug, e]));
-      const picked = configuredSlugs
-        .map((slug) => bySlug.get(slug))
-        .filter((e): e is Entry => Boolean(e));
-      if (picked.length > 0) return picked;
-    }
-    const figures = withCover.filter((item) => resolveEntryCollection(item) === "figures");
-    if (figures.length > 0) return figures;
-    return withCover.slice(0, 6);
-  }, [entries, profile.daily_figure_slugs]);
+  // 仅读取创作者自由配置的每日人物，绝不默认展示画廊名人卡片
+  const luminaires = useMemo(
+    () =>
+      (profile.daily_luminaires ?? []).filter(
+        (item) => Boolean(item.name?.trim() && item.photo_url?.trim()),
+      ),
+    [profile.daily_luminaires],
+  );
+
+  const entriesBySlug = useMemo(
+    () => new Map(entries.map((e) => [e.slug, e])),
+    [entries],
+  );
 
   const [offset, setOffset] = useState(0);
   const [cycleTick, setCycleTick] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
   const [danmakuOn, setDanmakuOn] = useState(true);
-  const [contrastMap, setContrastMap] = useState<Record<string, ContrastState>>({});
+  const [metricsMap, setMetricsMap] = useState<Record<string, ImageMetrics>>({});
   const [commentsCache, setCommentsCache] = useState<
     Record<string, { id: string; author_name: string; body: string }[]>
   >({});
@@ -263,7 +311,7 @@ export function DailyLuminaireShowcase({
     setCycleTick((t) => t + 1);
   }, []);
 
-  // 绑定下一屏（第 2 屏门厅）从底部升起时的电影景深退场动画（与第 2 屏完全一致）
+  // 绑定下一屏（第 2 屏门厅）从底部升起时的电影景深退场动画
   const { scrollYProgress: exitProgress } = useScroll({
     target: nextSectionRef,
     offset: ["start end", "start start"],
@@ -276,7 +324,6 @@ export function DailyLuminaireShowcase({
   const uiScale = useTransform(exitProgress, [0, 0.45], [1, 0.94]);
   const curtainScrimOpacity = useTransform(exitProgress, [0, 1], [0, 0.65]);
 
-  // 视口可见性监听：仅在当前屏可见时运行 10 秒轮播与拉取弹幕
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
@@ -291,7 +338,7 @@ export function DailyLuminaireShowcase({
     return () => obs.disconnect();
   }, [sectionRef]);
 
-  // 10 秒自动切换一次（每次手动切换或离开视口自动重置计时）
+  // 10 秒自动切换一次
   useEffect(() => {
     if (!isVisible || luminaires.length <= 1) return;
     const timer = window.setInterval(() => {
@@ -301,7 +348,7 @@ export function DailyLuminaireShowcase({
     return () => window.clearInterval(timer);
   }, [isVisible, luminaires.length, cycleTick]);
 
-  // 触控板左右滑动切换人物（原生 wheel 事件，带 650ms 防抖避免一次滑动连跳多张）
+  // 触控板双指左右滑动切换人物
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || luminaires.length <= 1) return;
@@ -309,7 +356,6 @@ export function DailyLuminaireShowcase({
     const onWheel = (e: WheelEvent) => {
       const absX = Math.abs(e.deltaX);
       const absY = Math.abs(e.deltaY);
-      // 仅拦截明显的横向触控板手势，纵向滚轮正常翻页
       if (absX > absY * 1.2 && absX > 20) {
         e.preventDefault();
         const now = Date.now();
@@ -323,10 +369,10 @@ export function DailyLuminaireShowcase({
     return () => el.removeEventListener("wheel", onWheel);
   }, [sectionRef, luminaires.length, stepSlide]);
 
-  // 懒加载当前人物的已审核精选留言用于上浮弹幕
+  // 若该人物关联了站内文章，懒加载精选留言用于弹幕
   useEffect(() => {
-    if (!isVisible || !current) return;
-    const slug = current.slug;
+    if (!isVisible || !current?.link_slug) return;
+    const slug = current.link_slug;
     if (commentsCache[slug] !== undefined) return;
     let active = true;
     fetch(`/api/entries/${encodeURIComponent(slug)}/comments`)
@@ -344,51 +390,75 @@ export function DailyLuminaireShowcase({
     };
   }, [isVisible, current, commentsCache]);
 
-  const handleImageLoad = useCallback((entryId: string, img: HTMLImageElement) => {
-    const sampled = sampleImageContrast(img);
-    setContrastMap((prev) => {
-      const existing = prev[entryId];
+  const handleImageLoad = useCallback((itemId: string, img: HTMLImageElement) => {
+    const analyzed = analyzeImage(img);
+    setMetricsMap((prev) => {
+      const existing = prev[itemId];
       if (
         existing &&
-        existing.topTone === sampled.topTone &&
-        existing.nameTone === sampled.nameTone &&
-        existing.introTone === sampled.introTone
+        existing.isPortrait === analyzed.isPortrait &&
+        existing.topTone === analyzed.topTone &&
+        existing.nameTone === analyzed.nameTone &&
+        existing.introTone === analyzed.introTone
       ) {
         return prev;
       }
-      return { ...prev, [entryId]: sampled };
+      return { ...prev, [itemId]: analyzed };
     });
   }, []);
 
   const whispers = useMemo(() => {
     if (!current) return [];
-    return buildEditorialWhispers(current, commentsCache[current.slug] ?? []);
+    const comments = current.link_slug ? commentsCache[current.link_slug] ?? [] : [];
+    return buildWhispers(current, comments);
   }, [current, commentsCache]);
-
-  if (!current || !current.cover_url) return null;
 
   const rawHeading = profile.daily_figure_heading?.trim();
   const heading =
     !rawHeading || rawHeading === "每日人物。" ? "Daily Luminaire." : rawHeading;
   const todayLabel = formatTodayLabel();
 
-  const meta = (current.meta ?? {}) as Record<string, unknown>;
-  const roleText = typeof meta.role === "string" ? meta.role.trim() : "";
-  const eraText = typeof meta.era === "string" ? meta.era.trim() : "";
-  const subMeta = [roleText, eraText].filter(Boolean).join(" · ");
-  const introText =
-    current.excerpt?.trim() ||
-    (typeof meta.quote === "string" ? meta.quote.trim() : "") ||
-    "点击进入阅读完整人物档案与思想摘记。";
+  // 未配置任何自定义人物时：访客完全隐藏；创作者看到极简引导入口
+  if (!current) {
+    if (!isAdmin) return null;
+    return (
+      <section
+        ref={sectionRef}
+        id="daily-luminaire"
+        aria-label="Daily Luminaire"
+        className="sticky top-0 z-[8] flex h-[100svh] min-h-[560px] w-full flex-col items-center justify-center rounded-t-[28px] bg-canvas px-6 text-center shadow-[0_-24px_80px_rgba(0,0,0,0.35)] sm:rounded-t-[32px]"
+      >
+        <p className="font-mono text-[10.5px] uppercase tracking-[0.34em] text-muted">
+          {todayLabel} · CREATOR STUDIO
+        </p>
+        <h2 className="mt-3 font-display text-[clamp(2.2rem,5vw,3.6rem)] font-bold tracking-[-0.025em] text-ink">
+          {heading}
+        </h2>
+        <p className="mt-3 max-w-md text-[14px] leading-relaxed text-muted">
+          此独立全屏页面不会默认读取画廊名人卡片。前往后台自由上传照片（横图全屏，竖图自动启用 3D 立体旋转）、撰写人物简介与自定义弹幕。
+        </p>
+        <Link
+          href="/admin/profile"
+          className="mt-7 inline-flex items-center gap-2 rounded-full bg-ink px-6 py-2.5 text-[13.5px] font-medium text-canvas transition-transform hover:scale-[1.03]"
+        >
+          <Plus className="size-4" strokeWidth={2} />
+          <span>前往扉页设置添加每日人物</span>
+        </Link>
+      </section>
+    );
+  }
 
-  const isChineseName = hasChineseChars(current.title);
-  const contrast = contrastMap[current.id] ?? DEFAULT_CONTRAST;
-  const topIsDark = contrast.topTone === "dark-text";
-  const nameIsDark = contrast.nameTone === "dark-text";
-  const introIsDark = contrast.introTone === "dark-text";
+  const linkedEntry = current.link_slug ? entriesBySlug.get(current.link_slug) : undefined;
+  const isChineseName = hasChineseChars(current.name);
+  const metrics = metricsMap[current.id] ?? DEFAULT_METRICS;
+  const isPortrait = metrics.isPortrait;
+  const topIsDark = metrics.topTone === "dark-text";
+  const nameIsDark = metrics.nameTone === "dark-text";
+  const introIsDark = metrics.introTone === "dark-text";
 
-  // 4 条优雅错开的右侧垂直弹幕轨道，避免遮挡左下角的行楷/花体大名
-  const lanePositions = ["54%", "66%", "46%", "72%"];
+  const lanePositions = isPortrait
+    ? ["58%", "70%", "62%", "76%"]
+    : ["54%", "66%", "46%", "72%"];
 
   return (
     <section
@@ -412,9 +482,9 @@ export function DailyLuminaireShowcase({
       }}
       className="sticky top-0 z-[8] flex h-[100svh] min-h-[620px] w-full flex-col justify-between overflow-hidden rounded-t-[28px] bg-[#0B0B0F] shadow-[0_-24px_80px_rgba(0,0,0,0.52)] select-none sm:rounded-t-[32px]"
     >
-      <style>{DANMAKU_CSS}</style>
+      <style>{SHOWCASE_CSS}</style>
 
-      {/* 全幅无边框电影写真背景（支持 10s 自动淡入淡出 + 退场景深缩放） */}
+      {/* 背景层：横屏直接全幅电影写真；竖屏则铺开同色调深柔焦氛围底图 + 中央 3D 立体旋转竖屏画框 */}
       <motion.div
         aria-hidden
         style={{ scale: bgScale, opacity: bgOpacity }}
@@ -431,13 +501,20 @@ export function DailyLuminaireShowcase({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={current.cover_url}
-              alt={current.title}
+              src={current.photo_url}
+              alt={current.name}
               crossOrigin="anonymous"
               decoding="async"
               onLoad={(e) => handleImageLoad(current.id, e.currentTarget)}
-              className="size-full object-cover object-[center_20%]"
+              className={
+                isPortrait
+                  ? "size-full scale-110 object-cover object-center opacity-45 blur-[42px] saturate-125"
+                  : "size-full object-cover object-[center_20%]"
+              }
             />
+            {isPortrait && (
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(12,12,18,0.18)_0%,rgba(6,6,10,0.78)_100%)]" />
+            )}
           </motion.div>
         </AnimatePresence>
 
@@ -457,19 +534,63 @@ export function DailyLuminaireShowcase({
           style={{
             background: introIsDark
               ? "linear-gradient(to top, rgba(250,248,244,0.72) 0%, rgba(250,248,244,0.28) 48%, transparent 100%)"
-              : "linear-gradient(to top, rgba(8,8,12,0.78) 0%, rgba(8,8,12,0.28) 54%, transparent 100%)",
+              : "linear-gradient(to top, rgba(8,8,12,0.8) 0%, rgba(8,8,12,0.28) 54%, transparent 100%)",
           }}
         />
       </motion.div>
+
+      {/* 竖屏照片专属：中央 3D 立体缓慢转动悬浮艺术画框（无边框、带立体光影与流光） */}
+      {isPortrait && (
+        <motion.div
+          style={{ opacity: bgOpacity, scale: bgScale }}
+          className="luminaire-3d-stage pointer-events-none absolute inset-0 z-[4] flex items-center justify-center px-6 pb-20 pt-20 sm:pb-16 sm:pt-16"
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`portrait-3d-${current.id}`}
+              initial={{ opacity: 0, scale: 0.9, y: 24 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.92, y: -18 }}
+              transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+              className="luminaire-3d-card relative h-[52vh] max-h-[560px] w-auto aspect-[3/4] sm:h-[60vh] md:h-[64vh]"
+            >
+              {/* 立体纵深柔影 */}
+              <div
+                aria-hidden
+                className="absolute -inset-6 -z-10 rounded-[36px] bg-[radial-gradient(circle_at_50%_50%,color-mix(in_srgb,var(--accent)_28%,rgba(255,255,255,0.12)),transparent_70%)] blur-2xl"
+                style={{ transform: "translateZ(-60px)" }}
+              />
+
+              {/* 无边框竖屏写真主体 */}
+              <div className="relative size-full overflow-hidden rounded-[20px] shadow-[0_42px_96px_-20px_rgba(0,0,0,0.78),0_0_0_1px_rgba(255,255,255,0.12)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={current.photo_url}
+                  alt={current.name}
+                  decoding="async"
+                  className="size-full object-cover object-center"
+                />
+                {/* 随 3D 转动掠过画面的柔和镜面流光 */}
+                <div
+                  aria-hidden
+                  className="luminaire-3d-sheen pointer-events-none absolute inset-y-0 -left-1/2 w-[75%] bg-gradient-to-r from-transparent via-white/30 to-transparent"
+                />
+                {/* 底部极细景深暗角 */}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-white/5" />
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
+      )}
 
       {/* 下一屏升起时的柔和暗幕压深 */}
       <motion.div
         aria-hidden
         style={{ opacity: curtainScrimOpacity }}
-        className="pointer-events-none absolute inset-0 z-[5] bg-[#06060A]"
+        className="pointer-events-none absolute inset-0 z-[6] bg-[#06060A]"
       />
 
-      {/* 精致上浮弹幕层：从页面下方轻盈浮起 */}
+      {/* 精致上浮弹幕层 */}
       {danmakuOn && isVisible && (
         <div
           key={`danmaku-${current.id}`}
@@ -497,7 +618,7 @@ export function DailyLuminaireShowcase({
                   style={{
                     backgroundColor: nameIsDark
                       ? "rgba(255, 255, 255, 0.36)"
-                      : "rgba(12, 12, 16, 0.34)",
+                      : "rgba(12, 12, 16, 0.36)",
                     color: nameIsDark ? "rgba(17,18,22,0.9)" : "rgba(250,248,244,0.92)",
                     textShadow: nameIsDark
                       ? "0 1px 10px rgba(255,255,255,0.5)"
@@ -520,7 +641,7 @@ export function DailyLuminaireShowcase({
         </div>
       )}
 
-      {/* 顶部区域：Apple 风格居中英文大标题（自动对比度） */}
+      {/* 顶部区域：Apple 风格居中英文大标题 */}
       <motion.header
         style={{ opacity: uiOpacity, y: uiY, scale: uiScale }}
         className="relative z-10 flex flex-col items-center px-6 pt-7 text-center sm:pt-10"
@@ -531,7 +652,7 @@ export function DailyLuminaireShowcase({
             color: topIsDark ? "rgba(17,18,22,0.7)" : "rgba(250,248,244,0.72)",
           }}
         >
-          {todayLabel} · TRACKPAD SWIPE TO EXPLORE
+          {todayLabel} · {isPortrait ? "3D PORTRAIT STAGE" : "TRACKPAD SWIPE TO EXPLORE"}
         </p>
 
         <div className="mt-2 inline-flex items-center gap-2.5">
@@ -549,8 +670,8 @@ export function DailyLuminaireShowcase({
           {isAdmin && (
             <Link
               href="/admin/profile"
-              title="自定义每日人物标题与展示名单"
-              aria-label="自定义每日人物标题与展示名单"
+              title="自定义每日人物内容与照片"
+              aria-label="自定义每日人物内容与照片"
               className="grid size-7 place-items-center rounded-full opacity-60 transition-opacity hover:opacity-100"
               style={{ color: topIsDark ? "#111216" : "#FAF8F4" }}
             >
@@ -572,22 +693,24 @@ export function DailyLuminaireShowcase({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            onClick={() => onSelectEntry(current)}
-            role="button"
-            tabIndex={0}
+            onClick={() => {
+              if (linkedEntry) onSelectEntry(linkedEntry);
+            }}
+            role={linkedEntry ? "button" : undefined}
+            tabIndex={linkedEntry ? 0 : undefined}
             onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
+              if (linkedEntry && (e.key === "Enter" || e.key === " ")) {
                 e.preventDefault();
-                onSelectEntry(current);
+                onSelectEntry(linkedEntry);
               }
             }}
-            className="group cursor-pointer"
+            className={linkedEntry ? "group cursor-pointer" : "group"}
           >
             <h3
               className={
                 isChineseName
-                  ? "font-xingkai max-w-[85%] text-[clamp(3.6rem,9.5vw,7.4rem)] font-bold leading-[1.03] tracking-[0.04em] transition-colors duration-500"
-                  : "font-script max-w-[85%] text-[clamp(4rem,10vw,8.2rem)] font-normal leading-[1.02] tracking-[0.02em] transition-colors duration-500"
+                  ? "font-xingkai max-w-[85%] text-[clamp(3.4rem,9vw,7.2rem)] font-bold leading-[1.03] tracking-[0.04em] transition-colors duration-500"
+                  : "font-script max-w-[85%] text-[clamp(3.8rem,9.5vw,8rem)] font-normal leading-[1.02] tracking-[0.02em] transition-colors duration-500"
               }
               style={{
                 color: nameIsDark ? "#111216" : "#FAF8F4",
@@ -596,23 +719,25 @@ export function DailyLuminaireShowcase({
                   : "0 8px 40px rgba(0,0,0,0.62), 0 2px 10px rgba(0,0,0,0.45)",
               }}
             >
-              {current.title}
+              {current.name}
             </h3>
 
             {/* 底部无边框介绍区 */}
             <div className="mt-4 flex flex-col gap-3 sm:mt-5 sm:flex-row sm:items-end sm:justify-between">
               <div className="flex flex-col gap-2.5 sm:max-w-[74%] sm:flex-row sm:items-center sm:gap-4">
-                <span
-                  className="inline-flex w-fit shrink-0 items-center rounded-full px-5 py-2 text-[13px] font-medium tracking-wide transition-transform duration-300 group-hover:scale-[1.04]"
-                  style={{
-                    backgroundColor: introIsDark
-                      ? "rgba(17,18,22,0.9)"
-                      : "rgba(250,248,244,0.94)",
-                    color: introIsDark ? "#FAF8F4" : "#111216",
-                  }}
-                >
-                  Read Story
-                </span>
+                {linkedEntry && (
+                  <span
+                    className="inline-flex w-fit shrink-0 items-center rounded-full px-5 py-2 text-[13px] font-medium tracking-wide transition-transform duration-300 group-hover:scale-[1.04]"
+                    style={{
+                      backgroundColor: introIsDark
+                        ? "rgba(17,18,22,0.9)"
+                        : "rgba(250,248,244,0.94)",
+                      color: introIsDark ? "#FAF8F4" : "#111216",
+                    }}
+                  >
+                    Read Story
+                  </span>
+                )}
 
                 <p
                   className="line-clamp-2 text-[14px] leading-relaxed transition-colors duration-500 sm:text-[15.5px]"
@@ -625,17 +750,17 @@ export function DailyLuminaireShowcase({
                       : "0 2px 20px rgba(0,0,0,0.65)",
                   }}
                 >
-                  {subMeta && (
+                  {current.subtitle?.trim() && (
                     <>
-                      <strong className="font-semibold">{subMeta}</strong>
+                      <strong className="font-semibold">{current.subtitle.trim()}</strong>
                       <span className="mx-2 opacity-65">·</span>
                     </>
                   )}
-                  <span>{introText}</span>
+                  <span>{current.intro}</span>
                 </p>
               </div>
 
-              {/* 右下角：弹幕开关 + 左右切换按钮 + 10 秒轮播进度圆点 */}
+              {/* 右下角：弹幕开关 + 左右切换按钮 */}
               <div
                 className="flex shrink-0 items-center gap-2.5 self-end"
                 onClick={(e) => e.stopPropagation()}
@@ -704,7 +829,7 @@ export function DailyLuminaireShowcase({
                 <button
                   key={item.id}
                   type="button"
-                  aria-label={`切换到 ${item.title}`}
+                  aria-label={`切换到 ${item.name}`}
                   onClick={() => {
                     setOffset(idx - baseIdx);
                     setCycleTick((t) => t + 1);

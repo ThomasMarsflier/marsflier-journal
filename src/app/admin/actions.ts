@@ -207,6 +207,15 @@ export interface SaveProfileInput {
     friend_links?: { name: string; url: string; note?: string }[];
     daily_figure_heading?: string;
     daily_figure_slugs?: string[];
+    daily_luminaires?: {
+      id: string;
+      name: string;
+      photo_url: string;
+      subtitle?: string;
+      intro: string;
+      danmaku?: string[];
+      link_slug?: string;
+    }[];
     portal_headline?: string;
     portal_video_url?: string;
     portal_section_videos?: Partial<Record<string, string>>;

@@ -109,6 +109,16 @@ export interface UseToolItem {
   note: string;
 }
 
+export interface DailyLuminaireItem {
+  id: string;
+  name: string;
+  photo_url: string;
+  subtitle?: string;
+  intro: string;
+  danmaku?: string[];
+  link_slug?: string;
+}
+
 export interface Profile {
   name: string;
   name_en: string;
@@ -128,6 +138,7 @@ export interface Profile {
   friend_links?: FriendLink[];
   daily_figure_heading?: string;
   daily_figure_slugs?: string[];
+  daily_luminaires?: DailyLuminaireItem[];
   portal_headline?: string;
   portal_video_url?: string;
   portal_section_videos?: Partial<Record<GalleryFilter, string>>;
@@ -259,6 +270,7 @@ export interface DbSiteProfile {
     friend_links?: FriendLink[];
     daily_figure_heading?: string;
     daily_figure_slugs?: string[];
+    daily_luminaires?: DailyLuminaireItem[];
     portal_headline?: string;
     portal_video_url?: string;
     portal_section_videos?: Partial<Record<GalleryFilter, string>>;

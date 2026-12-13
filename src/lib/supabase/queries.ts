@@ -118,6 +118,14 @@ function mapProfile(row: DbSiteProfile): Profile {
     daily_figure_slugs: Array.isArray(startHere.daily_figure_slugs)
       ? startHere.daily_figure_slugs.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
       : undefined,
+    daily_luminaires: Array.isArray(startHere.daily_luminaires)
+      ? startHere.daily_luminaires
+          .filter((item) => item && typeof item.photo_url === "string" && item.photo_url.trim())
+          .map((item) => ({
+            ...item,
+            photo_url: proxifyPublicMediaUrl(item.photo_url) || item.photo_url,
+          }))
+      : [],
     portal_headline: startHere.portal_headline?.trim() || mockProfile.portal_headline,
     portal_video_url: startHere.portal_video_url?.trim() || mockProfile.portal_video_url,
     portal_section_videos: {

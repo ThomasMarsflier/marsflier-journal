@@ -1,10 +1,27 @@
 "use client";
 
-import { Check, Film, Loader2, RotateCcw, Save, Upload } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Film,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Save,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { saveProfileAction } from "@/app/admin/actions";
 import { uploadToMediaBucket, uploadVideoToMediaBucket } from "@/lib/supabase/storage";
-import type { DbEntry, DbSiteProfile, GalleryFilter, SectionBannerConfig } from "@/lib/types";
+import type {
+  DailyLuminaireItem,
+  DbEntry,
+  DbSiteProfile,
+  GalleryFilter,
+  SectionBannerConfig,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface ProfileSettingsFormProps {
@@ -71,9 +88,11 @@ export function ProfileSettingsForm({
   const [dailyFigureHeading, setDailyFigureHeading] = useState(
     initialProfile?.start_here_config?.daily_figure_heading ?? "Daily Luminaire.",
   );
-  const [dailyFigureSlugs, setDailyFigureSlugs] = useState<string[]>(
-    initialProfile?.start_here_config?.daily_figure_slugs ?? [],
+  const [dailyLuminaires, setDailyLuminaires] = useState<DailyLuminaireItem[]>(
+    initialProfile?.start_here_config?.daily_luminaires ?? [],
   );
+  const luminaireInputRef = useRef<HTMLInputElement>(null);
+  const activeLuminaireUploadIdRef = useRef<string | null>(null);
   const [portalHeadline, setPortalHeadline] = useState(
     initialProfile?.start_here_config?.portal_headline ?? "Embrace your own life",
   );
@@ -119,7 +138,8 @@ export function ProfileSettingsForm({
     | "gallery_banner"
     | "portal_video"
     | `section_video:${GalleryFilter}`
-    | `section_banner:${GalleryFilter}`;
+    | `section_banner:${GalleryFilter}`
+    | `luminaire:${string}`;
   const [uploadingField, setUploadingField] = useState<UploadField | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [isSaving, startSave] = useTransition();
@@ -157,6 +177,11 @@ export function ProfileSettingsForm({
           ...prev,
           [key]: { ...(prev[key] ?? {}), image_url: res.url },
         }));
+      } else if (field.startsWith("luminaire:")) {
+        const itemId = field.slice("luminaire:".length);
+        setDailyLuminaires((prev) =>
+          prev.map((item) => (item.id === itemId ? { ...item, photo_url: res.url! } : item)),
+        );
       }
       flash("ok", "素材已上传，点击右上角「保存并刷新前台」生效");
     }
@@ -226,7 +251,17 @@ export function ProfileSettingsForm({
               ),
           ),
           daily_figure_heading: dailyFigureHeading.trim() || undefined,
-          daily_figure_slugs: dailyFigureSlugs.length > 0 ? dailyFigureSlugs : undefined,
+          daily_luminaires: dailyLuminaires
+            .map((item) => ({
+              id: item.id,
+              name: item.name.trim(),
+              photo_url: item.photo_url.trim(),
+              subtitle: item.subtitle?.trim() || undefined,
+              intro: item.intro.trim(),
+              danmaku: item.danmaku?.map((s) => s.trim()).filter(Boolean),
+              link_slug: item.link_slug?.trim() || undefined,
+            }))
+            .filter((item) => Boolean(item.name && item.photo_url)),
           portal_headline: portalHeadline.trim() || undefined,
           portal_video_url: portalVideoUrl.trim() || undefined,
           portal_section_videos: Object.fromEntries(
@@ -886,11 +921,42 @@ export function ProfileSettingsForm({
                 </span>
               </div>
 
-              {/* 第 1 屏与第 2 屏之间「Daily Luminaire」顶部自定义英文标题 + 人物勾选器 */}
-              <div className="space-y-3 rounded-[14px] border border-subtle bg-canvas/60 p-3.5">
+              {/* 第 1 屏与第 2 屏之间「Daily Luminaire」完全独立的自定义人物管理 */}
+              <div className="space-y-3.5 rounded-[14px] border border-subtle bg-canvas/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-[13px] font-semibold text-ink">
+                      Daily Luminaire · 独立全屏每日人物展映（不默认读取画廊名人）
+                    </h4>
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      完全自由上传照片与文案；横图自动全屏铺满，竖屏照片自动启用 3D 立体旋转舞台。每 10 秒轮播，支持触控板左右切换。
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDailyLuminaires((prev) => [
+                        ...prev,
+                        {
+                          id: `lum-${Date.now()}`,
+                          name: "",
+                          photo_url: "",
+                          subtitle: "",
+                          intro: "",
+                          danmaku: [],
+                        },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-[12px] font-medium text-[#11100E] transition-all hover:brightness-110"
+                  >
+                    <Plus className="size-3.5" strokeWidth={2} />
+                    <span>添加人物</span>
+                  </button>
+                </div>
+
                 <div className="space-y-1.5">
                   <label className="block text-[12px] font-medium text-ink">
-                    Daily Luminaire 全屏展映页顶部大标题
+                    顶部英文大标题（默认 Daily Luminaire.）
                   </label>
                   <input
                     type="text"
@@ -901,87 +967,232 @@ export function ProfileSettingsForm({
                   />
                 </div>
 
-                <div className="space-y-2 border-t border-subtle/70 pt-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-medium text-ink">
-                      选择要展示在全屏「Daily Luminaire」的人物（每 10 秒轮播）
-                    </span>
-                    {dailyFigureSlugs.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setDailyFigureSlugs([])}
-                        className="font-mono text-[10.5px] text-muted transition-colors hover:text-accent"
-                      >
-                        清空（默认轮播全部名人）
-                      </button>
-                    )}
+                {/* 隐藏文件选择器，供所有每日人物卡片共用 */}
+                <input
+                  ref={luminaireInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    const targetId = activeLuminaireUploadIdRef.current;
+                    if (f && targetId) {
+                      void handleUpload(`luminaire:${targetId}`, f);
+                    }
+                    e.target.value = "";
+                  }}
+                />
+
+                {dailyLuminaires.length === 0 ? (
+                  <div className="rounded-[12px] border border-dashed border-subtle bg-card/50 px-4 py-6 text-center text-[12px] text-muted">
+                    尚未添加任何每日人物。点击右上角「添加人物」自由上传照片、名字、简介与弹幕；未添加时前台不会默认展示画廊名人。
                   </div>
-                  <p className="text-[11px] text-muted">
-                    不勾选任何项时，自动轮播「名人集（LUMINAIRES）」中所有带封面的作品；勾选后仅按勾选顺序展示。
-                  </p>
-                  <div className="grid max-h-[240px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
-                    {publishedEntries
-                      .filter((entry) => Boolean(entry.cover_url))
-                      .sort((a, b) => {
-                        const aCol = (a.meta as Record<string, unknown> | null)?.collection;
-                        const bCol = (b.meta as Record<string, unknown> | null)?.collection;
-                        if (aCol === "figures" && bCol !== "figures") return -1;
-                        if (aCol !== "figures" && bCol === "figures") return 1;
-                        return 0;
-                      })
-                      .map((entry) => {
-                        const selectedIdx = dailyFigureSlugs.indexOf(entry.slug);
-                        const selected = selectedIdx !== -1;
-                        const isFigure =
-                          (entry.meta as Record<string, unknown> | null)?.collection ===
-                          "figures";
-                        return (
-                          <button
-                            key={entry.id}
-                            type="button"
-                            onClick={() =>
-                              setDailyFigureSlugs((prev) =>
-                                prev.includes(entry.slug)
-                                  ? prev.filter((s) => s !== entry.slug)
-                                  : [...prev, entry.slug],
-                              )
-                            }
-                            className={cn(
-                              "flex items-center gap-2 rounded-[10px] border p-1.5 text-left transition-all",
-                              selected
-                                ? "border-accent bg-accent/10 text-ink"
-                                : "border-subtle bg-card/70 text-muted hover:border-accent/40 hover:text-ink",
-                            )}
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={entry.cover_url ?? ""}
-                              alt={entry.title ?? ""}
-                              className="size-9 shrink-0 rounded-[6px] object-cover"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate text-[12px] font-medium text-ink">
-                                {entry.title || entry.slug}
+                ) : (
+                  <div className="space-y-3">
+                    {dailyLuminaires.map((item, idx) => {
+                      const isUploadingThis = uploadingField === `luminaire:${item.id}`;
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-[12px] border border-subtle bg-card/85 p-3.5 shadow-sm"
+                        >
+                          <div className="mb-3 flex items-center justify-between gap-2">
+                            <span className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-accent">
+                              #{String(idx + 1).padStart(2, "0")} · {item.name || "未命名人物"}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() =>
+                                  setDailyLuminaires((prev) => {
+                                    const next = [...prev];
+                                    [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                    return next;
+                                  })
+                                }
+                                title="上移"
+                                className="grid size-7 place-items-center rounded-full border border-subtle text-muted hover:text-ink disabled:opacity-30"
+                              >
+                                <ArrowUp className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === dailyLuminaires.length - 1}
+                                onClick={() =>
+                                  setDailyLuminaires((prev) => {
+                                    const next = [...prev];
+                                    [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                                    return next;
+                                  })
+                                }
+                                title="下移"
+                                className="grid size-7 place-items-center rounded-full border border-subtle text-muted hover:text-ink disabled:opacity-30"
+                              >
+                                <ArrowDown className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDailyLuminaires((prev) =>
+                                    prev.filter((x) => x.id !== item.id),
+                                  )
+                                }
+                                title="删除此人物"
+                                className="grid size-7 place-items-center rounded-full border border-subtle text-muted hover:border-red-400/50 hover:text-red-500"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid gap-3 sm:grid-cols-[136px_1fr]">
+                            {/* 照片预览与上传 */}
+                            <div className="space-y-2">
+                              <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[10px] border border-subtle bg-canvas/80">
+                                {item.photo_url ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={item.photo_url}
+                                    alt={item.name || "预览"}
+                                    className="size-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="grid size-full place-items-center px-2 text-center text-[11px] text-muted">
+                                    横图全屏 / 竖图 3D 立体旋转
+                                  </div>
+                                )}
                               </div>
-                              <div className="font-mono text-[9.5px] uppercase tracking-wider text-muted">
-                                {isFigure ? "LUMINAIRE" : entry.card_type}
+                              <button
+                                type="button"
+                                disabled={isUploadingThis}
+                                onClick={() => {
+                                  activeLuminaireUploadIdRef.current = item.id;
+                                  luminaireInputRef.current?.click();
+                                }}
+                                className="flex w-full items-center justify-center gap-1.5 rounded-[8px] border border-subtle bg-canvas px-2.5 py-1.5 text-[11.5px] font-medium text-ink transition-colors hover:border-accent/50"
+                              >
+                                {isUploadingThis ? (
+                                  <Loader2 className="size-3.5 animate-spin" />
+                                ) : (
+                                  <Upload className="size-3.5" />
+                                )}
+                                <span>{isUploadingThis ? "上传中…" : "上传照片"}</span>
+                              </button>
+                            </div>
+
+                            {/* 文案表单 */}
+                            <div className="space-y-2.5">
+                              <div className="grid gap-2 sm:grid-cols-2">
+                                <input
+                                  type="text"
+                                  value={item.name}
+                                  onChange={(e) =>
+                                    setDailyLuminaires((prev) =>
+                                      prev.map((x) =>
+                                        x.id === item.id ? { ...x, name: e.target.value } : x,
+                                      ),
+                                    )
+                                  }
+                                  placeholder="人物姓名（中文自动行楷 / 英文自动花体）"
+                                  className="w-full rounded-[8px] border border-subtle bg-canvas px-3 py-1.5 text-[13px] focus:border-accent/50 focus:outline-none"
+                                />
+                                <input
+                                  type="text"
+                                  value={item.subtitle ?? ""}
+                                  onChange={(e) =>
+                                    setDailyLuminaires((prev) =>
+                                      prev.map((x) =>
+                                        x.id === item.id
+                                          ? { ...x, subtitle: e.target.value }
+                                          : x,
+                                      ),
+                                    )
+                                  }
+                                  placeholder="身份/年份（可选，如 Actor · 1979）"
+                                  className="w-full rounded-[8px] border border-subtle bg-canvas px-3 py-1.5 text-[13px] focus:border-accent/50 focus:outline-none"
+                                />
+                              </div>
+
+                              <input
+                                type="url"
+                                value={item.photo_url}
+                                onChange={(e) =>
+                                  setDailyLuminaires((prev) =>
+                                    prev.map((x) =>
+                                      x.id === item.id
+                                        ? { ...x, photo_url: e.target.value }
+                                        : x,
+                                    ),
+                                  )
+                                }
+                                placeholder="或直接粘贴照片 URL"
+                                className="w-full rounded-[8px] border border-subtle bg-canvas px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
+                              />
+
+                              <textarea
+                                rows={2}
+                                value={item.intro}
+                                onChange={(e) =>
+                                  setDailyLuminaires((prev) =>
+                                    prev.map((x) =>
+                                      x.id === item.id ? { ...x, intro: e.target.value } : x,
+                                    ),
+                                  )
+                                }
+                                placeholder="底部无边框文字介绍（自动随照片背景调整对比度）"
+                                className="w-full rounded-[8px] border border-subtle bg-canvas px-3 py-1.5 text-[12.5px] leading-relaxed focus:border-accent/50 focus:outline-none"
+                              />
+
+                              <div className="grid gap-2 sm:grid-cols-2">
+                                <textarea
+                                  rows={2}
+                                  value={(item.danmaku ?? []).join("\n")}
+                                  onChange={(e) =>
+                                    setDailyLuminaires((prev) =>
+                                      prev.map((x) =>
+                                        x.id === item.id
+                                          ? { ...x, danmaku: e.target.value.split("\n") }
+                                          : x,
+                                      ),
+                                    )
+                                  }
+                                  placeholder={"自定义上浮弹幕（每行一条，可选）"}
+                                  className="w-full rounded-[8px] border border-subtle bg-canvas px-3 py-1.5 text-[12px] leading-relaxed focus:border-accent/50 focus:outline-none"
+                                />
+                                <div className="space-y-1">
+                                  <select
+                                    value={item.link_slug ?? ""}
+                                    onChange={(e) =>
+                                      setDailyLuminaires((prev) =>
+                                        prev.map((x) =>
+                                          x.id === item.id
+                                            ? { ...x, link_slug: e.target.value || undefined }
+                                            : x,
+                                        ),
+                                      )
+                                    }
+                                    className="w-full rounded-[8px] border border-subtle bg-canvas px-2.5 py-1.5 text-[12px] focus:border-accent/50 focus:outline-none"
+                                  >
+                                    <option value="">不关联站内文章（纯展映）</option>
+                                    {publishedEntries.map((entry) => (
+                                      <option key={entry.id} value={entry.slug}>
+                                        关联文章：{entry.title || entry.slug}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <p className="text-[10.5px] text-muted">
+                                    若关联了站内文章，点击 Read Story 将直接打开该篇阅读。
+                                  </p>
+                                </div>
                               </div>
                             </div>
-                            <span
-                              className={cn(
-                                "grid size-5 shrink-0 place-items-center rounded-full font-mono text-[10px]",
-                                selected
-                                  ? "bg-accent font-semibold text-[#11100E]"
-                                  : "border border-subtle text-transparent",
-                              )}
-                            >
-                              {selected ? selectedIdx + 1 : <Check className="size-3" />}
-                            </span>
-                          </button>
-                        );
-                      })}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
+                )}
               </div>
 
               {/* 第 2 屏上方花体英文标语（可根据视频明暗自动适配字色） */}
