@@ -275,11 +275,11 @@ export async function getHomeData(): Promise<{
   }
 
   try {
-    const [profileRes, entriesRes, tracksRes] = await Promise.all([
+    const [profileRes, entriesRes, memoBodiesRes, tracksRes] = await Promise.all([
       supabase.from("site_profile").select("*").eq("id", 1).maybeSingle<DbSiteProfile>(),
       supabase
         .from("entries")
-        // 首页仅需卡片元数据，不拉取动辄数万字的 content_md，将首屏 HTML 从 500KB+ 压缩至 ~25KB
+        // 首页仅需卡片元数据，不拉取动辄数万字的长文 content_md，将首屏 HTML 从 500KB+ 压缩至 ~25KB
         .select(
           "id, slug, card_type, aspect_ratio, title, excerpt, cover_url, cover_template, tags, meta, status, is_pinned, views_count, published_at, created_at",
         )
@@ -287,6 +287,13 @@ export async function getHomeData(): Promise<{
         .order("is_pinned", { ascending: false })
         .order("published_at", { ascending: false })
         .returns<Omit<DbEntry, "content_md">[]>(),
+      // FRAGMENTS 闪念卡片正文极短且直接展示在卡片正面，单独轻量拉取避免闪念卡片空白
+      supabase
+        .from("entries")
+        .select("id, content_md")
+        .eq("status", "published")
+        .eq("card_type", "memo")
+        .returns<{ id: string; content_md: string | null }[]>(),
       supabase
         .from("favorite_tracks")
         .select("*")
@@ -298,9 +305,17 @@ export async function getHomeData(): Promise<{
     const resolvedProfile =
       !profileRes.error && profileRes.data ? mapProfile(profileRes.data) : mockProfile;
     const resolvedTracks = !tracksRes.error && tracksRes.data ? tracksRes.data : [];
+    const memoBodyMap = new Map<string, string>(
+      (!memoBodiesRes.error && memoBodiesRes.data ? memoBodiesRes.data : []).map((m) => [
+        m.id,
+        m.content_md ?? "",
+      ]),
+    );
 
     if (!entriesRes.error && entriesRes.data) {
-      const mapped = entriesRes.data.map((row) => mapEntry({ ...row, content_md: "" }));
+      const mapped = entriesRes.data.map((row) =>
+        mapEntry({ ...row, content_md: memoBodyMap.get(row.id) ?? "" }),
+      );
       if (
         mapped.length > 0 &&
         resolvedProfile.start_here.featured_slugs.every(

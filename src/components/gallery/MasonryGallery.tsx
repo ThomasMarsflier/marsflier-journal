@@ -484,6 +484,7 @@ export function MasonryGallery({
   const renderCardContent = (item: GalleryItem) =>
     item.kind === "start-here" ? (
       <StartHereCard
+        title={profile.start_here.title}
         intro={profile.start_here.intro}
         featuredEntries={featuredEntries}
         onSelectEntry={onSelectEntry}
@@ -1022,6 +1023,7 @@ export function MasonryGallery({
             <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
               {filter === "all" && (
                 <StartHereCard
+                  title={profile.start_here.title}
                   intro={profile.start_here.intro}
                   featuredEntries={featuredEntries}
                   onSelectEntry={onSelectEntry}

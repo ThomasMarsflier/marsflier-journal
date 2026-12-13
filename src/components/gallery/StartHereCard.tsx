@@ -7,12 +7,20 @@ import type { Entry } from "@/lib/types";
 import { EASE } from "@/lib/motion";
 
 interface StartHereCardProps {
+  title?: string;
   intro: string;
   featuredEntries: Entry[];
   onSelectEntry: (entry: Entry) => void;
 }
 
-export function StartHereCard({ intro, featuredEntries, onSelectEntry }: StartHereCardProps) {
+export function StartHereCard({
+  title,
+  intro,
+  featuredEntries,
+  onSelectEntry,
+}: StartHereCardProps) {
+  const displayTitle =
+    title && title.trim() && title.trim() !== "Start Here" ? title.trim() : "认识我";
   return (
     <motion.article
       layout="position"
@@ -44,7 +52,7 @@ export function StartHereCard({ intro, featuredEntries, onSelectEntry }: StartHe
       {/* 主标题与引导语 */}
       <div className="relative my-auto py-1">
         <h3 className="font-serif text-[22px] font-bold leading-tight tracking-wide sm:text-[28px]">
-          认识我<span className="text-accent">.</span>
+          {displayTitle}<span className="text-accent">.</span>
         </h3>
         <p className="mt-2 line-clamp-3 text-[12.5px] leading-5 opacity-78 sm:mt-2.5 sm:text-[13.5px] sm:leading-6">
           {intro}
