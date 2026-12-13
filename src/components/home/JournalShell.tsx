@@ -32,6 +32,7 @@ export function JournalShell({
   weread,
   stats,
 }: JournalShellProps) {
+  const dailyRef = useRef<HTMLElement>(null);
   const portalRef = useRef<HTMLElement>(null);
   const galleryRef = useRef<HTMLElement>(null);
   const pushedHistoryRef = useRef(false);
@@ -192,7 +193,7 @@ export function JournalShell({
           profile={profile}
           entries={entries}
           stats={stats}
-          galleryRef={portalRef}
+          galleryRef={dailyRef}
           onOpenReaderPass={() => setReaderOpen(true)}
           onEnterCommunity={() => {
             setFilter("community");
@@ -209,6 +210,8 @@ export function JournalShell({
         />
 
         <DailyLuminaireShowcase
+          sectionRef={dailyRef}
+          nextSectionRef={portalRef}
           entries={entries}
           profile={profile}
           onSelectEntry={openEntry}

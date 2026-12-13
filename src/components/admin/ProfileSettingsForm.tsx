@@ -9,7 +9,10 @@ import { cn } from "@/lib/utils";
 
 interface ProfileSettingsFormProps {
   initialProfile: DbSiteProfile | null;
-  publishedEntries: Pick<DbEntry, "id" | "slug" | "title" | "card_type">[];
+  publishedEntries: Pick<
+    DbEntry,
+    "id" | "slug" | "title" | "card_type" | "cover_url" | "meta"
+  >[];
 }
 
 const DEFAULT_SOCIALS = [
@@ -66,7 +69,10 @@ export function ProfileSettingsForm({
   >(initialProfile?.start_here_config?.section_banners ?? {});
   const [activeBannerTab, setActiveBannerTab] = useState<GalleryFilter>("all");
   const [dailyFigureHeading, setDailyFigureHeading] = useState(
-    initialProfile?.start_here_config?.daily_figure_heading ?? "每日人物。",
+    initialProfile?.start_here_config?.daily_figure_heading ?? "Daily Luminaire.",
+  );
+  const [dailyFigureSlugs, setDailyFigureSlugs] = useState<string[]>(
+    initialProfile?.start_here_config?.daily_figure_slugs ?? [],
   );
   const [portalHeadline, setPortalHeadline] = useState(
     initialProfile?.start_here_config?.portal_headline ?? "Embrace your own life",
@@ -220,6 +226,7 @@ export function ProfileSettingsForm({
               ),
           ),
           daily_figure_heading: dailyFigureHeading.trim() || undefined,
+          daily_figure_slugs: dailyFigureSlugs.length > 0 ? dailyFigureSlugs : undefined,
           portal_headline: portalHeadline.trim() || undefined,
           portal_video_url: portalVideoUrl.trim() || undefined,
           portal_section_videos: Object.fromEntries(
@@ -879,18 +886,102 @@ export function ProfileSettingsForm({
                 </span>
               </div>
 
-              {/* 第 1 屏与第 2 屏之间「每日人物」顶部自定义大标题 */}
-              <div className="space-y-1.5 rounded-[14px] border border-subtle bg-canvas/60 p-3.5">
-                <label className="block text-[12px] font-medium text-ink">
-                  每日人物展映区顶部大标题（位于第 1 屏与第 2 屏之间）
-                </label>
-                <input
-                  type="text"
-                  value={dailyFigureHeading}
-                  onChange={(e) => setDailyFigureHeading(e.target.value)}
-                  placeholder="每日人物。"
-                  className="w-full rounded-[10px] border border-subtle bg-card px-3 py-2 text-[14px] focus:border-accent/50 focus:outline-none"
-                />
+              {/* 第 1 屏与第 2 屏之间「Daily Luminaire」顶部自定义英文标题 + 人物勾选器 */}
+              <div className="space-y-3 rounded-[14px] border border-subtle bg-canvas/60 p-3.5">
+                <div className="space-y-1.5">
+                  <label className="block text-[12px] font-medium text-ink">
+                    Daily Luminaire 全屏展映页顶部大标题
+                  </label>
+                  <input
+                    type="text"
+                    value={dailyFigureHeading}
+                    onChange={(e) => setDailyFigureHeading(e.target.value)}
+                    placeholder="Daily Luminaire."
+                    className="w-full rounded-[10px] border border-subtle bg-card px-3 py-2 text-[14px] focus:border-accent/50 focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-2 border-t border-subtle/70 pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-medium text-ink">
+                      选择要展示在全屏「Daily Luminaire」的人物（每 10 秒轮播）
+                    </span>
+                    {dailyFigureSlugs.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setDailyFigureSlugs([])}
+                        className="font-mono text-[10.5px] text-muted transition-colors hover:text-accent"
+                      >
+                        清空（默认轮播全部名人）
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted">
+                    不勾选任何项时，自动轮播「名人集（LUMINAIRES）」中所有带封面的作品；勾选后仅按勾选顺序展示。
+                  </p>
+                  <div className="grid max-h-[240px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+                    {publishedEntries
+                      .filter((entry) => Boolean(entry.cover_url))
+                      .sort((a, b) => {
+                        const aCol = (a.meta as Record<string, unknown> | null)?.collection;
+                        const bCol = (b.meta as Record<string, unknown> | null)?.collection;
+                        if (aCol === "figures" && bCol !== "figures") return -1;
+                        if (aCol !== "figures" && bCol === "figures") return 1;
+                        return 0;
+                      })
+                      .map((entry) => {
+                        const selectedIdx = dailyFigureSlugs.indexOf(entry.slug);
+                        const selected = selectedIdx !== -1;
+                        const isFigure =
+                          (entry.meta as Record<string, unknown> | null)?.collection ===
+                          "figures";
+                        return (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            onClick={() =>
+                              setDailyFigureSlugs((prev) =>
+                                prev.includes(entry.slug)
+                                  ? prev.filter((s) => s !== entry.slug)
+                                  : [...prev, entry.slug],
+                              )
+                            }
+                            className={cn(
+                              "flex items-center gap-2 rounded-[10px] border p-1.5 text-left transition-all",
+                              selected
+                                ? "border-accent bg-accent/10 text-ink"
+                                : "border-subtle bg-card/70 text-muted hover:border-accent/40 hover:text-ink",
+                            )}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={entry.cover_url ?? ""}
+                              alt={entry.title ?? ""}
+                              className="size-9 shrink-0 rounded-[6px] object-cover"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[12px] font-medium text-ink">
+                                {entry.title || entry.slug}
+                              </div>
+                              <div className="font-mono text-[9.5px] uppercase tracking-wider text-muted">
+                                {isFigure ? "LUMINAIRE" : entry.card_type}
+                              </div>
+                            </div>
+                            <span
+                              className={cn(
+                                "grid size-5 shrink-0 place-items-center rounded-full font-mono text-[10px]",
+                                selected
+                                  ? "bg-accent font-semibold text-[#11100E]"
+                                  : "border border-subtle text-transparent",
+                              )}
+                            >
+                              {selected ? selectedIdx + 1 : <Check className="size-3" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
               </div>
 
               {/* 第 2 屏上方花体英文标语（可根据视频明暗自动适配字色） */}
