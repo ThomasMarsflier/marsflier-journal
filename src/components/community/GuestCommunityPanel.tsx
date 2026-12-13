@@ -4,35 +4,38 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowUpRight,
-  Bold,
   Bookmark,
   Camera,
   Check,
-  Code2,
+  CloudRain,
+  Columns2,
+  Disc3,
   Eye,
-  Heading2,
   ImagePlus,
-  Italic,
   KeyRound,
-  List,
   Loader2,
   Maximize2,
   MessageSquare,
   Minimize2,
   PenLine,
-  Quote,
   Send,
   Sparkles,
   Trash2,
   UserRound,
+  VolumeX,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GuestPostRow } from "@/app/api/community/posts/route";
 import type { GuestProfileDto } from "@/app/api/community/profile/route";
 import { MarkdownViewer } from "@/components/common/MarkdownViewer";
+import {
+  ObsidianToolbar,
+  handleObsidianKeyDown,
+} from "@/components/editor/ObsidianEditorKit";
 import { EntryEngagement } from "@/components/entry/EntryEngagement";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
+import { AmbientSoundEngine, type AmbientSoundMode } from "@/lib/ambient-sound";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
 import { EASE, formatDate } from "@/lib/motion";
 import { createClient } from "@/lib/supabase/client";
@@ -117,31 +120,48 @@ export function GuestCommunityPanel({
   const [postCategory, setPostCategory] = useState<(typeof POST_CATEGORIES)[number]>("随想");
   const [postCoverUrl, setPostCoverUrl] = useState("");
   const [publishing, setPublishing] = useState(false);
-  const [composerTab, setComposerTab] = useState<"write" | "preview">("write");
+  const [composerTab, setComposerTab] = useState<"write" | "split" | "preview">("write");
   const [composerExpanded, setComposerExpanded] = useState(false);
+  const [guestZenOpen, setGuestZenOpen] = useState(false);
+  const [guestZenPreview, setGuestZenPreview] = useState(false);
+  const [guestAmbient, setGuestAmbient] = useState<AmbientSoundMode>("off");
 
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const postImageInputRef = useRef<HTMLInputElement>(null);
   const postTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const guestZenTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const guestAmbientEngineRef = useRef<AmbientSoundEngine | null>(null);
 
-  const insertMarkdown = (before: string, after = "", placeholder = "内容") => {
-    const el = postTextareaRef.current;
-    if (!el) {
-      setPostContent((prev) => `${prev}${before}${placeholder}${after}`);
-      return;
+  const switchGuestAmbient = useCallback((mode: AmbientSoundMode) => {
+    setGuestAmbient(mode);
+    if (!guestAmbientEngineRef.current) {
+      guestAmbientEngineRef.current = new AmbientSoundEngine();
     }
-    const start = el.selectionStart ?? postContent.length;
-    const end = el.selectionEnd ?? postContent.length;
-    const selected = postContent.slice(start, end) || placeholder;
-    const next = `${postContent.slice(0, start)}${before}${selected}${after}${postContent.slice(end)}`;
-    setPostContent(next);
-    setComposerTab("write");
-    window.requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + before.length, start + before.length + selected.length);
-    });
-  };
+    if (mode === "off") {
+      guestAmbientEngineRef.current.stop();
+    } else {
+      guestAmbientEngineRef.current.start(mode);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!guestZenOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setGuestZenOpen(false);
+        switchGuestAmbient("off");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [guestZenOpen, switchGuestAmbient]);
+
+  useEffect(() => {
+    return () => {
+      guestAmbientEngineRef.current?.stop();
+    };
+  }, []);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -636,6 +656,17 @@ export function GuestCommunityPanel({
                 </button>
                 <button
                   type="button"
+                  onClick={() => setComposerTab("split")}
+                  className={cn(
+                    "hidden items-center gap-1 rounded-full px-3 py-1 transition-colors sm:inline-flex",
+                    composerTab === "split" ? "bg-ink text-canvas" : "text-muted hover:text-ink",
+                  )}
+                >
+                  <Columns2 className="size-3" />
+                  <span>分屏</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setComposerTab("preview")}
                   className={cn(
                     "inline-flex items-center gap-1 rounded-full px-3 py-1 transition-colors",
@@ -673,78 +704,62 @@ export function GuestCommunityPanel({
               className="w-full rounded-[14px] border border-subtle bg-canvas/85 px-4 py-2.5 font-serif text-[16px] font-bold text-ink placeholder:text-muted/55 transition-colors focus:border-accent focus:outline-none"
             />
 
-            {/* 带工具栏的正文编辑盒 */}
-            <div className="overflow-hidden rounded-[16px] border border-subtle bg-canvas/85 transition-colors focus-within:border-accent">
-              {/* Markdown 排版工具栏 */}
-              <div className="flex flex-wrap items-center gap-1 border-b border-subtle/80 bg-card/60 px-3 py-2 text-muted">
-                <button
-                  type="button"
-                  onClick={() => insertMarkdown("## ", "", "小标题")}
-                  title="二级标题"
-                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
-                >
-                  <Heading2 className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertMarkdown("**", "**", "加粗文字")}
-                  title="加粗"
-                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
-                >
-                  <Bold className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertMarkdown("*", "*", "斜体文字")}
-                  title="斜体"
-                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
-                >
-                  <Italic className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertMarkdown("> ", "", "摘录或引用")}
-                  title="引用"
-                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
-                >
-                  <Quote className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertMarkdown("- ", "", "列表项")}
-                  title="无序列表"
-                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
-                >
-                  <List className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => insertMarkdown("```\n", "\n```", "代码片段")}
-                  title="代码块"
-                  className="grid size-7 place-items-center rounded-[8px] hover:bg-canvas hover:text-ink"
-                >
-                  <Code2 className="size-3.5" />
-                </button>
-                <span className="ml-auto font-mono text-[10.5px] text-muted/75">
-                  {postContent.length} / 2000
-                </span>
-              </div>
+            {/* 带 Obsidian 工具栏的正文编辑盒 */}
+            <div className="overflow-visible rounded-[16px] border border-subtle bg-canvas/85 transition-colors focus-within:border-accent">
+              <ObsidianToolbar
+                value={postContent}
+                setValue={setPostContent}
+                textareaRef={postTextareaRef}
+                onOpenZen={() => setGuestZenOpen(true)}
+                compact
+                extraRight={
+                  <span className="font-mono text-[10.5px] text-muted/75">
+                    {postContent.length} / 4000
+                  </span>
+                }
+              />
 
               {composerTab === "write" ? (
                 <textarea
                   ref={postTextareaRef}
-                  rows={composerExpanded ? 10 : 4}
+                  rows={composerExpanded ? 11 : 5}
                   required
                   value={postContent}
                   onChange={(e) => setPostContent(e.target.value)}
-                  placeholder="在这里写下你的随想、摘录、摄影日记或长文…（支持 Markdown 排版）"
-                  maxLength={2000}
+                  onKeyDown={(e) =>
+                    handleObsidianKeyDown(e, postContent, setPostContent, postTextareaRef)
+                  }
+                  placeholder="在这里写下你的随想、摘录、摄影日记或长文…（支持 Obsidian 语法、==高亮==、Callout 与局部 $ 公式）"
+                  maxLength={4000}
                   className="w-full resize-y bg-transparent px-4 py-3 text-[14.5px] leading-7 text-ink placeholder:text-muted/60 focus:outline-none"
                 />
+              ) : composerTab === "split" ? (
+                <div className="grid divide-y divide-subtle/70 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                  <textarea
+                    ref={postTextareaRef}
+                    rows={composerExpanded ? 12 : 7}
+                    required
+                    value={postContent}
+                    onChange={(e) => setPostContent(e.target.value)}
+                    onKeyDown={(e) =>
+                      handleObsidianKeyDown(e, postContent, setPostContent, postTextareaRef)
+                    }
+                    placeholder="左侧书写，右侧实时 Obsidian 渲染预览…"
+                    maxLength={4000}
+                    className="w-full resize-y bg-transparent px-4 py-3 font-mono text-[13.5px] leading-7 text-ink placeholder:text-muted/60 focus:outline-none"
+                  />
+                  <div className="max-h-[360px] overflow-y-auto px-4 py-3">
+                    {postContent.trim() ? (
+                      <MarkdownViewer content={postContent} dropCap={false} allEntries={allEntries} />
+                    ) : (
+                      <p className="text-[13px] text-muted">实时预览区…</p>
+                    )}
+                  </div>
+                </div>
               ) : (
-                <div className="min-h-[120px] px-4 py-3">
+                <div className="min-h-[140px] px-4 py-3">
                   {postContent.trim() ? (
-                    <MarkdownViewer content={postContent} />
+                    <MarkdownViewer content={postContent} dropCap={false} allEntries={allEntries} />
                   ) : (
                     <p className="text-[13.5px] text-muted">暂无可预览的正文内容。</p>
                   )}
@@ -1248,6 +1263,161 @@ export function GuestCommunityPanel({
           </div>
         )}
       </AnimatePresence>
+
+      {/* 访客全屏禅意专注写作模式（Zen Mode） */}
+      {guestZenOpen && user && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="访客禅意专注写作模式"
+          className="fixed inset-0 z-[80] flex flex-col bg-canvas text-ink"
+        >
+          {/* 极简顶栏 */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle/60 px-5 py-3 sm:px-10">
+            <div className="flex items-center gap-2.5 font-mono text-[11px] text-muted">
+              <span className="uppercase tracking-[0.22em] text-accent">Guest Zen Mode</span>
+              <span>·</span>
+              <span>{postContent.replace(/\s+/g, "").length} 字</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* 环境白噪音（静谧 / 雨声 / 黑胶） */}
+              <div className="liquid-glass-surface flex items-center gap-0.5 rounded-full p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => switchGuestAmbient("off")}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors",
+                    guestAmbient === "off"
+                      ? "bg-accent text-[#171412]"
+                      : "text-muted hover:text-ink",
+                  )}
+                >
+                  <VolumeX className="size-3" />
+                  <span className="hidden sm:inline">静谧</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchGuestAmbient("rain")}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors",
+                    guestAmbient === "rain"
+                      ? "bg-accent text-[#171412]"
+                      : "text-muted hover:text-ink",
+                  )}
+                >
+                  <CloudRain className="size-3" />
+                  <span className="hidden sm:inline">雨声</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchGuestAmbient("vinyl")}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors",
+                    guestAmbient === "vinyl"
+                      ? "bg-accent text-[#171412]"
+                      : "text-muted hover:text-ink",
+                  )}
+                >
+                  <Disc3 className="size-3" />
+                  <span className="hidden sm:inline">黑胶</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setGuestZenPreview((v) => !v)}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11.5px] transition-colors",
+                  guestZenPreview
+                    ? "border-accent bg-accent/15 text-accent"
+                    : "border-subtle bg-card text-muted hover:text-ink",
+                )}
+              >
+                <Eye className="size-3.5" />
+                <span>{guestZenPreview ? "返回编辑" : "预览效果"}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={publishing || !postContent.trim()}
+                onClick={(e) => {
+                  void handlePublishPost(e).then(() => {
+                    setGuestZenOpen(false);
+                    switchGuestAmbient("off");
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-[12px] font-medium text-canvas transition-colors hover:bg-accent hover:text-[#171412] disabled:opacity-45"
+              >
+                {publishing ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Send className="size-3.5" />
+                )}
+                <span>发布作品</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setGuestZenOpen(false);
+                  switchGuestAmbient("off");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-card px-3 py-1.5 text-[12px] text-muted hover:border-accent/45 hover:text-ink"
+              >
+                <Minimize2 className="size-3.5" />
+                <span>退出</span>
+                <kbd className="hidden font-mono text-[10px] opacity-65 sm:inline">ESC</kbd>
+              </button>
+            </div>
+          </div>
+
+          {/* 居中沉浸纸面写作区 */}
+          <div data-lenis-prevent className="flex-1 overflow-y-auto px-5 py-8 sm:px-10 sm:py-12">
+            <div className="mx-auto flex h-full max-w-[740px] flex-col">
+              <input
+                type="text"
+                value={postTitle}
+                onChange={(e) => setPostTitle(e.target.value)}
+                placeholder="输入作品标题（选填）…"
+                maxLength={80}
+                className="w-full border-0 bg-transparent font-serif text-2xl font-bold tracking-wide text-ink placeholder:text-muted/45 focus:outline-none sm:text-4xl"
+              />
+
+              <div className="mt-4 overflow-visible rounded-[14px] border border-subtle/60 bg-card/50">
+                <ObsidianToolbar
+                  value={postContent}
+                  setValue={setPostContent}
+                  textareaRef={guestZenTextareaRef}
+                  compact
+                />
+              </div>
+
+              {guestZenPreview ? (
+                <div className="mt-6 flex-1 pb-12">
+                  {postContent.trim() ? (
+                    <MarkdownViewer content={postContent} dropCap={false} allEntries={allEntries} />
+                  ) : (
+                    <p className="text-sm text-muted">暂无内容可预览。</p>
+                  )}
+                </div>
+              ) : (
+                <textarea
+                  ref={guestZenTextareaRef}
+                  value={postContent}
+                  onChange={(e) => setPostContent(e.target.value)}
+                  onKeyDown={(e) =>
+                    handleObsidianKeyDown(e, postContent, setPostContent, guestZenTextareaRef)
+                  }
+                  maxLength={4000}
+                  placeholder="此刻只有纸与墨… 支持 Obsidian 快捷键（⌘B/I/⇧H/⇧M）、Callout 标注框、==高亮== 与局部 $ 公式渲染。"
+                  className="mt-6 min-h-[60vh] w-full flex-1 resize-none border-0 bg-transparent font-serif text-[17px] leading-[2.05] tracking-[0.015em] text-ink placeholder:text-muted/45 focus:outline-none"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 轻量 Toast */}
       <AnimatePresence>

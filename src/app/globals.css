@@ -245,6 +245,13 @@
     color: var(--text-primary);
   }
 
+  .obsidian-mark {
+    border-radius: 4px;
+    padding: 0.08em 0.32em;
+    background-color: color-mix(in srgb, var(--accent) 24%, transparent);
+    color: var(--text-primary);
+  }
+
   *,
   ::before,
   ::after {

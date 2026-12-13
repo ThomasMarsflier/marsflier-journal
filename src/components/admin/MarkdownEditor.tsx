@@ -40,6 +40,10 @@ import {
 import { CollectionIcon } from "@/components/common/CollectionIcon";
 import { CollectionMetaPlaque } from "@/components/common/CollectionMetaPlaque";
 import { MarkdownViewer } from "@/components/common/MarkdownViewer";
+import {
+  ObsidianToolbar,
+  handleObsidianKeyDown,
+} from "@/components/editor/ObsidianEditorKit";
 import { AutoEditorialCover } from "@/components/gallery/AutoEditorialCover";
 import { AmbientSoundEngine, type AmbientSoundMode } from "@/lib/ambient-sound";
 import { ASPECT_OPTIONS, getAspectClass } from "@/lib/aspect";
@@ -124,6 +128,7 @@ export function MarkdownEditor({
   const router = useRouter();
   const searchParams = useSearchParams();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const zenTextareaRef = useRef<HTMLTextAreaElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const inlineImageInputRef = useRef<HTMLInputElement>(null);
   const ambientEngineRef = useRef<AmbientSoundEngine | null>(null);
@@ -1741,10 +1746,18 @@ export function MarkdownEditor({
             </div>
           </div>
 
+          <ObsidianToolbar
+            value={contentMd}
+            setValue={setContentMd}
+            textareaRef={textareaRef}
+            onOpenZen={() => setZenMode(true)}
+          />
+
           <textarea
             ref={textareaRef}
             value={contentMd}
             onChange={(e) => setContentMd(e.target.value)}
+            onKeyDown={(e) => handleObsidianKeyDown(e, contentMd, setContentMd, textareaRef)}
             onPaste={handlePaste}
             placeholder={activeColDef.bodyPlaceholder}
             className="flex-1 resize-none bg-transparent p-6 font-mono text-[14px] leading-8 text-ink placeholder:text-muted/45 focus:outline-none"
@@ -1883,12 +1896,22 @@ export function MarkdownEditor({
                 placeholder="写下标题…"
                 className="w-full border-0 bg-transparent font-serif text-3xl font-bold tracking-wide text-ink placeholder:text-muted/45 focus:outline-none sm:text-4xl"
               />
+              <div className="mt-4 overflow-visible rounded-[14px] border border-subtle/60 bg-card/50">
+                <ObsidianToolbar
+                  value={contentMd}
+                  setValue={setContentMd}
+                  textareaRef={zenTextareaRef}
+                  compact
+                />
+              </div>
               <textarea
+                ref={zenTextareaRef}
                 value={contentMd}
                 onChange={(e) => setContentMd(e.target.value)}
+                onKeyDown={(e) => handleObsidianKeyDown(e, contentMd, setContentMd, zenTextareaRef)}
                 onPaste={handlePaste}
-                placeholder="此刻只有纸与墨，开始自由书写…"
-                className="mt-8 min-h-[68vh] w-full flex-1 resize-none border-0 bg-transparent font-serif text-[17.5px] leading-[2.05] tracking-[0.015em] text-ink placeholder:text-muted/45 focus:outline-none"
+                placeholder="此刻只有纸与墨，支持 Obsidian 快捷键、Callout 与局部 $ 公式…"
+                className="mt-6 min-h-[64vh] w-full flex-1 resize-none border-0 bg-transparent font-serif text-[17.5px] leading-[2.05] tracking-[0.015em] text-ink placeholder:text-muted/45 focus:outline-none"
               />
             </div>
           </div>
