@@ -3,6 +3,7 @@ import {
   Great_Vibes,
   Inter,
   JetBrains_Mono,
+  Ma_Shan_Zheng,
   Noto_Sans_SC,
   Noto_Serif_SC,
   Space_Grotesk,
@@ -39,6 +40,14 @@ const script = Great_Vibes({
   weight: "400",
   subsets: ["latin"],
   display: "swap",
+});
+
+const xingkai = Ma_Shan_Zheng({
+  variable: "--font-xingkai",
+  weight: "400",
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
 });
 
 const displayEn = Space_Grotesk({
@@ -79,7 +88,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="zh-CN"
       suppressHydrationWarning
-      className={`${serif.variable} ${sans.variable} ${mono.variable} ${script.variable} ${displayEn.variable} ${displayZh.variable}`}
+      className={`${serif.variable} ${sans.variable} ${mono.variable} ${script.variable} ${xingkai.variable} ${displayEn.variable} ${displayZh.variable}`}
     >
       <head>
         <meta name="darkreader-lock" />

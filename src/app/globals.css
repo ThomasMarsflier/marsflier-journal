@@ -214,6 +214,10 @@
   font-family: var(--font-script), "Snell Roundhand", "Apple Chancery", cursive;
 }
 
+@utility font-xingkai {
+  font-family: "Xingkai SC", "STXingkai", "FZXingKai-S04S", var(--font-xingkai), "Kaiti SC", "STKaiti", serif;
+}
+
 @utility font-display {
   font-family: var(--font-display-en), var(--font-display-zh), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }

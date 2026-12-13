@@ -76,11 +76,12 @@ const ORBIT_COLLECTIONS: OrbitCardItem[] = [
   { kicker: "04 · SHELF", scriptWord: "Library" },
   { kicker: "05 · AUDIO", scriptWord: "Vinyl" },
   { kicker: "06 · SPACE", scriptWord: "Studio" },
+  { kicker: "07 · MOOD", scriptWord: "Nocturne" },
+  { kicker: "08 · MIND", scriptWord: "Solitude" },
 ];
 
 export function HeroColophon({
   profile,
-  entries = [],
   stats,
   galleryRef,
   onOpenReaderPass,
@@ -116,31 +117,6 @@ export function HeroColophon({
     },
     [theme, palette, lightPalette, setPalette, setLightPalette],
   );
-
-  // 从已发布作品中挑选真实封面图作为 3D 环绕画廊的视觉切片
-  const tileImages = useMemo(() => {
-    const covers: string[] = [];
-    for (const item of entries) {
-      if (item.cover_url && !covers.includes(item.cover_url)) {
-        covers.push(item.cover_url);
-      }
-      if (covers.length >= 6) break;
-    }
-    if (covers.length === 0 && profile.hero_backdrop_url) {
-      covers.push(profile.hero_backdrop_url);
-    }
-    return covers;
-  }, [entries, profile.hero_backdrop_url]);
-
-  const rightCardAvatars = useMemo(() => {
-    const list: string[] = [];
-    if (profile.avatar_url) list.push(profile.avatar_url);
-    for (const img of tileImages) {
-      if (!list.includes(img)) list.push(img);
-      if (list.length >= 3) break;
-    }
-    return list;
-  }, [profile.avatar_url, tileImages]);
 
   const subtitle = useMemo(() => {
     if (profile.bio.length >= 2) {
@@ -189,7 +165,6 @@ export function HeroColophon({
         headImageUrl="/images/orbit-head.webp"
         headImageAlt={`${profile.name} 艺术人像`}
         orbitCards={ORBIT_COLLECTIONS}
-        tileImages={tileImages}
         navItems={navItems}
         leftCardStatus={profile.status.label}
         leftCardTitle="数字花园脉搏"
@@ -197,13 +172,13 @@ export function HeroColophon({
         leftCardStats={stats}
         rightCardTitle="访客创作广场"
         rightCardSubtitle={"定制你的主页与歌单，\n分享属于你的作品。"}
-        rightCardAvatars={rightCardAvatars}
+        rightCardAvatar={profile.avatar_url}
         onRightCardClick={onEnterCommunity}
         badgeText="MARSFLIER DIGITAL GARDEN • SLOW READING •"
         bottomRightTitle="Less noise."
         bottomRightSubtitle="More clarity."
         onScrollDown={scrollToPortal}
-        ringSeconds={48}
+        ringSeconds={50}
         brandSlot={
           <div className="flex items-center gap-3">
             <BrandEmblem className="size-10 shrink-0 transition-transform duration-700 hover:rotate-6 sm:size-11" />
