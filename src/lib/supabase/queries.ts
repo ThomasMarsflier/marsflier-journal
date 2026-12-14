@@ -129,6 +129,7 @@ function mapProfile(row: DbSiteProfile): Profile {
             photo_url: proxifyPublicMediaUrl(item.photo_url) || item.photo_url,
           }))
       : [],
+    edition_config: startHere.edition_config ?? undefined,
     portal_headline: startHere.portal_headline?.trim() || mockProfile.portal_headline,
     portal_video_url: startHere.portal_video_url?.trim() || mockProfile.portal_video_url,
     portal_section_videos: {

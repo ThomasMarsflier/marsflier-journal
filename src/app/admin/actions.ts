@@ -252,6 +252,46 @@ export async function saveProfileAction(input: SaveProfileInput): Promise<{ erro
   return {};
 }
 
+/**
+ * 创作者在首页「每月选刊 / 精选展示」区直接保存自选展品与左右排版顺序
+ */
+export async function saveEditionConfigAction(editionConfig: {
+  essay_slug?: string | null;
+  photo_slug?: string | null;
+  thought_slug?: string | null;
+  hide_photo?: boolean;
+  hide_thought?: boolean;
+  swap_sides?: boolean;
+}): Promise<{ error?: string }> {
+  const { supabase, error } = await requireAdmin();
+  if (!supabase) return { error: error ?? "未授权" };
+
+  const { data: row, error: fetchErr } = await supabase
+    .from("site_profile")
+    .select("start_here_config")
+    .eq("id", 1)
+    .maybeSingle<{ start_here_config: Record<string, unknown> | null }>();
+
+  if (fetchErr) return { error: fetchErr.message };
+
+  const nextStartHere = {
+    ...(row?.start_here_config && typeof row.start_here_config === "object"
+      ? row.start_here_config
+      : {}),
+    edition_config: editionConfig,
+  };
+
+  const { error: updateErr } = await supabase
+    .from("site_profile")
+    .update({ start_here_config: nextStartHere })
+    .eq("id", 1);
+
+  if (updateErr) return { error: updateErr.message };
+
+  invalidateHomeCache();
+  return {};
+}
+
 export async function toggleReactionApprovalAction(id: string, isApproved: boolean) {
   const { supabase, error } = await requireAdmin();
   if (!supabase) return { error };

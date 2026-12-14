@@ -103,6 +103,8 @@ export function MasonryGallery({
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [dragGhostPos, setDragGhostPos] = useState<{ x: number; y: number; width: number } | null>(null);
   const [trashHover, setTrashHover] = useState(false);
+  const [editionDropHover, setEditionDropHover] = useState(false);
+  const [droppedToEditionEntry, setDroppedToEditionEntry] = useState<Entry | null>(null);
   const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
   const [galleryToast, setGalleryToast] = useState<string | null>(null);
 
@@ -118,6 +120,7 @@ export function MasonryGallery({
   const justDraggedRef = useRef(false);
   const lastSwapRef = useRef<{ targetKey: string; time: number }>({ targetKey: "", time: 0 });
   const trashHoverRef = useRef(false);
+  const editionHoverRef = useRef(false);
   const orderedKeysRef = useRef<string[]>([]);
 
   // 读取持久化的画廊缩放列数 & 访客自定义卡片排列顺序
@@ -391,16 +394,38 @@ export function MasonryGallery({
       });
 
       // 检测创作者是否拖入右侧删除区
-      const canTrash = isAdmin && entries.some((ent) => ent.id === pending.key);
+      const draggedEnt = entries.find((ent) => ent.id === pending.key) ?? null;
+      const canTrash = isAdmin && Boolean(draggedEnt);
       const inTrash = canTrash && e.clientX >= window.innerWidth - 136;
       if (inTrash !== trashHoverRef.current) {
         trashHoverRef.current = inTrash;
         setTrashHover(inTrash);
       }
-      if (inTrash) return;
+      if (inTrash) {
+        if (editionHoverRef.current) {
+          editionHoverRef.current = false;
+          setEditionDropHover(false);
+        }
+        return;
+      }
+
+      const els = document.elementsFromPoint(e.clientX, e.clientY);
+
+      // 检测是否拖入顶部的「每月选刊 / 精选展示」投放区
+      const canPinEdition =
+        filter === "all" &&
+        draggedEnt &&
+        (draggedEnt.type === "essay" || draggedEnt.type === "photo" || draggedEnt.type === "thought");
+      const inEdition = Boolean(
+        canPinEdition && els.some((el) => Boolean((el as HTMLElement).closest?.("[data-edition-dropzone]"))),
+      );
+      if (inEdition !== editionHoverRef.current) {
+        editionHoverRef.current = inEdition;
+        setEditionDropHover(inEdition);
+      }
+      if (inEdition) return;
 
       // 实时命中指针下方的目标卡片并立刻交换顺序，驱动 Framer Motion layout 流畅避让动效
-      const els = document.elementsFromPoint(e.clientX, e.clientY);
       let targetKey: string | null = null;
       for (const el of els) {
         const cardEl = (el as HTMLElement).closest?.("[data-card-key]") as HTMLElement | null;
@@ -435,10 +460,13 @@ export function MasonryGallery({
       const wasActive = pending.active;
       const draggedKey = pending.key;
       const droppedInTrash = trashHoverRef.current;
+      const droppedInEdition = editionHoverRef.current;
 
       pendingDragRef.current = null;
       trashHoverRef.current = false;
+      editionHoverRef.current = false;
       setTrashHover(false);
+      setEditionDropHover(false);
       setDraggingKey(null);
       setDragGhostPos(null);
 
@@ -446,6 +474,11 @@ export function MasonryGallery({
         const targetEntry = entries.find((ent) => ent.id === draggedKey);
         if (targetEntry) {
           void handleTrashDrop(targetEntry);
+        }
+      } else if (wasActive && droppedInEdition) {
+        const targetEntry = entries.find((ent) => ent.id === draggedKey);
+        if (targetEntry) {
+          setDroppedToEditionEntry(targetEntry);
         }
       }
 
@@ -550,7 +583,7 @@ export function MasonryGallery({
       id="gallery"
       aria-label="内容画廊"
       style={{ borderTopLeftRadius: sheetRadius, borderTopRightRadius: sheetRadius }}
-      className="relative z-20 min-h-screen w-full max-w-[100dvw] overflow-x-clip border-t border-white/15 bg-canvas shadow-[0_-40px_110px_rgba(0,0,0,0.45)] dark:bg-[#09090D] dark:shadow-[0_-48px_130px_rgba(0,0,0,0.92)] md:dark:bg-[#09090D]/96 md:dark:backdrop-blur-3xl"
+      className="relative z-20 min-h-screen w-full max-w-[100dvw] overflow-x-clip border-t border-white/15 bg-canvas shadow-[0_-40px_110px_rgba(0,0,0,0.45)] dark:bg-[#09090D] dark:shadow-[0_-48px_130px_rgba(0,0,0,0.92)]"
     >
       {/* 升起时的三色碰撞液态折射顶部光晕桥接 */}
       <motion.div
@@ -983,7 +1016,18 @@ export function MasonryGallery({
           );
         })()}
 
-        {filter==="all" && <Edition entries={entries} open={onSelectEntry}/>}
+        {filter === "all" && (
+          <Edition
+            entries={entries}
+            issueMap={issueMap}
+            initialConfig={profile.edition_config}
+            isAdmin={isAdmin}
+            dropHoverEntry={editionDropHover ? draggingEntry : null}
+            externalDropEntry={droppedToEditionEntry}
+            onExternalDropHandled={() => setDroppedToEditionEntry(null)}
+            open={onSelectEntry}
+          />
+        )}
         {/* 音乐分面板 / 微信读书书架分面板 / 4 列错位瀑布流 */}
         <div ref={gridRef}>
           {filter === "music" ? (

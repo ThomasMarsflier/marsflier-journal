@@ -9,7 +9,6 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { flushSync } from "react-dom";
 
 export type Theme = "light" | "dark";
 export type DarkPalette = "obsidian" | "bordeaux" | "aurora" | "absinthe";
@@ -113,7 +112,18 @@ export const themeInitScript = `(function(){try{var t=localStorage.getItem("${TH
 /* ------------------------------------------------------------------
  * 以 <html> 为唯一事实来源的外部 store
  * ------------------------------------------------------------------ */
+type ViewTransitionLike = {
+  ready: Promise<void>;
+  finished: Promise<void>;
+  skipTransition?: () => void;
+};
+
 const listeners = new Set<() => void>();
+let activeViewTransition: ViewTransitionLike | null = null;
+
+function notifyListeners() {
+  listeners.forEach((l) => l());
+}
 
 function readTheme(): Theme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
@@ -131,30 +141,35 @@ function readLightPalette(): LightPalette {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  window.addEventListener("mars-theme",listener);
-  return () => {listeners.delete(listener);window.removeEventListener("mars-theme",listener)};
+  window.addEventListener("mars-theme", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("mars-theme", listener);
+  };
 }
 
-function applyThemeState(theme: Theme, palette?: DarkPalette, lightPalette?: LightPalette) {
+function applyThemeDom(theme: Theme, palette?: DarkPalette, lightPalette?: LightPalette) {
   const root = document.documentElement;
+  delete root.dataset.hourTone;
   root.classList.toggle("dark", theme === "dark");
   root.style.colorScheme = theme;
   if (palette) root.dataset.palette = palette;
   if (lightPalette) root.dataset.lightPalette = lightPalette;
 
   try {
-    localStorage.removeItem("mars-clock");
-    window.dispatchEvent(new Event("mars-clock"));
+    if (localStorage.getItem("mars-clock") === "on") {
+      localStorage.removeItem("mars-clock");
+      window.dispatchEvent(new Event("mars-clock"));
+    }
     localStorage.setItem(THEME_STORAGE_KEY, theme);
     if (palette) localStorage.setItem(PALETTE_STORAGE_KEY, palette);
     if (lightPalette) localStorage.setItem(LIGHT_PALETTE_STORAGE_KEY, lightPalette);
   } catch {
     /* 隐私模式等场景下忽略 */
   }
-  listeners.forEach((l) => l());
 }
 
-type ThemeEventLike =
+export type ThemeEventLike =
   | { clientX: number; clientY: number; currentTarget?: EventTarget | null }
   | null
   | undefined;
@@ -177,31 +192,89 @@ function resolveOrigin(event: ThemeEventLike) {
   return { x: w / 2, y: h / 2 };
 }
 
-function runWithInkTransition(event: ThemeEventLike, commit: () => void) {
+/**
+ * 墨水晕染全屏切换动效：
+ * 1. 直接在 ViewTransition 回调内同步更新 <html> 属性（<1ms），不调用 flushSync 阻塞主线程
+ * 2. 通过 Web Animations API 将具体像素坐标交给合成线程驱动 ::view-transition-new(root) 的圆形扩散，
+ *    避免 CSS 变量在伪元素 keyframes 中失效或掉帧
+ * 3. 在快照捕获完成后再通知 React 订阅者更新按钮图标状态，彻底消除主题切换卡顿
+ */
+export function runWithInkTransition(
+  event: ThemeEventLike,
+  commitDom: () => void,
+  afterSnapshot?: () => void,
+) {
   const root = document.documentElement;
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   if (typeof document.startViewTransition === "function" && !reduceMotion) {
+    if (activeViewTransition) {
+      try {
+        activeViewTransition.skipTransition();
+      } catch {
+        /* ignore */
+      }
+      activeViewTransition = null;
+    }
+
     const { x, y } = resolveOrigin(event);
-    const radius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y),
+    const radius = Math.ceil(
+      Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)),
     );
+
     root.style.setProperty("--ink-x", `${x}px`);
     root.style.setProperty("--ink-y", `${y}px`);
-    root.style.setProperty("--ink-r", `${Math.ceil(radius)}px`);
+    root.style.setProperty("--ink-r", `${radius}px`);
+    root.classList.add("theme-transitioning");
 
-    document.startViewTransition(() => {
-      flushSync(commit);
+    const transition = document.startViewTransition(() => {
+      commitDom();
     });
+    activeViewTransition = transition;
+
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${radius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 580,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            pseudoElement: "::view-transition-new(root)",
+          },
+        );
+        if (afterSnapshot) {
+          window.requestAnimationFrame(afterSnapshot);
+        }
+      })
+      .catch(() => {
+        afterSnapshot?.();
+      });
+
+    transition.finished
+      .finally(() => {
+        if (activeViewTransition === transition) {
+          activeViewTransition = null;
+        }
+        root.classList.remove("theme-transitioning");
+      })
+      .catch(() => {
+        /* noop */
+      });
+
     return;
   }
 
   if (!reduceMotion) {
     root.classList.add("theme-fallback-transition");
-    window.setTimeout(() => root.classList.remove("theme-fallback-transition"), 460);
+    window.setTimeout(() => root.classList.remove("theme-fallback-transition"), 440);
   }
-  commit();
+  commitDom();
+  afterSnapshot?.();
 }
 
 interface ThemeContextValue {
@@ -245,25 +318,45 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       } else if (!root.dataset.lightPalette) {
         root.dataset.lightPalette = "moonmist";
       }
-      listeners.forEach((l) => l());
+      notifyListeners();
     } catch {
       /* noop */
     }
   }, []);
 
   const setTheme = useCallback((next: Theme, event?: ThemeEventLike) => {
-    if (next === readTheme()) return;
-    runWithInkTransition(event, () => applyThemeState(next));
+    if (next === readTheme() && !document.documentElement.dataset.hourTone) return;
+    runWithInkTransition(
+      event,
+      () => applyThemeDom(next),
+      () => notifyListeners(),
+    );
   }, []);
 
   const setPalette = useCallback((next: DarkPalette, event?: ThemeEventLike) => {
-    if (readTheme() === "dark" && next === readPalette()) return;
-    runWithInkTransition(event, () => applyThemeState("dark", next, undefined));
+    if (readTheme() === "dark" && next === readPalette() && !document.documentElement.dataset.hourTone) {
+      return;
+    }
+    runWithInkTransition(
+      event,
+      () => applyThemeDom("dark", next, undefined),
+      () => notifyListeners(),
+    );
   }, []);
 
   const setLightPalette = useCallback((next: LightPalette, event?: ThemeEventLike) => {
-    if (readTheme() === "light" && next === readLightPalette()) return;
-    runWithInkTransition(event, () => applyThemeState("light", undefined, next));
+    if (
+      readTheme() === "light" &&
+      next === readLightPalette() &&
+      !document.documentElement.dataset.hourTone
+    ) {
+      return;
+    }
+    runWithInkTransition(
+      event,
+      () => applyThemeDom("light", undefined, next),
+      () => notifyListeners(),
+    );
   }, []);
 
   const toggleTheme = useCallback(

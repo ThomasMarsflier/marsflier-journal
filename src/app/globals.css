@@ -261,8 +261,8 @@
 
 /* ------------------------------------------------------------------
  * 墨水晕染 · View Transitions
- * ThemeProvider 在 <html> 上写入 --ink-x / --ink-y / --ink-r，
- * 新快照从点击坐标以圆形向全屏扩散，旧快照保持静止。
+ * ThemeProvider 通过 Web Animations API 驱动 ::view-transition-new(root)
+ * 从点击坐标以圆形向全屏扩散，旧快照保持静止。
  * ------------------------------------------------------------------ */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -276,16 +276,13 @@
 
 ::view-transition-new(root) {
   z-index: 2;
-  animation: ink-spread var(--ink-duration) var(--ink-ease) both;
 }
 
-@keyframes ink-spread {
-  from {
-    clip-path: circle(0px at var(--ink-x, 50%) var(--ink-y, 50%));
-  }
-  to {
-    clip-path: circle(var(--ink-r, 150vmax) at var(--ink-x, 50%) var(--ink-y, 50%));
-  }
+/* 切换快照期间暂停普通子元素过渡，避免与 View Transition 冲突导致卡顿 */
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
 }
 
 /* 不支持 View Transitions 时的平滑回退：短暂开启颜色过渡 */

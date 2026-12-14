@@ -119,6 +119,15 @@ export interface DailyLuminaireItem {
   link_slug?: string;
 }
 
+export interface EditionShowcaseConfig {
+  essay_slug?: string | null;
+  photo_slug?: string | null;
+  thought_slug?: string | null;
+  hide_photo?: boolean;
+  hide_thought?: boolean;
+  swap_sides?: boolean;
+}
+
 export interface Profile {
   name: string;
   name_en: string;
@@ -139,6 +148,7 @@ export interface Profile {
   daily_figure_heading?: string;
   daily_figure_slugs?: string[];
   daily_luminaires?: DailyLuminaireItem[];
+  edition_config?: EditionShowcaseConfig;
   portal_headline?: string;
   portal_video_url?: string;
   portal_section_videos?: Partial<Record<GalleryFilter, string>>;
@@ -271,6 +281,7 @@ export interface DbSiteProfile {
     daily_figure_heading?: string;
     daily_figure_slugs?: string[];
     daily_luminaires?: DailyLuminaireItem[];
+    edition_config?: EditionShowcaseConfig;
     portal_headline?: string;
     portal_video_url?: string;
     portal_section_videos?: Partial<Record<GalleryFilter, string>>;

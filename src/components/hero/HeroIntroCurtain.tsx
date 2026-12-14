@@ -11,8 +11,8 @@ interface HeroIntroCurtainProps {
 
 /**
  * 网页开场手写花体动画：
- * 1. 以 Great Vibes 铜版花体从左向右流淌写出 "Marsflier"（伴随笔尖微光与手绘花体下划尾饰）
- * 2. 落笔点出朱砂句点 "." 后，幕布轻盈消融，将舞台交给首页扉页与和纸胶带贴照片动效
+ * 1. 以 Great Vibes 铜版花体从左向右流淌写出 "Marsflier"（伴随纯 GPU 合成的笔尖微光与花体下划尾饰）
+ * 2. 完整落笔点出朱砂句点 "." 并短暂停留欣赏后，幕布轻盈消融
  * 点击任意处或滚动可立即跳过。
  */
 export function HeroIntroCurtain({ name, onFinish }: HeroIntroCurtainProps) {
@@ -47,10 +47,11 @@ export function HeroIntroCurtain({ name, onFinish }: HeroIntroCurtainProps) {
       /* ignore */
     }
 
+    // 等待签名书写(1.3s) + 下划线(1.55s) + 落笔句点(1.75s) + 优雅停顿后退场
     const timer = window.setTimeout(() => {
       setVisible(false);
       onFinish?.();
-    }, 1350);
+    }, 2350);
 
     const skip = () => {
       window.clearTimeout(timer);
@@ -80,51 +81,69 @@ export function HeroIntroCurtain({ name, onFinish }: HeroIntroCurtainProps) {
             onFinish?.();
           }}
           initial={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.65, ease: EASE } }}
-          className="fixed inset-0 z-40 flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-canvas px-6 select-none"
+          exit={{ opacity: 0, transition: { duration: 0.55, ease: EASE } }}
+          style={{ contain: "layout style paint" }}
+          className="fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-canvas px-6 select-none will-change-[opacity]"
           aria-label="开场签名动画，点击可跳过"
         >
-          {/* 柔和暗夜/暖纸中心光晕 */}
+          {/* 用零成本 radial-gradient 替代 blur-[120px]，消除首屏合成卡顿 */}
           <div
             aria-hidden
-            className="pointer-events-none absolute left-1/2 top-1/2 h-[46vh] w-[62vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#EBC9A0]/20 blur-[120px] dark:bg-[#6A4CE0]/18"
+            style={{
+              background:
+                "radial-gradient(ellipse 46% 36% at 50% 50%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 72%)",
+            }}
+            className="pointer-events-none absolute inset-0"
           />
 
           <div className="relative flex flex-col items-center">
-            {/* 花体手写主体 */}
+            {/* 花体手写主体：左右预留充足内边距，防止铜版花体斜笔首尾被裁剪 */}
             <div className="relative inline-flex items-baseline">
-              {/* 底层极淡笔迹导引 */}
-              <span
-                aria-hidden
-                style={{ fontFamily: 'var(--font-script), "Snell Roundhand", "Apple Chancery", cursive' }}
-                className="font-script text-[clamp(4.4rem,12vw,8.8rem)] leading-[1.15] tracking-[0.02em] text-ink/[0.06]"
-              >
-                {name}
-              </span>
+              <div className="relative px-5 py-2 sm:px-7">
+                {/* 底层极淡笔迹导引 */}
+                <span
+                  aria-hidden
+                  style={{
+                    fontFamily:
+                      'var(--font-script), "Snell Roundhand", "Apple Chancery", cursive',
+                  }}
+                  className="font-script block whitespace-nowrap text-[clamp(3.8rem,10.5vw,8.2rem)] leading-[1.2] tracking-[0.02em] text-ink/[0.07]"
+                >
+                  {name}
+                </span>
 
-              {/* 从左向右如钢笔墨水流淌般显现的花体字 */}
-              <motion.span
-                initial={{ clipPath: "inset(0 100% 0 0)" }}
-                animate={{ clipPath: "inset(0 0% 0 0)" }}
-                transition={{ duration: 1.32, delay: 0.12, ease: [0.37, 0, 0.2, 1] }}
-                style={{ fontFamily: 'var(--font-script), "Snell Roundhand", "Apple Chancery", cursive' }}
-                className="font-script absolute inset-0 text-[clamp(4.4rem,12vw,8.8rem)] leading-[1.15] tracking-[0.02em] text-ink"
-              >
-                {name}
-              </motion.span>
+                {/* 从左向右如钢笔墨水流淌般显现的花体字 */}
+                <motion.span
+                  initial={{ clipPath: "inset(-12% 100% -12% 0%)" }}
+                  animate={{ clipPath: "inset(-12% 0% -12% 0%)" }}
+                  transition={{ duration: 1.25, delay: 0.12, ease: [0.37, 0, 0.2, 1] }}
+                  style={{
+                    fontFamily:
+                      'var(--font-script), "Snell Roundhand", "Apple Chancery", cursive',
+                  }}
+                  className="font-script absolute inset-0 px-5 py-2 whitespace-nowrap text-[clamp(3.8rem,10.5vw,8.2rem)] leading-[1.2] tracking-[0.02em] text-ink will-change-[clip-path] sm:px-7"
+                >
+                  {name}
+                </motion.span>
 
-              {/* 跟随书写前沿滑动的钢笔尖微光 */}
-              <motion.span
-                aria-hidden
-                initial={{ left: "2%", opacity: 0 }}
-                animate={{
-                  left: ["2%", "98%"],
-                  opacity: [0, 1, 1, 0],
-                  y: [4, -6, 5, -2],
-                }}
-                transition={{ duration: 1.32, delay: 0.12, ease: [0.37, 0, 0.2, 1] }}
-                className="pointer-events-none absolute top-1/2 size-3 -translate-y-1/2 rounded-full bg-accent shadow-[0_0_22px_6px_rgba(232,131,92,0.75)]"
-              />
+                {/* 纯 GPU transform 驱动的钢笔尖微光（不触发布局重排） */}
+                <motion.span
+                  aria-hidden
+                  initial={{ x: "0%", opacity: 0, scale: 0.7 }}
+                  animate={{
+                    x: ["0%", "100%"],
+                    opacity: [0, 0.95, 0.95, 0],
+                    scale: [0.7, 1, 1, 0.6],
+                  }}
+                  transition={{ duration: 1.25, delay: 0.12, ease: [0.37, 0, 0.2, 1] }}
+                  className="pointer-events-none absolute inset-x-5 top-1/2 -translate-y-1/2 will-change-transform sm:inset-x-7"
+                >
+                  <span
+                    className="block size-2.5 rounded-full bg-accent"
+                    style={{ boxShadow: "0 0 18px 4px color-mix(in srgb, var(--accent) 70%, transparent)" }}
+                  />
+                </motion.span>
+              </div>
 
               {/* 落笔朱砂句点 */}
               <motion.span
@@ -133,10 +152,10 @@ export function HeroIntroCurtain({ name, onFinish }: HeroIntroCurtainProps) {
                 transition={{
                   type: "spring",
                   stiffness: 420,
-                  damping: 18,
-                  delay: 1.32,
+                  damping: 20,
+                  delay: 1.28,
                 }}
-                className="ml-1 inline-block font-serif text-[clamp(3.2rem,8vw,6rem)] leading-none text-accent"
+                className="-ml-3 inline-block font-serif text-[clamp(3rem,7.5vw,5.6rem)] leading-none text-accent will-change-transform sm:-ml-4"
               >
                 .
               </motion.span>
@@ -156,14 +175,14 @@ export function HeroIntroCurtain({ name, onFinish }: HeroIntroCurtainProps) {
                 strokeLinecap="round"
                 initial={{ pathLength: 0, opacity: 0 }}
                 animate={{ pathLength: 1, opacity: 1 }}
-                transition={{ duration: 0.72, delay: 0.92, ease: EASE }}
+                transition={{ duration: 0.68, delay: 0.88, ease: EASE }}
               />
             </svg>
 
             <motion.p
               initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 0.65, y: 0 }}
-              transition={{ duration: 0.55, delay: 1.05, ease: EASE }}
+              animate={{ opacity: 0.7, y: 0 }}
+              transition={{ duration: 0.5, delay: 1.0, ease: EASE }}
               className="mt-4 font-mono text-[10.5px] uppercase tracking-[0.34em] text-muted"
             >
               Digital Garden · Opening
