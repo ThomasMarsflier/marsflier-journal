@@ -909,8 +909,9 @@ export function Edition({
             style={{
               fontFamily:
                 '"Xingkai SC", "STXingkai", "FZXingKai-S04S", var(--font-xingkai), "Kaiti SC", "STKaiti", serif',
+              WebkitTextStroke: "0.35px currentColor",
             }}
-            className="font-xingkai line-clamp-2 block text-[clamp(22px,2.2vw,30px)] font-normal leading-[1.85] tracking-[0.06em]"
+            className="font-xingkai line-clamp-2 block text-[clamp(24px,2.35vw,32px)] font-bold leading-[1.8] tracking-[0.06em]"
           >
             {thought.excerpt || thought.title}
           </span>
