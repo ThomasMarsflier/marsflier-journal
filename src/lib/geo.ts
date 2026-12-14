@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 export interface GeoInfo {
   country: string;
   region: string;
@@ -146,6 +144,7 @@ function normalizePlace(raw: string): string {
   const cleaned = raw
     .trim()
     .replace(/\s+(Province|Municipality|Autonomous Region|SAR|City)$/i, "")
+    .replace(/(省|市|自治区|特别行政区)$/, "")
     .trim();
   if (!cleaned) return "";
   const mapped = CN_PLACE_ZH[cleaned.toLowerCase()];
@@ -158,12 +157,20 @@ function normalizeCountry(codeOrName: string): string {
   return COUNTRY_ZH[trimmed] || COUNTRY_ZH[trimmed.toUpperCase()] || trimmed;
 }
 
+function safeDecodeHeader(raw: string | null): string {
+  if (!raw) return "";
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export function buildLocationLabel(country: string, region: string, city: string): string {
   const parts: string[] = [];
   for (const item of [country, region, city]) {
     const val = item.trim();
     if (!val) continue;
-    // 避免 “中国香港 · 香港” 或 “北京 · 北京” 重复
     if (parts.some((p) => p === val || p.endsWith(val))) continue;
     parts.push(val);
   }
@@ -171,9 +178,12 @@ export function buildLocationLabel(country: string, region: string, city: string
 }
 
 export function extractClientIp(headers: Headers): string {
+  // 优先读取腾讯云 EdgeOne、Cloudflare、Nginx/代理标准客户端 IP 头
   const candidates = [
-    headers.get("x-nf-client-connection-ip"),
+    headers.get("eo-connecting-ip"),
+    headers.get("x-tencent-client-ip"),
     headers.get("cf-connecting-ip"),
+    headers.get("x-nf-client-connection-ip"),
     headers.get("x-real-ip"),
     headers.get("x-forwarded-for")?.split(",")[0],
   ];
@@ -223,8 +233,21 @@ export function maskIp(ip: string): string {
   return ip.slice(0, 12);
 }
 
+/** 纯 JS 轻量稳定哈希（零 Node 内置依赖，100% 兼容腾讯云 EdgeOne Pages 边缘运行时） */
 export function hashVisitorFallback(ip: string, ua: string): string {
-  return `h_${createHash("sha256").update(`${ip}|${ua}`).digest("hex").slice(0, 20)}`;
+  const input = `${ip}|${ua}`;
+  let h1 = 0xdeadbeef ^ input.length;
+  let h2 = 0x41c6ce57 ^ input.length;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  const hex =
+    (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+  return `h_${hex}`;
 }
 
 export function detectDeviceLabel(ua: string): string {
@@ -267,48 +290,37 @@ export function isLikelyBot(ua: string): boolean {
   );
 }
 
-function parseNetlifyGeoHeader(rawHeader: string | null): GeoInfo | null {
-  if (!rawHeader) return null;
-  try {
-    const decoded = Buffer.from(rawHeader, "base64").toString("utf-8");
-    const parsed = JSON.parse(decoded) as {
-      city?: string;
-      subdivision?: { name?: string; code?: string };
-      country?: { name?: string; code?: string };
-    };
-    const country = normalizeCountry(parsed.country?.code || parsed.country?.name || "");
-    const region = normalizePlace(parsed.subdivision?.name || "");
-    const city = normalizePlace(parsed.city || "");
-    if (!country && !region && !city) return null;
+function parsePlatformGeoHeaders(headers: Headers): GeoInfo | null {
+  // 1. 腾讯云 EdgeOne 地理信息头（如已开启）
+  const eoCountry = safeDecodeHeader(
+    headers.get("eo-client-country") || headers.get("x-eo-country"),
+  );
+  const eoRegion = safeDecodeHeader(
+    headers.get("eo-client-region") || headers.get("x-eo-region"),
+  );
+  const eoCity = safeDecodeHeader(headers.get("eo-client-city") || headers.get("x-eo-city"));
+  if (eoCountry || eoRegion || eoCity) {
+    const country = normalizeCountry(eoCountry);
+    const region = normalizePlace(eoRegion);
+    const city = normalizePlace(eoCity);
     return {
       country,
       region,
       city,
       locationLabel: buildLocationLabel(country, region, city),
     };
-  } catch {
-    return null;
   }
-}
 
-function parsePlatformGeoHeaders(headers: Headers): GeoInfo | null {
-  const nf = parseNetlifyGeoHeader(headers.get("x-nf-geo"));
-  if (nf) return nf;
-
-  const vercelCountry = headers.get("x-vercel-ip-country") || headers.get("cf-ipcountry") || "";
-  const vercelRegion = headers.get("x-vercel-ip-country-region") || "";
-  const vercelCity = headers.get("x-vercel-ip-city") || "";
+  // 2. Vercel / Cloudflare 常见地理信息头
+  const vercelCountry = safeDecodeHeader(
+    headers.get("x-vercel-ip-country") || headers.get("cf-ipcountry"),
+  );
+  const vercelRegion = safeDecodeHeader(headers.get("x-vercel-ip-country-region"));
+  const vercelCity = safeDecodeHeader(headers.get("x-vercel-ip-city"));
   if (vercelCountry || vercelCity) {
-    const safeDecode = (s: string) => {
-      try {
-        return decodeURIComponent(s);
-      } catch {
-        return s;
-      }
-    };
-    const country = normalizeCountry(safeDecode(vercelCountry));
-    const region = normalizePlace(safeDecode(vercelRegion));
-    const city = normalizePlace(safeDecode(vercelCity));
+    const country = normalizeCountry(vercelCountry);
+    const region = normalizePlace(vercelRegion);
+    const city = normalizePlace(vercelCity);
     return {
       country,
       region,
@@ -320,35 +332,76 @@ function parsePlatformGeoHeaders(headers: Headers): GeoInfo | null {
   return null;
 }
 
-async function lookupIpGeoExternal(ip: string): Promise<GeoInfo | null> {
+async function lookupIpGeoZh(ip: string): Promise<GeoInfo | null> {
   if (!ip || isPrivateOrLocalIp(ip)) return null;
+
+  // 优先：支持简体中文地名的 ip-api.com
+  try {
+    const res = await fetch(
+      `http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,regionName,city`,
+      {
+        signal: AbortSignal.timeout(2200),
+        cache: "no-store",
+      },
+    );
+    if (res.ok) {
+      const data = (await res.json()) as {
+        status?: string;
+        country?: string;
+        regionName?: string;
+        city?: string;
+      };
+      if (data.status === "success") {
+        const country = normalizeCountry(data.country || "");
+        const region = normalizePlace(data.regionName || "");
+        const city = normalizePlace(data.city || "");
+        if (country || region || city) {
+          return {
+            country,
+            region,
+            city,
+            locationLabel: buildLocationLabel(country, region, city),
+          };
+        }
+      }
+    }
+  } catch {
+    /* fallback below */
+  }
+
+  // 备选：HTTPS 的 ipwho.is + 内置中文省市映射
   try {
     const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
       signal: AbortSignal.timeout(2200),
       cache: "no-store",
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      success?: boolean;
-      country_code?: string;
-      country?: string;
-      region?: string;
-      city?: string;
-    };
-    if (!data.success) return null;
-    const country = normalizeCountry(data.country_code || data.country || "");
-    const region = normalizePlace(data.region || "");
-    const city = normalizePlace(data.city || "");
-    if (!country && !region && !city) return null;
-    return {
-      country,
-      region,
-      city,
-      locationLabel: buildLocationLabel(country, region, city),
-    };
+    if (res.ok) {
+      const data = (await res.json()) as {
+        success?: boolean;
+        country_code?: string;
+        country?: string;
+        region?: string;
+        city?: string;
+      };
+      if (data.success) {
+        const country = normalizeCountry(data.country_code || data.country || "");
+        const region = normalizePlace(data.region || "");
+        const city = normalizePlace(data.city || "");
+        if (country || region || city) {
+          return {
+            country,
+            region,
+            city,
+            locationLabel: buildLocationLabel(country, region, city),
+          };
+        }
+      }
+    }
   } catch {
-    return null;
+    /* ignore */
   }
+
+  return null;
 }
 
 export async function resolveGeoFromRequest(headers: Headers, ip: string): Promise<GeoInfo> {
@@ -366,7 +419,7 @@ export async function resolveGeoFromRequest(headers: Headers, ip: string): Promi
     };
   }
 
-  const fromApi = await lookupIpGeoExternal(ip);
+  const fromApi = await lookupIpGeoZh(ip);
   if (fromApi) return fromApi;
 
   if (fromHeaders) return fromHeaders;
