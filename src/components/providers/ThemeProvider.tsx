@@ -210,7 +210,7 @@ export function runWithInkTransition(
   if (typeof document.startViewTransition === "function" && !reduceMotion) {
     if (activeViewTransition) {
       try {
-        activeViewTransition.skipTransition();
+        activeViewTransition.skipTransition?.();
       } catch {
         /* ignore */
       }
