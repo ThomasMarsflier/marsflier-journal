@@ -898,14 +898,22 @@ export function Edition({
         )}
       </div>
 
-      {/* 底部精选闪念金句 */}
+      {/* 底部精选闪念金句：行楷书法字体 */}
       {thought && (
         <button
           type="button"
           onClick={() => open(thought)}
-          className="mx-auto mt-7 block max-w-3xl text-center font-serif text-[clamp(16px,1.5vw,21px)] font-medium leading-[1.9] text-ink/90 transition-colors hover:text-accent"
+          className="mx-auto mt-7 block max-w-3xl text-center text-ink/90 transition-colors hover:text-accent"
         >
-          <span className="line-clamp-2">{thought.excerpt || thought.title}</span>
+          <span
+            style={{
+              fontFamily:
+                '"Xingkai SC", "STXingkai", "FZXingKai-S04S", var(--font-xingkai), "Kaiti SC", "STKaiti", serif',
+            }}
+            className="font-xingkai line-clamp-2 block text-[clamp(22px,2.2vw,30px)] font-normal leading-[1.85] tracking-[0.06em]"
+          >
+            {thought.excerpt || thought.title}
+          </span>
         </button>
       )}
     </section>
