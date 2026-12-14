@@ -844,3 +844,38 @@ a,
 .mobile-scroll-x::-webkit-scrollbar {
   display: none;
 }
+
+/* Time lighting is opt-in. Manual palettes stay intact. */
+html:root[data-hour-tone="dawn"]{--bg-canvas:#e6edf1;--accent:#48687e;--bg-card:#f6f9fc}
+html:root[data-hour-tone="day"]{--bg-canvas:#f4f1ea;--accent:#806347;--bg-card:#fffdf7}
+html:root[data-hour-tone="gold"]{--bg-canvas:#f5e1c8;--accent:#994b2f;--bg-card:#ffefe0}
+html:root[data-hour-tone="night"]{--bg-canvas:#100f12;--accent:#d8c5a8;--bg-card:#1b1817}
+html:root[data-hour-tone="midnight"]{--bg-canvas:#060d1b;--accent:#b6cde5;--bg-card:#10192d}
+@media(pointer:fine) and (prefers-reduced-motion:no-preference){
+ #colophon .man{translate:var(--dx,0px) var(--dy,0px);transition:translate .55s ease-out}
+ #colophon .ringwrap{translate:calc(-1 * var(--dx,0px)) calc(-1 * var(--dy,0px));transition:translate .75s ease-out}
+ #colophon::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 33% 60% at var(--beam,50% 60%),color-mix(in srgb,var(--accent) 12%,transparent),transparent)}
+}
+.edition{display:grid;grid-template-columns:4fr 5fr;gap:2rem;align-items:center;margin-bottom:2.5rem;padding-block:1rem 2rem;border-bottom:1px solid var(--border-subtle)}
+.edition h2{font:600 clamp(26px,3.2vw,52px)/1.35 var(--font-serif);margin:1.4rem 0 1rem;text-wrap:balance}
+.edition p{color:var(--text-secondary);font-size:15px;line-height:2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.edition span{display:block;margin-top:22px;font-size:13px;color:var(--accent)}
+.edition .plate{overflow:hidden;border-radius:12px;position:relative}
+.edition img{width:100%;height:clamp(230px,30vw,430px);object-fit:cover;transition:transform 1s}
+.edition .plate:hover img{transform:scale(1.035)}
+.edition small{position:absolute;inset:auto 0 0;padding:46px 20px 18px;color:white;font:11px var(--font-mono);text-align:left;background:linear-gradient(transparent,#060607bd)}
+.edition .marginal{grid-column:1/-1;margin:auto;font:500 clamp(16px,1.5vw,22px)/1.95 var(--font-serif);max-width:34em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.edition button:disabled{opacity:.3}
+@media(max-width:720px){.edition{grid-template-columns:1fr;gap:20px}}
+.prose-ink.prose-ink--dropcap{font-family:var(--font-serif),serif;font-size:clamp(17px,1.48vw,20px);line-height:2}
+.byline{text-align:right;margin:40px 0 20px;font:40px var(--font-script),cursive;color:var(--accent)}
+.deck::after{content:"";position:absolute;inset:0;border-radius:100%;background:conic-gradient(from 35deg,transparent,#ffffff25 10%,transparent 18%,transparent 50%,#ffffff1e 60%,transparent 70%);pointer-events:none}
+.deck .stylus{position:absolute;z-index:1;right:-6px;top:3px;height:72%;width:4px;border-radius:6px;background:linear-gradient(90deg,#705e46,#fff6dc,#b78e59);transform-origin:50% 0;transform:rotate(-5deg);transition:transform .85s ease;box-shadow:2px 2px 5px #0007}
+.stylus:before,.stylus:after{content:"";position:absolute;left:50%;translate:-50%;width:16px;height:16px;background:#343032;border:3px solid #ceb98e;border-radius:50%}
+.stylus:after{bottom:-6px;height:20px;width:9px;border-radius:1px;border-width:1px}
+.deck[data-playing=true] .stylus{transform:rotate(23deg)}
+.library-pass{position:relative;isolation:isolate;overflow:hidden;margin-top:18px;padding:19px;border-radius:10px;border:1px solid #a58c65;background:linear-gradient(120deg,#141822,#353537 48%,#191820);color:#efd7ad;box-shadow:inset 0 0 0 5px #1d1b1b,inset 0 0 0 6px #ab936780}
+.library-pass small,.library-pass span{display:block;font:9px var(--font-mono);letter-spacing:.12em}
+.library-pass strong{display:block;font:600 23px var(--font-serif);margin:20px 0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%}
+.library-pass div{margin-top:20px;font-size:11px}
+.library-pass i{position:absolute;right:6%;bottom:18%;border:3px double #ccb38c;border-radius:50%;display:grid;place-items:center;aspect-ratio:1;width:21%;rotate:-18deg;font:16px var(--font-serif)}

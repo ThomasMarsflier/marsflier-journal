@@ -131,7 +131,8 @@ function readLightPalette(): LightPalette {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  window.addEventListener("mars-theme",listener);
+  return () => {listeners.delete(listener);window.removeEventListener("mars-theme",listener)};
 }
 
 function applyThemeState(theme: Theme, palette?: DarkPalette, lightPalette?: LightPalette) {
@@ -142,6 +143,8 @@ function applyThemeState(theme: Theme, palette?: DarkPalette, lightPalette?: Lig
   if (lightPalette) root.dataset.lightPalette = lightPalette;
 
   try {
+    localStorage.removeItem("mars-clock");
+    window.dispatchEvent(new Event("mars-clock"));
     localStorage.setItem(THEME_STORAGE_KEY, theme);
     if (palette) localStorage.setItem(PALETTE_STORAGE_KEY, palette);
     if (lightPalette) localStorage.setItem(LIGHT_PALETTE_STORAGE_KEY, lightPalette);

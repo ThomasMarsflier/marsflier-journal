@@ -293,6 +293,7 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
           allEntries={homeData.entries}
         />
 
+        <div className="byline">Marsflier</div>
         <EntryEngagement slug={entry.slug} initialClaps={entry.views_count ?? 0} />
 
         <BacklinksSection backlinks={backlinks} />

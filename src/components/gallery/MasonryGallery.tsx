@@ -38,7 +38,8 @@ import { MusicTrackCard } from "@/components/music/MusicTrackCard";
 import { NowPanel } from "@/components/now/NowPanel";
 import { useGlobalMusic } from "@/components/providers/GlobalMusicProvider";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
-import { COLLECTION_MAP, COLLECTIONS, isContentCollection } from "@/lib/collections";
+import { Edition } from "./Edition";
+import { COLLECTION_MAP, COLLECTIONS, isContentCollection, resolveEntryCollection } from "@/lib/collections";
 import { useColumnCount } from "@/lib/hooks";
 import { EASE } from "@/lib/motion";
 import type {
@@ -599,7 +600,7 @@ export function MasonryGallery({
                     : filter === "now"
                       ? `Now & Links · ${profile.status.label}`
                       : filter === "graph"
-                        ? `Knowledge Constellation · ${String(allEntries.length).padStart(2, "0")} Nodes`
+                        ? `The Universe Within`
                         : filter === "annual"
                           ? `Year in Review · ${new Date().getFullYear()} Special`
                           : filter === "community"
@@ -909,7 +910,7 @@ export function MasonryGallery({
             },
           };
 
-          if (filter === "community") return null;
+          if (filter === "community" || filter === "graph") return null;
 
           const base = defaults[filter];
           const bannerImage = override?.image_url?.trim() || base.image;
@@ -982,6 +983,7 @@ export function MasonryGallery({
           );
         })()}
 
+        {filter==="all" && <Edition entries={entries} open={onSelectEntry}/>}
         {/* 音乐分面板 / 微信读书书架分面板 / 4 列错位瀑布流 */}
         <div ref={gridRef}>
           {filter === "music" ? (
@@ -991,7 +993,7 @@ export function MasonryGallery({
           ) : filter === "politics" && !isAdmin && !discourseUnlocked ? (
             <DiscourseVaultGate onUnlocked={onDiscourseUnlocked} />
           ) : filter === "archive" ? (
-            <ArchivePanel entries={allEntries} onSelectEntry={onSelectEntry} />
+            <ArchivePanel entries={allEntries.filter(e=>isAdmin || discourseUnlocked || resolveEntryCollection(e)!=="politics")} onSelectEntry={onSelectEntry} />
           ) : filter === "now" ? (
             <NowPanel
               profile={profile}
@@ -1003,7 +1005,7 @@ export function MasonryGallery({
               onSelectTrack={handleSelectInlineTrack}
             />
           ) : filter === "graph" ? (
-            <GraphPanel entries={allEntries} onSelectEntry={onSelectEntry} />
+            <GraphPanel tracks={tracks} books={weread.shelf.books} onTrack={handleSelectInlineTrack} entries={allEntries.filter(e => isAdmin || discourseUnlocked || resolveEntryCollection(e) !== "politics")} onSelectEntry={onSelectEntry} />
           ) : filter === "annual" ? (
             <AnnualReportPanel
               profile={profile}

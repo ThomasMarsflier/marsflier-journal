@@ -1,413 +1,138 @@
 "use client";
-
-import { motion } from "framer-motion";
-import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GlowBorder, handleGlowPointerMove } from "@/components/common/GlowBorder";
-import { TYPE_LABEL } from "@/lib/mock-data";
-import { EASE } from "@/lib/motion";
-import type { Entry } from "@/lib/types";
+import { createPortal } from "react-dom";
+import { Maximize2, Minimize2, Minus, Plus, RotateCcw, X, ArrowUpRight } from "lucide-react";
 import { extractLinkedSlugs } from "@/lib/wikilinks";
+import type { Entry, FavoriteTrack, WeReadShelfBook } from "@/lib/types";
+import "./sky.css";
 
-interface GraphNode {
-  id: string;
-  kind: "entry" | "tag";
-  label: string;
-  entry?: Entry;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  degree: number;
+const colors = {随笔:"#ffd38b",闪念:"#fffaf1",影像:"#82d9ff",书影音:"#ffada1",音乐:"#c4a2ff",书架:"#8be1bd",标签:"#ccbdab"};
+type Kind = keyof typeof colors;
+type Star = {id:string; name:string; kind:Kind; caption:string; open?:()=>void; url?:string; date?:string};
+type Point = {x:number;y:number};
+function field(canvas:HTMLCanvasElement) {
+ const ctx=canvas.getContext("2d");
+ if(!ctx)return;
+ let seed=703;
+ const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+ const {width:w,height:h}=canvas;
+ for(let i=0;i<13800;i++){
+  const dust=i<11500,x=rand()*w,y=dust?h*(.87-.76*x/w+(rand()+rand()+rand()-1.5)*.245):rand()*h;
+  const r=dust?rand()*.95:rand()**5*1.8+.44;
+  ctx.fillStyle=rand()<.24?"#ffdcab":"#dfedff";
+  ctx.globalAlpha=dust?.06+rand()*.3:rand()*.78+.12;
+  ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+  if(r>2){ctx.fillRect(x-6,y-.35,12,.7);ctx.fillRect(x-.35,y-6,.7,12)}
+ }
 }
 
-interface GraphEdge {
-  source: string;
-  target: string;
-  kind: "tag" | "wikilink";
-}
-
-/**
- * 思想星图（Knowledge Graph）：
- * - 将所有随笔/闪念/影像与标签、[[双向链接]] 编织为可拖拽、可缩放、悬停聚焦的交互星系
- * - 点击任意作品节点直接原地 3D 翻开阅读
- */
-export function GraphPanel({
-  entries,
-  onSelectEntry,
-}: {
-  entries: Entry[];
-  onSelectEntry: (entry: Entry) => void;
-}) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const [zoom, setZoom] = useState(1);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-
-  const width = 960;
-  const height = 560;
-
-  // 构建节点与连线
-  const { initialNodes, edges } = useMemo(() => {
-    const nodeMap = new Map<string, GraphNode>();
-    const edgeList: GraphEdge[] = [];
-    const tagSet = new Set<string>();
-
-    const total = Math.max(1, entries.length);
-    entries.forEach((entry, idx) => {
-      const angle = (idx / total) * Math.PI * 2;
-      const r = 155 + (idx % 3) * 42;
-      nodeMap.set(`e:${entry.slug}`, {
-        id: `e:${entry.slug}`,
-        kind: "entry",
-        label: entry.title,
-        entry,
-        x: width / 2 + Math.cos(angle) * r,
-        y: height / 2 + Math.sin(angle) * r * 0.72,
-        vx: 0,
-        vy: 0,
-        degree: 0,
-      });
-
-      for (const t of entry.tags.slice(0, 4)) {
-        const clean = t.trim();
-        if (!clean) continue;
-        tagSet.add(clean);
-      }
-    });
-
-    const tagArr = Array.from(tagSet);
-    tagArr.forEach((tag, idx) => {
-      const angle = (idx / Math.max(1, tagArr.length)) * Math.PI * 2 + 0.4;
-      const r = 75 + (idx % 2) * 35;
-      nodeMap.set(`t:${tag}`, {
-        id: `t:${tag}`,
-        kind: "tag",
-        label: `#${tag}`,
-        x: width / 2 + Math.cos(angle) * r,
-        y: height / 2 + Math.sin(angle) * r * 0.75,
-        vx: 0,
-        vy: 0,
-        degree: 0,
-      });
-    });
-
-    for (const entry of entries) {
-      const srcId = `e:${entry.slug}`;
-      for (const t of entry.tags.slice(0, 4)) {
-        const clean = t.trim();
-        const tid = `t:${clean}`;
-        if (nodeMap.has(tid)) {
-          edgeList.push({ source: srcId, target: tid, kind: "tag" });
-          nodeMap.get(srcId)!.degree += 1;
-          nodeMap.get(tid)!.degree += 1;
-        }
-      }
-      for (const targetSlug of extractLinkedSlugs(entry, entries)) {
-        const tgtId = `e:${targetSlug}`;
-        if (nodeMap.has(tgtId)) {
-          edgeList.push({ source: srcId, target: tgtId, kind: "wikilink" });
-          nodeMap.get(srcId)!.degree += 2;
-          nodeMap.get(tgtId)!.degree += 2;
-        }
-      }
+export function GraphPanel({entries,tracks,books,onSelectEntry,onTrack}:{
+ entries:Entry[];tracks:FavoriteTrack[];books:WeReadShelfBook[];onSelectEntry:(e:Entry)=>void;onTrack:(t:FavoriteTrack)=>void
+}){
+ const [view,tilt]=useState({x:0,y:0});
+ const [full,expand]=useState(false), [filter,choose]=useState<Kind|null>(null);
+ const [focus,select]=useState(""),[hover,highlight]=useState("");
+ const [zoom,scale]=useState(1),[pan,move]=useState({x:0,y:0});
+ const [offset,shift]=useState<Record<string,Point>>({});
+ const [size,resize]=useState({w:960,h:520});
+ const sky=useRef<HTMLDivElement>(null), canvas=useRef<HTMLCanvasElement>(null);
+ const drag=useRef<{id:string;start:Point;base:Point;moved:boolean}|null>(null);
+ const {stars,links}=useMemo(()=>{
+   const stars:Star[]=[],tags=new Set<string>(),links:[string,string][]=[];
+   const notes=[...entries].sort((a,b)=>b.created_at.localeCompare(a.created_at));
+   for(const e of notes){
+    const id="e"+e.slug;
+    stars.push({id,name:e.title,kind:({essay:"随笔",thought:"闪念",photo:"影像",media:"书影音"} as const)[e.type],caption:e.excerpt,date:e.created_at,open:()=>onSelectEntry(e)});
+    for(const tag of e.tags.map(t=>t.trim()).filter(Boolean)){tags.add(tag);links.push([id,"#"+tag])}
+    for(const s of extractLinkedSlugs(e,entries))links.push([id,"e"+s]);
+   }
+   for(const tag of tags) stars.push({id:"#"+tag,name:"#"+tag,kind:"标签",caption:""});
+   for(const t of tracks) stars.push({id:"m"+t.id,name:t.title,caption:t.artist,kind:"音乐",date:t.created_at,open:t.audio_url?()=>onTrack(t):undefined,url:t.audio_url?undefined:t.external_url||undefined});
+   for(const b of books) stars.push({id:"b"+b.bookId,name:b.title,caption:b.author,kind:"书架",url:b.readerLink});
+   return {stars,links};
+ },[entries,tracks,books,onSelectEntry,onTrack]);
+ useEffect(()=>{
+  if(canvas.current)field(canvas.current);
+ },[full]);
+ useEffect(()=>{
+  const el=sky.current!;
+  const ob=new ResizeObserver(()=>resize({w:el.clientWidth,h:el.clientHeight}));
+  ob.observe(el);
+  return ()=>ob.disconnect();
+ },[full]);
+ useEffect(()=>{
+  const old=document.body.style.overflow;
+  if(full)document.body.style.overflow="hidden";
+  function key(e:KeyboardEvent){if(e.key==="Escape"){if(focus)select("");else expand(false)}}
+  window.addEventListener("keydown",key);
+  return ()=>{if(full)document.body.style.overflow=old;window.removeEventListener("keydown",key)};
+ },[full,focus]);
+ const current=stars.find(s=>s.id===focus), active=focus||hover;
+ const neighbors=new Set(links.flatMap(([a,b])=>a===active?[b]:b===active?[a]:[]));
+ const visible=stars.filter(s=>!filter||s.kind===filter);
+ const spots=new Map<string,Point>(), seats:Point[]=[];
+ const {w,h}=size;
+ const nodes=visible.map((s,i)=>{
+   const angle=i*2.39996, radius=Math.sqrt((i+.5)/visible.length);
+   const x=w*.445*radius*Math.cos(angle), y=h*.425*radius*Math.sin(angle);
+   const depth=1+.14*Math.sin(i*4.73);
+   const pos={x:w/2+(x+(offset[s.id]?.x||0))*zoom+pan.x+view.x*(depth-1),y:h/2+(y+(offset[s.id]?.y||0))*zoom+pan.y+view.y*(depth-1)};
+   spots.set(s.id,pos);
+   const nearby=neighbors.has(s.id),lit=s.id===active;
+   const label=(lit||nearby||(!active&&s.kind!=="标签"&&i<(w<600?7:19)))&&pos.x>52&&pos.x<w-52&&pos.y<h-32&&!seats.some(p=>Math.abs(p.x-pos.x)<126&&Math.abs(p.y-pos.y)<42);
+   if(label)seats.push(pos);
+   return <button key={s.id} data-star={s.id} className="star" aria-label={s.kind+" · "+s.name}
+     aria-pressed={focus===s.id} style={{left:pos.x,top:pos.y,color:colors[s.kind],opacity:active&&!lit&&!nearby?.28:1}}
+     onMouseEnter={()=>highlight(s.id)} onMouseLeave={()=>highlight("")}
+     onClick={e=>{if(e.detail&&drag.current?.moved)return;select(focus===s.id?"":s.id)}}>
+     <i style={{transform:"scale("+(lit?1.65:depth)+") rotate(45deg)",borderRadius:s.kind==="标签"?"1px":"100%"}}/>
+     {label&&<span>{s.name}</span>}</button>
+ });
+ function reset(){move({x:0,y:0});scale(1);shift({});select("");highlight("")}
+ function magnify(k:number){const next=Math.max(.6,Math.min(3,zoom*k));move({x:pan.x*next/zoom,y:pan.y*next/zoom});scale(next)}
+ const content=<section className={"memory-sky"+(full?" expanded":"")} aria-label="记忆星空" data-lenis-prevent={full?true:undefined}>
+  <canvas ref={canvas} width={2000} height={1200} aria-hidden/>
+  <header><div><small>MARSFLIER　 /　 STAR ATLAS</small><h2>记忆星空</h2></div>
+   <nav>{([[Minus,"缩小",()=>magnify(.8)],[Plus,"放大",()=>magnify(1.25)],[RotateCcw,"复位",reset],[full?Minimize2:Maximize2,full?"退出全屏":"全屏",()=>expand(!full)]] as const).map(([Icon,title,fn])=>
+    <button key={String(title)} aria-label={String(title)} title={String(title)} onClick={fn}><Icon size={16}/></button>)}</nav>
+  </header>
+  <div className="sky-field" ref={sky}
+   onPointerDown={e=>{
+     if(!e.isPrimary)return;
+     const target=(e.target as HTMLElement).closest<HTMLElement>("[data-star]");
+     const id=target?.dataset.star||"";
+     (target||e.currentTarget).setPointerCapture(e.pointerId);
+     drag.current={id,start:{x:e.clientX,y:e.clientY},base:id?(offset[id]||{x:0,y:0}):pan,moved:false};
+   }}
+   onPointerLeave={()=>tilt({x:0,y:0})}
+   onPointerMove={e=>{
+    if(!e.buttons&&e.pointerType==="mouse"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      const box=e.currentTarget.getBoundingClientRect();
+      tilt({x:90*((e.clientX-box.left)/box.width-.5),y:80*((e.clientY-box.top)/box.height-.5)});
     }
-
-    return { initialNodes: Array.from(nodeMap.values()), edges: edgeList };
-  }, [entries]);
-
-  const [nodes, setNodes] = useState<GraphNode[]>(initialNodes);
-
-  // 轻量力导向模拟（约 120 步收敛，顺滑且不占 CPU）
-  useEffect(() => {
-    const sim: GraphNode[] = initialNodes.map((n) => ({ ...n }));
-    const byId = new Map(sim.map((n) => [n.id, n]));
-    let frame = 0;
-    let rafId = 0;
-
-    const tick = () => {
-      frame += 1;
-      // 1. 节点间斥力
-      for (let i = 0; i < sim.length; i++) {
-        for (let j = i + 1; j < sim.length; j++) {
-          const a = sim[i];
-          const b = sim[j];
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const distSq = dx * dx + dy * dy + 120;
-          const force = 2600 / distSq;
-          const dist = Math.sqrt(distSq);
-          const fx = (dx / dist) * force;
-          const fy = (dy / dist) * force;
-          a.vx -= fx;
-          a.vy -= fy;
-          b.vx += fx;
-          b.vy += fy;
-        }
-      }
-
-      // 2. 连线弹簧引力
-      for (const e of edges) {
-        const a = byId.get(e.source);
-        const b = byId.get(e.target);
-        if (!a || !b) continue;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-        const targetDist = e.kind === "wikilink" ? 110 : 125;
-        const diff = (dist - targetDist) * 0.025;
-        const fx = (dx / dist) * diff;
-        const fy = (dy / dist) * diff;
-        a.vx += fx;
-        a.vy += fy;
-        b.vx -= fx;
-        b.vy -= fy;
-      }
-
-      // 3. 温和向心力 + 阻尼
-      for (const n of sim) {
-        n.vx += (width / 2 - n.x) * 0.0045;
-        n.vy += (height / 2 - n.y) * 0.0055;
-        n.vx *= 0.84;
-        n.vy *= 0.84;
-        n.x = Math.max(54, Math.min(width - 54, n.x + n.vx));
-        n.y = Math.max(46, Math.min(height - 46, n.y + n.vy));
-      }
-
-      setNodes(sim.map((n) => ({ ...n })));
-
-      if (frame < 110) {
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [initialNodes, edges]);
-
-  // 计算与当前悬停节点相连的所有邻居（悬停聚焦脉络）
-  const connectedIds = useMemo(() => {
-    if (!hoveredId) return null;
-    const set = new Set<string>([hoveredId]);
-    for (const e of edges) {
-      if (e.source === hoveredId) set.add(e.target);
-      if (e.target === hoveredId) set.add(e.source);
-    }
-    return set;
-  }, [hoveredId, edges]);
-
-  const nodeMap = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
-  const hoveredNode = hoveredId ? nodeMap.get(hoveredId) ?? null : null;
-
-  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!draggingId || !svgRef.current) return;
-    const rect = svgRef.current.getBoundingClientRect();
-    const cx = ((e.clientX - rect.left) / rect.width) * width;
-    const cy = ((e.clientY - rect.top) / rect.height) * height;
-    const nx = width / 2 + (cx - width / 2) / zoom;
-    const ny = height / 2 + (cy - height / 2) / zoom;
-
-    setNodes((prev) =>
-      prev.map((n) =>
-        n.id === draggingId
-          ? {
-              ...n,
-              x: Math.max(40, Math.min(width - 40, nx)),
-              y: Math.max(40, Math.min(height - 40, ny)),
-            }
-          : n,
-      ),
-    );
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: EASE }}
-      onPointerMove={handleGlowPointerMove}
-      className="glow-card relative overflow-hidden rounded-[24px] bg-card shadow-card"
-    >
-      <GlowBorder />
-
-      {/* 顶部微工具条 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-subtle px-5 py-3.5">
-        <div className="flex items-center gap-4 font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-ink" />
-            作品 ({entries.length})
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rotate-45 bg-accent" />
-            标签 ({nodes.length - entries.length})
-          </span>
-          <span className="hidden sm:inline">悬停聚焦脉络 · 拖拽节点 · 点击作品阅读</span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
-            aria-label="缩小星图"
-            className="grid size-7 place-items-center rounded-full border border-subtle bg-canvas text-muted hover:border-accent/50 hover:text-ink"
-          >
-            <ZoomOut className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.15).toFixed(2))))}
-            aria-label="放大星图"
-            className="grid size-7 place-items-center rounded-full border border-subtle bg-canvas text-muted hover:border-accent/50 hover:text-ink"
-          >
-            <ZoomIn className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setZoom(1);
-              setNodes(initialNodes.map((n) => ({ ...n })));
-            }}
-            aria-label="重置视图"
-            className="grid size-7 place-items-center rounded-full border border-subtle bg-canvas text-muted hover:border-accent/50 hover:text-ink"
-          >
-            <RotateCcw className="size-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {/* 星图画布 */}
-      <div className="relative h-[520px] w-full overflow-hidden bg-[radial-gradient(ellipse_at_50%_45%,color-mix(in_srgb,var(--accent)_8%,transparent)_0%,transparent_72%)] sm:h-[580px]">
-        <svg
-          ref={svgRef}
-          viewBox={`0 0 ${width} ${height}`}
-          onPointerMove={handlePointerMove}
-          onPointerUp={() => setDraggingId(null)}
-          onPointerLeave={() => {
-            setDraggingId(null);
-            setHoveredId(null);
-          }}
-          className="size-full cursor-grab select-none active:cursor-grabbing"
-        >
-          <g
-            transform={`translate(${width / 2} ${height / 2}) scale(${zoom}) translate(${-width / 2} ${-height / 2})`}
-          >
-            {/* 连线层 */}
-            {edges.map((e, i) => {
-              const a = nodeMap.get(e.source);
-              const b = nodeMap.get(e.target);
-              if (!a || !b) return null;
-              const isLit =
-                !connectedIds ||
-                (connectedIds.has(e.source) && connectedIds.has(e.target));
-              return (
-                <line
-                  key={`${e.source}-${e.target}-${i}`}
-                  x1={a.x}
-                  y1={a.y}
-                  x2={b.x}
-                  y2={b.y}
-                  stroke={
-                    e.kind === "wikilink"
-                      ? "var(--accent)"
-                      : "currentColor"
-                  }
-                  strokeOpacity={
-                    !isLit ? 0.05 : e.kind === "wikilink" ? 0.72 : 0.16
-                  }
-                  strokeWidth={e.kind === "wikilink" ? 1.6 : 0.9}
-                  strokeDasharray={e.kind === "wikilink" ? undefined : "3 3"}
-                  className="text-ink transition-opacity duration-300"
-                />
-              );
-            })}
-
-            {/* 节点层 */}
-            {nodes.map((node) => {
-              const isLit = !connectedIds || connectedIds.has(node.id);
-              const isHovered = hoveredId === node.id;
-              const radius =
-                node.kind === "entry"
-                  ? Math.min(10, 5.5 + node.degree * 0.7)
-                  : Math.min(7, 4 + node.degree * 0.45);
-
-              return (
-                <g
-                  key={node.id}
-                  transform={`translate(${node.x} ${node.y})`}
-                  opacity={isLit ? 1 : 0.16}
-                  className="cursor-pointer transition-opacity duration-300"
-                  onPointerEnter={() => setHoveredId(node.id)}
-                  onPointerDown={(ev) => {
-                    ev.stopPropagation();
-                    setDraggingId(node.id);
-                  }}
-                  onClick={() => {
-                    if (node.kind === "entry" && node.entry) {
-                      onSelectEntry(node.entry);
-                    }
-                  }}
-                >
-                  {isHovered && (
-                    <circle
-                      r={radius + 9}
-                      fill="var(--accent)"
-                      fillOpacity={0.18}
-                    />
-                  )}
-
-                  {node.kind === "entry" ? (
-                    <circle
-                      r={isHovered ? radius + 2 : radius}
-                      fill={isHovered ? "var(--accent)" : "var(--text-primary)"}
-                      stroke="var(--bg-card)"
-                      strokeWidth={1.6}
-                    />
-                  ) : (
-                    <rect
-                      x={-radius}
-                      y={-radius}
-                      width={radius * 2}
-                      height={radius * 2}
-                      transform="rotate(45)"
-                      fill="var(--accent)"
-                      fillOpacity={isHovered ? 1 : 0.78}
-                    />
-                  )}
-
-                  <text
-                    y={radius + 14}
-                    textAnchor="middle"
-                    fill="var(--text-primary)"
-                    fillOpacity={isHovered ? 1 : node.kind === "entry" ? 0.78 : 0.62}
-                    fontSize={node.kind === "entry" ? 11 : 10}
-                    fontWeight={isHovered ? 700 : 500}
-                    className="pointer-events-none"
-                  >
-                    {node.label.length > 14 ? `${node.label.slice(0, 14)}…` : node.label}
-                  </text>
-                </g>
-              );
-            })}
-          </g>
-        </svg>
-
-        {/* 左下角悬停预览小卡片 */}
-        {hoveredNode && hoveredNode.kind === "entry" && hoveredNode.entry && (
-          <div className="liquid-glass-surface pointer-events-none absolute bottom-4 left-4 max-w-[300px] rounded-[16px] p-3.5 shadow-xl">
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-accent">
-              {TYPE_LABEL[hoveredNode.entry.type]} · 点击翻开阅读
-            </p>
-            <p className="mt-1 font-serif text-[14.5px] font-bold text-ink">
-              {hoveredNode.entry.title}
-            </p>
-            {hoveredNode.entry.excerpt && (
-              <p className="mt-1 line-clamp-2 text-[11.5px] text-muted">
-                {hoveredNode.entry.excerpt}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-    </motion.div>
-  );
+    const d=drag.current;if(!d||!e.buttons||!e.isPrimary)return;
+    const x=e.clientX-d.start.x,y=e.clientY-d.start.y;
+    if(Math.hypot(x,y)<4)return;
+    d.moved=true;
+    if(d.id)shift(o=>({...o,[d.id]:{x:d.base.x+x/zoom,y:d.base.y+y/zoom}}));
+    else move({x:d.base.x+x,y:d.base.y+y});
+   }}
+   onPointerCancel={()=>{drag.current=null}}
+   onClick={e=>{if(e.target===e.currentTarget&&!drag.current?.moved)select("")}}>
+   <svg width="100%" height="100%" aria-hidden>{links.map(([a,b],i)=>{
+    const p=spots.get(a),q=spots.get(b);if(!p||!q)return null;
+    const hot=active===a||active===b;
+    return <line key={i} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={hot?"#ffdda3":"#aecff3"} opacity={hot?.88:active?.06:.28} strokeWidth={hot?1.2:.7} strokeDasharray={b.startsWith("#")?"3 4":undefined}/>
+   })}</svg>{nodes}
+  </div>
+  <div className="sky-index">{([null,...Object.keys(colors)] as (Kind|null)[]).map(k=><button key={k||"all"} aria-pressed={filter===k} onClick={()=>{reset();choose(k)}}>{k&&<i style={{background:colors[k]}}/>}{k||"全部"}</button>)}</div>
+  <footer>{visible.length} 颗星　 ·　拖动星图或星点，轻点查看</footer>
+  {current&&<aside><button aria-label="收起预览" onClick={()=>select("")}><X size={16}/></button>
+   <small>{current.kind}　{current.date?.slice(0,10)}</small><h3>{current.name}</h3>
+   {current.kind==="标签"?<div>{stars.filter(s=>neighbors.has(s.id)).map(s=><button key={s.id} onClick={()=>select(s.id)}>{s.name} ↗</button>)}</div>:<p>{current.caption}</p>}
+   {current.open&&<button onClick={()=>{expand(false);current.open?.()}}>{current.kind==="音乐"?"播放曲目":"打开作品"} <ArrowUpRight size={15}/></button>}
+   {current.url&&<a href={current.url} target="_blank" rel="noreferrer">{current.kind==="音乐"?"在 Apple Music 打开":"在微信读书打开"} ↗</a>}
+  </aside>}
+ </section>;
+ return full?createPortal(content,document.body):content;
 }

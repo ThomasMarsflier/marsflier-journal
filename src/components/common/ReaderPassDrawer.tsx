@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { LibraryPass } from "./LibraryPass";
 import { createPortal } from "react-dom";
 import { useMemo, useState, type FormEvent } from "react";
 import { ResendVerificationButton } from "@/components/auth/ResendVerificationButton";
@@ -389,6 +390,7 @@ export function ReaderPassDrawer({
                     </button>
                   </div>
 
+                  <LibraryPass name={displayName} number={user.id.slice(0,8).toUpperCase()} date={user.created_at.slice(0,10)} read={recentSlugs.length} saved={bookmarks.length}/>
                   {/* 仅对创作者本人展示进入后台入口 */}
                   {isAdmin && (
                     <Link

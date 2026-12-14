@@ -1,0 +1,35 @@
+.memory-sky{position:relative;isolation:isolate;color:#f7f3eb;overflow:hidden;border-radius:26px;height:clamp(610px,84svh,980px);background:radial-gradient(ellipse 46% 21% at 38% 64%,#62628140,transparent),radial-gradient(ellipse 45% 45% at 78% 14%,#28567b55,transparent),linear-gradient(149deg,#03060e 8%,#0e1930 38%,#25334b 47%,#191b32 53%,#080f1d 66%,#03060d);box-shadow:inset 0 0 110px #0008}
+.memory-sky.expanded{position:fixed;inset:0;height:100dvh;border-radius:0;z-index:9999}
+.memory-sky canvas,.sky-field svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.memory-sky canvas{opacity:.8;animation:stardrift 38s ease-in-out infinite alternate}
+@keyframes stardrift{to{transform:scale(1.07) rotate(1deg);opacity:.55}}
+.memory-sky header,.sky-index,.memory-sky footer{position:absolute;left:4%;right:4%;display:flex;align-items:center;justify-content:space-between}
+.memory-sky header{top:26px}
+.memory-sky small,.memory-sky footer{font:10px var(--font-mono);letter-spacing:.18em;color:#e8cfaa}
+.memory-sky h2{font:500 clamp(23px,3vw,34px) var(--font-serif);letter-spacing:.12em;margin-top:5px}
+.memory-sky nav{display:flex;gap:6px}
+.memory-sky nav button,.memory-sky aside>button:first-child{display:grid;place-items:center;width:36px;height:36px;border:1px solid #fff3;border-radius:50%}
+.memory-sky button:hover,.memory-sky button:focus-visible{color:white;background-color:#ffffff1c}
+.sky-field{position:absolute;inset:94px 1% 104px;touch-action:none;overflow:hidden;cursor:grab}
+.sky-field:active{cursor:grabbing}
+.memory-sky .star{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);width:29px;height:29px;border-radius:50%;transition:opacity .3s}
+.star i{width:7px;height:7px;background:currentColor;box-shadow:0 0 5px currentColor,0 0 15px currentColor,0 0 30px currentColor,inset 0 0 2px white;transition:transform .3s}
+.star[aria-pressed=true]{outline:1px solid currentColor;outline-offset:3px}
+.star span{position:absolute;pointer-events:none;top:28px;font-size:12px;color:#eeeef6;text-shadow:0 1px 4px black,0 0 6px black;max-width:108px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sky-index{bottom:43px;justify-content:center;gap:4px;flex-wrap:wrap}
+.sky-index button{display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:20px;font-size:12px;color:#b2bdcb}
+.sky-index button[aria-pressed=true]{background:#ffffff18;color:white;box-shadow:inset 0 0 0 1px #ffffff42}
+.sky-index i{width:6px;height:6px;border-radius:50%}
+.memory-sky footer{bottom:17px;justify-content:center;color:#abb6ca}
+.memory-sky aside{position:absolute;right:3%;bottom:102px;width:min(94%,320px);padding:22px;background:#07101fde;backdrop-filter:blur(20px);border:1px solid #fff3;border-radius:18px;max-height:55%;overflow:auto}
+.memory-sky aside>button:first-child{float:right}
+.memory-sky aside h3{font:600 20px/1.5 var(--font-serif);margin:10px 0}
+.memory-sky aside p{font-size:13px;color:#c9d1de;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.memory-sky aside button,.memory-sky aside a{display:flex;align-items:center;gap:6px;color:#eed2a8;font-size:13px;padding:6px 0}
+@media(max-width:660px){.sky-field{bottom:126px}.memory-sky aside{bottom:120px}.memory-sky small{font-size:8px}.memory-sky nav{gap:2px}.memory-sky nav button{width:31px;height:31px}.sky-index button{padding:5px 8px}.memory-sky footer{letter-spacing:0}.memory-sky canvas{object-fit:cover}}
+@media(prefers-reduced-motion:reduce){.memory-sky canvas{animation:none}}
+.memory-sky .star:focus-visible{opacity:1!important;outline:2px solid white;z-index:1}
+.memory-sky .star:hover i,.memory-sky .star:focus-visible i{box-shadow:0 0 4px 2px white,0 0 24px 6px currentColor}
+.memory-sky .star[aria-pressed=true]::before,.memory-sky .star[aria-pressed=true]::after{content:"";position:absolute;width:68px;height:1px;background:linear-gradient(90deg,transparent,currentColor,transparent)}
+.memory-sky .star[aria-pressed=true]::after{transform:rotate(90deg)}
+@media(max-height:500px){.memory-sky.expanded .sky-field{inset:66px 0 86px}.memory-sky.expanded header{top:6px}.memory-sky.expanded footer{display:none}.memory-sky.expanded .sky-index{bottom:4px}.memory-sky.expanded aside{bottom:72px}}

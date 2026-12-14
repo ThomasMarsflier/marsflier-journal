@@ -745,8 +745,10 @@ export function MusicPanel({
                         </div>
 
                         {/* 旋转迷你黑胶盘 */}
-                        <div className="relative mx-auto my-5 flex size-36 items-center justify-center">
-                          <motion.div
+                        <div className="deck relative mx-auto my-5 flex size-36 items-center justify-center" data-playing={isPlaying}
+>
+                          <i className="stylus" aria-hidden/>
+                          <motion.div key={activeTrack.id}
                             animate={isPlaying ? { rotate: 360 } : { rotate: 0 }}
                             transition={
                               isPlaying
@@ -787,6 +789,7 @@ export function MusicPanel({
                           </p>
                         </div>
 
+                        {activeTrack.note&&<blockquote className="my-4 border-l border-current/25 pl-3 text-sm leading-6">{activeTrack.note}</blockquote>}
                         {/* 进度条 + 播控按钮 */}
                         <div className="relative mt-4 space-y-3 border-t border-current/12 pt-3.5">
                           <div className="space-y-1">

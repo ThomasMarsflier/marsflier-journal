@@ -1,5 +1,6 @@
 "use client";
 
+import { Daylight } from "./Daylight";
 import { motion } from "framer-motion";
 import {
   AtSign,
@@ -158,8 +159,8 @@ export function HeroColophon({
         titleLine1={profile.name}
         titleLine2={profile.slogan}
         subtitle={subtitle}
-        primaryCta="访客广场 · 创作我的作品"
-        onPrimaryCta={onEnterCommunity}
+        primaryCta="探索记忆星空"
+        onPrimaryCta={() => onJumpSection?.("graph")}
         secondaryCta="推开数字门厅"
         onSecondaryCta={scrollToPortal}
         headImageUrl="/images/orbit-head.webp"
@@ -201,6 +202,7 @@ export function HeroColophon({
         rightHeaderSlot={
           <>
             <HeroReaderPassButton onClick={onOpenReaderPass} />
+            <Daylight />
             <button
               type="button"
               onClick={cyclePalette}

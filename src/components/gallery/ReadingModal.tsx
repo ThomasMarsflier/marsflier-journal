@@ -190,7 +190,7 @@ export function ReadingModal({
             }}
             style={{ transformStyle: "preserve-3d", backfaceVisibility: "hidden" }}
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 flex max-h-[93dvh] w-full max-w-[780px] flex-col overflow-hidden rounded-t-[26px] border border-subtle bg-glass shadow-2xl backdrop-blur-2xl sm:max-h-[88dvh] sm:rounded-[28px]"
+            className="relative z-10 flex max-h-[93dvh] w-full max-w-[810px] flex-col overflow-hidden rounded-t-[26px] border border-subtle bg-card shadow-2xl backdrop-blur-2xl sm:max-h-[88dvh] sm:rounded-[28px]"
           >
             {/* 翻面瞬间掠过的斜向反光高光 */}
             <motion.div
@@ -319,7 +319,7 @@ export function ReadingModal({
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: 0.08, ease: EASE }}
-                className="mx-auto max-w-[640px]"
+                className="mx-auto max-w-[680px]"
               >
                 <ModalEntryHeader entry={entry} issueNumber={issueNumber} />
 
@@ -366,7 +366,8 @@ export function ReadingModal({
                     </SelectionQuoteBar>
 
                     {/* 精选评论（所有作品开放评论，需创作者在后台审核后精选公开） */}
-                    <EntryEngagement
+                    <div className="byline">Marsflier</div>
+        <EntryEngagement
                       slug={entry.slug}
                       initialClaps={entry.views_count ?? 0}
                       compact

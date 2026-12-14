@@ -342,7 +342,7 @@ export function FloatingSidebar({
               </SidebarItem>
 
               <SidebarItem
-                label="CONSTELLATION"
+                label="记忆星空 · ATLAS"
                 active={filter === "graph"}
                 lensActive={(hoveredFilter ?? filter) === "graph"}
                 onHoverChange={(isHover) => {

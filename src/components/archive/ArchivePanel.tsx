@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveEntryCollection } from "@/lib/collections";
 import { motion } from "framer-motion";
 import { ArrowUpRight, Calendar, Feather, Shuffle } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -250,6 +251,13 @@ export function ArchivePanel({
                     </p>
 
                     <div className="grid gap-3 md:grid-cols-2">
+                      {mg.items.filter(e=>e.type==="photo" && resolveEntryCollection(e)!=="politics").slice(0,1).map(e=>e.type==="photo"&&(
+                        <button key={"plate"+e.id} onClick={()=>onSelectEntry(e)} className="relative overflow-hidden rounded-xl md:col-span-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img loading="lazy" alt={e.title} src={e.cover_url} className="h-56 w-full object-cover md:h-72"/>
+                          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-6 pt-16 text-left font-serif text-white">{e.location}　/　{e.created_at.slice(0,10)}</span>
+                        </button>
+                      ))}
                       {mg.items.map((item) => {
                         const d = new Date(item.created_at);
                         const dayStr = Number.isNaN(d.getTime())

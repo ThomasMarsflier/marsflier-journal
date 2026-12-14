@@ -423,7 +423,7 @@ const ORBIT_CSS = `
     0 0 18px color-mix(in srgb, var(--accent) 34%, transparent),
     0 2px 10px rgba(0,0,0,0.85);
 }
-.oh .bk .st{opacity:0.15}
+.oh .bk .st{opacity:0}
 
 /* connector pulse lines */
 .oh .lines{left:0;top:0;width:1440px;height:960px;pointer-events:none;overflow:visible}
@@ -872,6 +872,15 @@ export function OrbitHero({
   return (
     <section
       ref={rootRef}
+      onPointerMove={e=>{
+        if(e.pointerType!=="mouse"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+        const el=e.currentTarget,box=el.getBoundingClientRect();
+        const x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height;
+        el.style.setProperty("--beam", x*100+"% "+y*100+"%");
+        el.style.setProperty("--dx", (x-.5)*20+"px");
+        el.style.setProperty("--dy", (y-.5)*14+"px");
+      }}
+      onPointerLeave={e=>{for(const key of ["--beam","--dx","--dy"])e.currentTarget.style.removeProperty(key)}}
       id="colophon"
       aria-label="个人扉页"
       className={`oh ${className ?? ""}`}
@@ -882,7 +891,7 @@ export function OrbitHero({
       {isCompact ? (
         /* ---------------- 移动端 / 小屏平板专属响应式舞台 ---------------- */
         <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-xl flex-col justify-between px-5 pb-7 pt-5">
-          <header className="in-nav flex items-center justify-between gap-2">
+          <header className="in-nav flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               {brandSlot ?? (
                 <span className="font-script text-2xl tracking-wide text-ink">

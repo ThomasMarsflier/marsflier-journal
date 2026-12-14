@@ -82,6 +82,8 @@ export function PhotoLightbox({
           transition={{ duration: 0.28, ease: EASE }}
           className="fixed inset-0 z-50 flex flex-col justify-between bg-[#050507]/96 text-[#F7F5F0] backdrop-blur-2xl"
         >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img key={activePhoto.id} alt="" aria-hidden src={activePhoto.cover_url} className="pointer-events-none absolute inset-0 -z-10 size-full object-cover opacity-30 blur-[85px]"/>
           {/* 顶栏：胶片帧号 + EXIF 铭牌 + 操作 */}
           <header className="flex items-center justify-between gap-4 border-b border-white/10 px-6 py-4">
             <div className="flex min-w-0 items-center gap-3">
@@ -134,8 +136,8 @@ export function PhotoLightbox({
             <AnimatePresence mode="wait">
               <motion.figure
                 key={activePhoto.id}
-                initial={{ opacity: 0, scale: 0.97 }}
-                animate={{ opacity: 1, scale: 1 }}
+                initial={{ opacity: 0, scale: 0.97, filter:"brightness(1.6) saturate(0)" }}
+                animate={{ opacity: 1, scale: 1, filter:"brightness(1) saturate(1)" }}
                 exit={{ opacity: 0, scale: 0.97 }}
                 transition={{ duration: 0.32, ease: EASE }}
                 className="flex max-h-full max-w-full flex-col items-center"
