@@ -8,6 +8,7 @@ import {
   Noto_Serif_SC,
   Space_Grotesk,
 } from "next/font/google";
+import { Suspense } from "react";
 import { AmbientBackdrop } from "@/components/common/AmbientBackdrop";
 import { SiteVisitTracker } from "@/components/common/SiteVisitTracker";
 import { GlobalMusicProvider } from "@/components/providers/GlobalMusicProvider";
@@ -102,7 +103,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <GlobalMusicProvider>
               <SmoothScroll>
                 <AmbientBackdrop />
-                <SiteVisitTracker />
+                <Suspense fallback={null}>
+                  <SiteVisitTracker />
+                </Suspense>
                 <div className="relative z-10">{children}</div>
               </SmoothScroll>
             </GlobalMusicProvider>
