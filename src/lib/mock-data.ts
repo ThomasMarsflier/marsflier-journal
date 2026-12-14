@@ -29,10 +29,8 @@ export const profile: Profile = {
   },
   status: { label: "Online", detail: "沉浸写作中" },
   socials: [
-    { label: "GitHub", href: "https://github.com", icon: "github" },
-    { label: "邮件", href: "mailto:hello@example.com", icon: "mail" },
+    { label: "GitHub", href: "https://github.com/ThomasMarsflier", icon: "github" },
     { label: "RSS", href: "/feed.xml", icon: "rss" },
-    { label: "个人站", href: "https://example.com", icon: "globe" },
   ],
   start_here: {
     intro: "初次见面，这里是我的数字花园。随笔与光影正在陆续落笔。",

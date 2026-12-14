@@ -67,43 +67,34 @@ export function ReadingModal({
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [posterOpen, setPosterOpen] = useState(false);
   const [posterQuote, setPosterQuote] = useState("");
-  const [loadedContentMap, setLoadedContentMap] = useState<Record<string, string>>({});
-  const [loadingSlug, setLoadingSlug] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    entry: Entry;
+    userId: string;
+    content: string | null;
+  } | null>(null);
 
-  // 首页轻量化不含全文，点击文章时按需瞬时拉取并缓存正文
+  // 每次打开都通过服务端校验，避免把预览或其他账号的缓存当成全文。
   useEffect(() => {
     if (!entry || !user) return;
-    if (entry.content && entry.content.trim().length > 0) return;
-    if (loadedContentMap[entry.slug] !== undefined) return;
-    let active = true;
-    const slug = entry.slug;
-    const startTimer = window.setTimeout(() => {
-      if (active) setLoadingSlug(slug);
-    }, 0);
-    fetch(`/api/entries/${encodeURIComponent(slug)}`)
-      .then((res) => (res.ok ? res.json() : { content: "" }))
-      .then((data) => {
-        if (!active) return;
-        setLoadedContentMap((prev) => ({ ...prev, [slug]: data?.content ?? "" }));
-        setLoadingSlug((prev) => (prev === slug ? null : prev));
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetch(`/api/entries/${encodeURIComponent(entry.slug)}`, { signal, cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Unable to load entry");
+        const data = await res.json();
+        if (typeof data.content !== "string") throw new Error("Invalid entry");
+        if (!signal.aborted) setResult({ entry, userId: user.id, content: data.content });
       })
       .catch(() => {
-        if (!active) return;
-        setLoadedContentMap((prev) => ({ ...prev, [slug]: "" }));
-        setLoadingSlug((prev) => (prev === slug ? null : prev));
+        if (!signal.aborted) setResult({ entry, userId: user.id, content: null });
       });
-    return () => {
-      active = false;
-      window.clearTimeout(startTimer);
-    };
-  }, [entry, user, loadedContentMap]);
+    return () => controller.abort();
+  }, [entry, user]);
 
-  const resolvedContent = entry
-    ? entry.content && entry.content.trim().length > 0
-      ? entry.content
-      : (loadedContentMap[entry.slug] ?? "")
-    : "";
-  const isLoadingContent = Boolean(entry && loadingSlug === entry.slug && !resolvedContent);
+  if (result && (result.entry !== entry || result.userId !== user?.id)) setResult(null);
+  const current = result && result.entry === entry && result.userId === user?.id ? result : null;
+  const resolvedContent = current?.content ?? "";
+  const isLoadingContent = Boolean(entry && user && !current);
 
   const headings = useMemo(
     () => (resolvedContent ? extractMarkdownHeadings(resolvedContent) : []),
@@ -166,7 +157,7 @@ export function ReadingModal({
 
   return (
     <AnimatePresence>
-      {entry && (
+      {entry && user && (
         <div
           key="reading-modal-layer"
           role="dialog"
@@ -355,6 +346,8 @@ export function ReadingModal({
                           <div className="h-4 w-full animate-pulse rounded bg-ink/10" />
                           <div className="h-4 w-5/6 animate-pulse rounded bg-ink/10" />
                         </div>
+                      ) : current?.content === null ? (
+                        <p role="alert">正文加载失败，请关闭后重新打开。</p>
                       ) : (
                         <MarkdownViewer
                           content={resolvedContent}

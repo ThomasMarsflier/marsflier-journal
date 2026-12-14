@@ -549,7 +549,7 @@ export function MasonryGallery({
       id="gallery"
       aria-label="内容画廊"
       style={{ borderTopLeftRadius: sheetRadius, borderTopRightRadius: sheetRadius }}
-      className="relative z-20 min-h-screen overflow-x-clip border-t border-white/15 bg-canvas shadow-[0_-40px_110px_rgba(0,0,0,0.45)] dark:bg-[#09090D] dark:shadow-[0_-48px_130px_rgba(0,0,0,0.92)] md:dark:bg-[#09090D]/96 md:dark:backdrop-blur-3xl"
+      className="relative z-20 min-h-screen w-full max-w-[100dvw] overflow-x-clip border-t border-white/15 bg-canvas shadow-[0_-40px_110px_rgba(0,0,0,0.45)] dark:bg-[#09090D] dark:shadow-[0_-48px_130px_rgba(0,0,0,0.92)] md:dark:bg-[#09090D]/96 md:dark:backdrop-blur-3xl"
     >
       {/* 升起时的三色碰撞液态折射顶部光晕桥接 */}
       <motion.div
@@ -568,7 +568,7 @@ export function MasonryGallery({
         <div aria-hidden className="mx-auto mb-8 h-1 w-12 rounded-full bg-[var(--border-subtle)]" />
 
         {/* 顶栏：标题 + ⌘K 搜索（每个界面的眉标与大标题均可在 /admin/profile 定制） */}
-        <header className="mb-10 flex flex-col gap-5 border-b border-subtle pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <header className="mb-10 flex flex-col gap-5 border-b border-subtle pb-6 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           {(() => {
             const custom = profile.section_banners?.[filter];
             const defaultHeading = isContentCollection(filter)
@@ -610,7 +610,7 @@ export function MasonryGallery({
             const displayHeading = custom?.heading?.trim() || defaultHeading;
 
             return (
-              <div>
+              <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
                 <p className="font-mono text-[10.5px] uppercase tracking-[0.28em] text-[var(--accent-3)]">
                   {displayEyebrow}
                 </p>
@@ -622,7 +622,7 @@ export function MasonryGallery({
             );
           })()}
 
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="min-w-0 max-w-full flex flex-wrap items-center justify-end gap-2 sm:ml-auto">
             {/* 移动端专属 1列 / 2列 双排瀑布流快速切换（替代桌面端右侧转盘） */}
             {(filter === "all" || isContentCollection(filter)) && (
               <button

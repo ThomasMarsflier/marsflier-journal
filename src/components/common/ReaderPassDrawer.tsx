@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useMemo, useState, type FormEvent } from "react";
 import { ResendVerificationButton } from "@/components/auth/ResendVerificationButton";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
@@ -140,14 +141,15 @@ export function ReaderPassDrawer({
       .slice(0, 6);
   }, [recentSlugs, entries]);
 
-  return (
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="访客通行证与个人收藏"
-          className="fixed inset-0 z-50 flex justify-end"
+          className="fixed inset-0 z-50 flex max-w-[100dvw] justify-end overflow-hidden"
         >
           <motion.div
             initial={{ opacity: 0 }}
@@ -164,7 +166,7 @@ export function ReaderPassDrawer({
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 280, damping: 30 }}
             data-lenis-prevent
-            className="relative z-10 flex h-full w-full max-w-[400px] flex-col border-l border-subtle bg-card/95 text-ink shadow-2xl backdrop-blur-2xl"
+            className="relative z-10 flex h-full min-w-0 w-full max-w-[400px] [overflow-wrap:anywhere] flex-col border-l border-subtle bg-card/95 text-ink shadow-2xl backdrop-blur-2xl"
           >
             {/* 顶栏 */}
             <header className="flex items-center justify-between border-b border-subtle px-5 py-4">
@@ -193,7 +195,7 @@ export function ReaderPassDrawer({
             </header>
 
             {/* 主体内容 */}
-            <div className="flex-1 space-y-6 overflow-y-auto px-5 py-6 pb-[max(24px,env(safe-area-inset-bottom))]">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-6 pb-[max(24px,env(safe-area-inset-bottom))]">
               {!user ? (
                 /* 未登录：内置极简精致访客通行证登录/注册卡片 */
                 <div className="relative overflow-hidden rounded-[22px] border border-accent/30 bg-gradient-to-br from-accent/[0.08] via-card/90 to-canvas/85 p-5 shadow-sm">
@@ -477,6 +479,7 @@ export function ReaderPassDrawer({
           </motion.aside>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

@@ -1,46 +1,43 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { createPublicClient } from "@/lib/supabase/server";
-import { entries as mockEntries } from "@/lib/mock-data";
+import { isAdminUser } from "@/lib/auth/roles";
+import { createClient } from "@/lib/supabase/server";
+
+const headers = { "Cache-Control": "private, no-store" };
 
 export async function GET(
   _req: Request,
   context: { params: Promise<{ slug: string }> },
 ) {
-  const { slug: rawSlug } = await context.params;
-  const slug = decodeURIComponent(rawSlug || "").trim();
+  const slug = (await context.params).slug?.trim();
   if (!slug) {
-    return NextResponse.json({ error: "Missing slug" }, { status: 400 });
+    return NextResponse.json({ error: "Missing slug" }, { status: 400, headers });
   }
 
-  const supabase = createPublicClient();
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("entries")
-        .select("content_md")
-        .eq("slug", slug)
-        .eq("status", "published")
-        .maybeSingle<{ content_md: string | null }>();
+  const supabase = await createClient();
+  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+  if (!supabase || !user) {
+    return NextResponse.json({ error: "Login required" }, { status: 401, headers });
+  }
 
-      if (!error && data) {
-        return NextResponse.json(
-          { content: data.content_md ?? "" },
-          {
-            headers: {
-              "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
-            },
-          },
-        );
-      }
-    } catch {
-      /* fall through to mock check */
+  const { data, error } = await supabase
+    .from("entries")
+    .select("content_md, meta")
+    .eq("slug", slug)
+    .eq("status", "published")
+    .maybeSingle<{ content_md: string | null; meta: { collection?: string } | null }>();
+
+  if (error) {
+    return NextResponse.json({ error: "Unable to load entry" }, { status: 500, headers });
+  }
+  if (!data) {
+    return NextResponse.json({ error: "Not found" }, { status: 404, headers });
+  }
+  if (data.meta?.collection === "politics" && !isAdminUser(user)) {
+    const store = await cookies();
+    if (store.get("marsflier_discourse_ok")?.value !== "1") {
+      return NextResponse.json({ error: "Unlock required" }, { status: 403, headers });
     }
   }
-
-  const fallback = mockEntries.find((e) => e.slug === slug && e.status === "published");
-  if (fallback) {
-    return NextResponse.json({ content: fallback.content });
-  }
-
-  return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json({ content: data.content_md ?? "" }, { headers });
 }

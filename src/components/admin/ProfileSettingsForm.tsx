@@ -33,8 +33,7 @@ interface ProfileSettingsFormProps {
 }
 
 const DEFAULT_SOCIALS = [
-  { label: "GitHub", url: "https://github.com" },
-  { label: "Email", url: "mailto:hello@example.com" },
+  { label: "GitHub", url: "https://github.com/ThomasMarsflier" },
   { label: "RSS", url: "/rss.xml" },
 ];
 

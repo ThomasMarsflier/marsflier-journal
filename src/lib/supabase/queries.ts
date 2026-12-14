@@ -84,9 +84,12 @@ function mapProfile(row: DbSiteProfile): Profile {
     Array.isArray(row.social_links) && row.social_links.length > 0
       ? row.social_links
           .filter((item) => item && typeof item.label === "string" && typeof item.url === "string")
+          .filter(({ url }) => !/^(mailto:hello@example\.com|https?:\/\/example\.com\/?)$/i.test(url.trim()))
           .map((item) => ({
             label: item.label,
-            href: item.url,
+            href: /^https?:\/\/github\.com\/?$/i.test(item.url.trim())
+              ? "https://github.com/ThomasMarsflier"
+              : item.url,
             icon: inferSocialIcon(item.label, item.url),
           }))
       : mockProfile.socials;
