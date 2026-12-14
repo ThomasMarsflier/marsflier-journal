@@ -22,10 +22,24 @@ import { saveEditionConfigAction } from "@/app/admin/actions";
 import { GlowBorder, handleGlowPointerMove } from "@/components/common/GlowBorder";
 import { AutoEditorialCover } from "@/components/gallery/AutoEditorialCover";
 import { EASE } from "@/lib/motion";
-import type { EditionShowcaseConfig, Entry, EssayEntry, PhotoEntry, ThoughtEntry } from "@/lib/types";
+import type {
+  AspectRatio,
+  EditionShowcaseConfig,
+  Entry,
+  EssayEntry,
+  PhotoEntry,
+  ThoughtEntry,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const EDITION_STORAGE_KEY = "marsflier:edition-config";
+
+function inferOrientationFromAspect(aspect?: AspectRatio): "landscape" | "portrait" | null {
+  if (!aspect) return null;
+  if (aspect === "16:9" || aspect === "4:3" || aspect === "3:2") return "landscape";
+  if (aspect === "3:4" || aspect === "2:3" || aspect === "9:16") return "portrait";
+  return null;
+}
 
 interface EditionProps {
   entries: Entry[];
@@ -57,6 +71,10 @@ export function Edition({
   const [pickerTab, setPickerTab] = useState<PickerTab>("essay");
   const [config, setConfig] = useState<EditionShowcaseConfig>(() => initialConfig ?? {});
   const [saveNote, setSaveNote] = useState<string | null>(null);
+  // 记录图片真实加载后的横/竖方向（横图保持横图，竖图保持竖图，不强行裁切）
+  const [naturalOrientations, setNaturalOrientations] = useState<
+    Record<string, "landscape" | "portrait">
+  >({});
 
   // 内部卡片拖拽换位状态（文章卡片 ↔ 影像画幅）
   const [draggingSlot, setDraggingSlot] = useState<"essay" | "photo" | null>(null);
@@ -188,6 +206,17 @@ export function Edition({
       defaultThought ||
       null;
 
+  const recordImageOrientation = useCallback(
+    (key: string, e: React.SyntheticEvent<HTMLImageElement>) => {
+      const img = e.currentTarget;
+      if (!img.naturalWidth || !img.naturalHeight) return;
+      const next: "landscape" | "portrait" =
+        img.naturalWidth > img.naturalHeight * 1.04 ? "landscape" : "portrait";
+      setNaturalOrientations((prev) => (prev[key] === next ? prev : { ...prev, [key]: next }));
+    },
+    [],
+  );
+
   // 内部卡片拖拽换位监听
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
@@ -271,6 +300,14 @@ export function Edition({
       dropHoverEntry.type === "photo" ||
       dropHoverEntry.type === "thought");
 
+  // 判断文章封面是否为横图：优先使用图片真实加载尺寸，其次参考 aspect_ratio
+  const essayOrientation = essay.cover_url
+    ? naturalOrientations[`essay:${essay.id}`] ??
+      inferOrientationFromAspect(essay.aspect_ratio) ??
+      "portrait"
+    : "portrait";
+  const isEssayLandscape = Boolean(essay.cover_url && essayOrientation === "landscape");
+
   const essayCard = (
     <motion.div
       key="edition-essay"
@@ -286,100 +323,162 @@ export function Edition({
         }
       }}
       className={cn(
-        "glow-card group/ed relative flex flex-col overflow-hidden rounded-[22px] bg-card shadow-card select-none sm:flex-row",
+        "glow-card group/ed relative overflow-hidden rounded-[22px] bg-card shadow-card select-none",
+        !isEssayLandscape && "flex flex-col sm:flex-row",
         photo && "cursor-grab active:cursor-grabbing",
         draggingSlot === "essay" && "opacity-55 ring-2 ring-dashed ring-accent/60",
         dragHoverSlot === "essay" && "ring-2 ring-accent",
         !photo && "lg:col-span-2",
       )}
     >
-      <GlowBorder />
+      <GlowBorder variant={isEssayLandscape ? "inverted" : "default"} />
 
       {photo && (
         <span
           aria-hidden
-          className="pointer-events-none absolute right-3 top-3 z-20 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/45 px-2 py-0.5 font-mono text-[9.5px] text-white/90 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover/ed:opacity-100"
+          className="pointer-events-none absolute right-3 top-3 z-20 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2.5 py-0.5 font-mono text-[9.5px] text-white/90 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover/ed:opacity-100"
         >
           <GripVertical className="size-3" />
           <span>拖动换位</span>
         </span>
       )}
 
-      {/* 文章封面（真实封面图 或 自动杂志封面引擎，绝不缺失封面） */}
-      <button
-        type="button"
-        onClick={() => open(essay)}
-        aria-label={`打开文章《${essay.title}》`}
-        className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-canvas text-left sm:aspect-[3/4] sm:w-[42%] sm:min-w-[180px]"
-      >
-        {essay.cover_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
+      {isEssayLandscape && essay.cover_url ? (
+        /* 横图封面：完整保留横向比例绝不裁成竖图 + 底部半透明毛玻璃文字悬浮 */
+        <button
+          type="button"
+          onClick={() => open(essay)}
+          aria-label={`打开文章《${essay.title}》`}
+          className="relative block w-full overflow-hidden bg-[#0B0B10] text-left"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={essay.cover_url}
             alt={essay.title}
-            className="pointer-events-none size-full object-cover transition-transform duration-700 ease-out group-hover/ed:scale-[1.04]"
+            onLoad={(e) => recordImageOrientation(`essay:${essay.id}`, e)}
+            className="pointer-events-none block h-auto max-h-[460px] w-full object-cover transition-transform duration-700 ease-out group-hover/ed:scale-[1.03]"
           />
-        ) : (
-          <AutoEditorialCover
-            template={essay.cover_template}
-            title={essay.title}
-            excerpt={essay.excerpt}
-            date={essay.created_at}
-            tags={essay.tags}
-            issue={essayIssue}
-            readingMinutes={essay.reading_minutes}
-          />
-        )}
-      </button>
-
-      {/* 文章标题、摘要与阅读入口 */}
-      <button
-        type="button"
-        onClick={() => open(essay)}
-        className="flex flex-1 flex-col justify-between p-5 text-left sm:p-6"
-      >
-        <div>
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-muted">
-            <span className="text-accent">FEATURED ESSAY</span>
-            <span>·</span>
-            <span>{essay.created_at.slice(0, 10)}</span>
-            {essay.reading_minutes > 0 && (
-              <>
-                <span>·</span>
-                <span>{essay.reading_minutes} MIN</span>
-              </>
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/82 via-black/32 to-transparent" />
+          <div className="absolute inset-x-3 bottom-3 rounded-[18px] border border-white/15 bg-black/45 p-4 text-[#F7F5F0] backdrop-blur-md transition-colors duration-300 group-hover/ed:bg-black/55 sm:inset-x-4 sm:bottom-4 sm:p-5">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-white/75">
+              <span className="text-accent">FEATURED ESSAY</span>
+              <span>·</span>
+              <span>{essay.created_at.slice(0, 10)}</span>
+              {essay.reading_minutes > 0 && (
+                <>
+                  <span>·</span>
+                  <span>{essay.reading_minutes} MIN</span>
+                </>
+              )}
+            </div>
+            <h3 className="mt-2 font-serif text-xl font-bold leading-snug tracking-wide text-white [text-wrap:balance] sm:text-2xl">
+              {essay.title}
+            </h3>
+            {essay.excerpt && (
+              <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-6 text-white/80">
+                {essay.excerpt}
+              </p>
             )}
-          </div>
-          <h3 className="mt-3 font-serif text-2xl font-bold leading-snug tracking-wide text-ink [text-wrap:balance] sm:text-[26px]">
-            {essay.title}
-          </h3>
-          {essay.excerpt && (
-            <p className="mt-3 line-clamp-3 text-[14px] leading-7 text-muted">
-              {essay.excerpt}
-            </p>
-          )}
-        </div>
-
-        <div className="mt-5 flex items-center justify-between border-t border-subtle pt-4">
-          <div className="flex flex-wrap gap-1.5">
-            {essay.tags.slice(0, 2).map((tag) => (
-              <span
-                key={tag}
-                className="rounded-full border border-subtle bg-canvas/70 px-2.5 py-0.5 font-mono text-[10px] text-muted"
-              >
-                #{tag}
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {essay.tags.slice(0, 2).map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] text-white/85"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+              <span className="inline-flex items-center gap-1 font-mono text-[12px] font-semibold text-accent transition-transform duration-300 group-hover/ed:translate-x-0.5">
+                <span>阅读全文</span>
+                <ArrowUpRight className="size-3.5" />
               </span>
-            ))}
+            </div>
           </div>
-          <span className="inline-flex items-center gap-1 font-mono text-[12px] font-semibold text-accent transition-transform duration-300 group-hover/ed:translate-x-0.5">
-            <span>阅读全文</span>
-            <ArrowUpRight className="size-3.5" />
-          </span>
-        </div>
-      </button>
+        </button>
+      ) : (
+        /* 竖图 / 杂志自动封面：保持竖向比例左右分栏，绝不把竖图剪成横图 */
+        <>
+          <button
+            type="button"
+            onClick={() => open(essay)}
+            aria-label={`打开文章《${essay.title}》`}
+            className="relative flex w-full shrink-0 items-center justify-center overflow-hidden bg-canvas text-left sm:w-[44%] sm:min-w-[190px]"
+          >
+            {essay.cover_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={essay.cover_url}
+                alt={essay.title}
+                onLoad={(e) => recordImageOrientation(`essay:${essay.id}`, e)}
+                className="pointer-events-none block h-auto max-h-[460px] w-full object-cover transition-transform duration-700 ease-out group-hover/ed:scale-[1.03]"
+              />
+            ) : (
+              <div className="aspect-[3/4] w-full">
+                <AutoEditorialCover
+                  template={essay.cover_template}
+                  title={essay.title}
+                  excerpt={essay.excerpt}
+                  date={essay.created_at}
+                  tags={essay.tags}
+                  issue={essayIssue}
+                  readingMinutes={essay.reading_minutes}
+                />
+              </div>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => open(essay)}
+            className="flex flex-1 flex-col justify-between p-5 text-left sm:p-6"
+          >
+            <div>
+              <div className="flex flex-wrap items-center gap-2 pr-20 font-mono text-[10.5px] uppercase tracking-[0.18em] text-muted">
+                <span className="text-accent">FEATURED ESSAY</span>
+                <span>·</span>
+                <span>{essay.created_at.slice(0, 10)}</span>
+                {essay.reading_minutes > 0 && (
+                  <>
+                    <span>·</span>
+                    <span>{essay.reading_minutes} MIN</span>
+                  </>
+                )}
+              </div>
+              <h3 className="mt-3 font-serif text-2xl font-bold leading-snug tracking-wide text-ink [text-wrap:balance] sm:text-[26px]">
+                {essay.title}
+              </h3>
+              {essay.excerpt && (
+                <p className="mt-3 line-clamp-3 text-[14px] leading-7 text-muted">
+                  {essay.excerpt}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-5 flex items-center justify-between border-t border-subtle pt-4">
+              <div className="flex flex-wrap gap-1.5">
+                {essay.tags.slice(0, 2).map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full border border-subtle bg-canvas/70 px-2.5 py-0.5 font-mono text-[10px] text-muted"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+              <span className="inline-flex items-center gap-1 font-mono text-[12px] font-semibold text-accent transition-transform duration-300 group-hover/ed:translate-x-0.5">
+                <span>阅读全文</span>
+                <ArrowUpRight className="size-3.5" />
+              </span>
+            </div>
+          </button>
+        </>
+      )}
     </motion.div>
   );
 
+  // 精选影像卡片：同样完整保留原图横/竖比例，不裁切，底部悬浮半透明地点与日期标签
   const photoCard = photo ? (
     <motion.div
       key="edition-photo"
@@ -403,7 +502,7 @@ export function Edition({
       <GlowBorder variant="inverted" />
       <span
         aria-hidden
-        className="pointer-events-none absolute right-3 top-3 z-20 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2 py-0.5 font-mono text-[9.5px] text-white/90 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover/plate:opacity-100"
+        className="pointer-events-none absolute right-3 top-3 z-20 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2.5 py-0.5 font-mono text-[9.5px] text-white/90 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover/plate:opacity-100"
       >
         <GripVertical className="size-3" />
         <span>拖动换位</span>
@@ -413,16 +512,17 @@ export function Edition({
         type="button"
         onClick={() => open(photo)}
         aria-label={photo.title}
-        className="relative block h-full min-h-[250px] w-full text-left sm:min-h-[320px]"
+        className="relative flex w-full items-center justify-center bg-[#0B0B10] text-left"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={photo.cover_url}
           alt={photo.title}
-          className="pointer-events-none size-full max-h-[420px] object-cover transition-transform duration-700 ease-out group-hover/plate:scale-[1.035]"
+          onLoad={(e) => recordImageOrientation(`photo:${photo.id}`, e)}
+          className="pointer-events-none block h-auto max-h-[520px] w-full object-contain transition-transform duration-700 ease-out group-hover/plate:scale-[1.02]"
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-5 pb-4 pt-14 text-white">
-          <p className="font-mono text-[11px] tracking-[0.14em] text-white/85">
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 rounded-full border border-white/15 bg-black/45 px-4 py-2 text-white backdrop-blur-md sm:inset-x-4 sm:bottom-4">
+          <p className="truncate font-mono text-[11px] tracking-[0.14em] text-white/90">
             {photo.location || photo.title}
             <span className="mx-2 opacity-55">/</span>
             {photo.created_at.slice(0, 10)}
@@ -783,8 +883,8 @@ export function Edition({
         )}
       </AnimatePresence>
 
-      {/* 主展台：文章带封面 + 精选影像（支持按住卡片直接左右拖动互换位置） */}
-      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
+      {/* 主展台：保持图片原始横/竖比例（items-start 避免被相邻卡片拉变形） */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         {config.swap_sides ? (
           <>
             {photoCard}
