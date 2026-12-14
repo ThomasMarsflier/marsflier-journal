@@ -1,5 +1,4 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { Suspense } from "react";
 import { JournalShell } from "@/components/home/JournalShell";
 import { getHomeData } from "@/lib/supabase/queries";
 import type { WeReadOverview } from "@/lib/types";
@@ -55,7 +54,7 @@ async function getCachedHomePayload() {
   return { profile, entries, tracks, weread, stats };
 }
 
-async function HomeContent() {
+export default async function Home() {
   const { profile, entries, tracks, weread, stats } = await getCachedHomePayload();
 
   return (
@@ -66,33 +65,5 @@ async function HomeContent() {
       weread={weread}
       stats={stats}
     />
-  );
-}
-
-function HomeFallback() {
-  return (
-    <div className="grid min-h-dvh place-items-center bg-canvas text-muted">
-      <div className="flex flex-col items-center gap-3">
-        <span
-          style={{
-            fontFamily: 'var(--font-script), "Snell Roundhand", "Apple Chancery", cursive',
-          }}
-          className="font-script text-4xl text-ink"
-        >
-          Marsflier<span className="font-serif text-accent">.</span>
-        </span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.28em]">
-          Opening Digital Garden…
-        </span>
-      </div>
-    </div>
-  );
-}
-
-export default function Home() {
-  return (
-    <Suspense fallback={<HomeFallback />}>
-      <HomeContent />
-    </Suspense>
   );
 }

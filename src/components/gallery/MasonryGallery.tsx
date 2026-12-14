@@ -895,7 +895,7 @@ export function MasonryGallery({
               meta: `${allEntries.length} Nodes · Interactive Graph`,
             },
             annual: {
-              badge: `ANNUAL MONOGRAPH · ${new Date().getFullYear()}`,
+              badge: `ANNUAL MONOGRAPH · ${filter === "annual" ? new Date().getFullYear() : ""}`,
               title: "A year measured in words, books, cinema, and quiet light.",
               subtitle: "Your private editorial year-in-review, ready to export as a keepsake print.",
               image: profile.hero_backdrop_url || profile.gallery_banner_url,
