@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import {
   UsersDirectoryManager,
   type DirectoryUserItem,
+  type SiteVisitItem,
 } from "@/components/admin/UsersDirectoryManager";
 import { isAdminUser } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
@@ -24,7 +25,7 @@ async function UsersLoader() {
   if (!user) redirect("/login");
   if (!isAdminUser(user)) redirect("/");
 
-  const [dirRes, postsRes, tracksRes] = await Promise.all([
+  const [dirRes, postsRes, tracksRes, visitsRes, totalVisitsCountRes] = await Promise.all([
     supabase
       .from("user_directory")
       .select(
@@ -33,11 +34,18 @@ async function UsersLoader() {
       .order("last_seen_at", { ascending: false }),
     supabase.from("guest_posts").select("user_id"),
     supabase.from("guest_tracks").select("user_id"),
+    supabase
+      .from("site_visits")
+      .select(
+        "id, visitor_id, ip_masked, country, region, city, location_label, path, referrer, device, is_logged_in, user_id, visited_at",
+      )
+      .order("visited_at", { ascending: false })
+      .limit(1000),
+    supabase.from("site_visits").select("id", { count: "exact", head: true }),
   ]);
 
-  if (dirRes.error) {
-    return <UsersDirectoryManager initialUsers={[]} missingTable />;
-  }
+  const missingTable = Boolean(dirRes.error);
+  const missingVisitsTable = Boolean(visitsRes.error);
 
   const postsCountMap = new Map<string, number>();
   for (const row of postsRes.data ?? []) {
@@ -55,7 +63,35 @@ async function UsersLoader() {
     tracks_count: tracksCountMap.get(row.user_id) ?? 0,
   }));
 
-  return <UsersDirectoryManager initialUsers={users} nowMs={nowMs} />;
+  const visits: SiteVisitItem[] = (visitsRes.data ?? []).map((row) => ({
+    id: row.id,
+    visitor_id: row.visitor_id || "",
+    ip_masked: row.ip_masked || "",
+    country: row.country || "",
+    region: row.region || "",
+    city: row.city || "",
+    location_label: row.location_label || "未知地区",
+    path: row.path || "/",
+    referrer: row.referrer || "",
+    device: row.device || "",
+    is_logged_in: Boolean(row.is_logged_in),
+    user_id: row.user_id ?? null,
+    visited_at: row.visited_at,
+  }));
+
+  const totalVisitsCount =
+    typeof totalVisitsCountRes.count === "number" ? totalVisitsCountRes.count : visits.length;
+
+  return (
+    <UsersDirectoryManager
+      initialUsers={users}
+      initialVisits={visits}
+      totalVisitsCount={totalVisitsCount}
+      missingTable={missingTable}
+      missingVisitsTable={missingVisitsTable}
+      nowMs={nowMs}
+    />
+  );
 }
 
 export default function AdminUsersPage() {
@@ -63,7 +99,7 @@ export default function AdminUsersPage() {
     <Suspense
       fallback={
         <div className="py-20 text-center font-mono text-xs uppercase tracking-[0.25em] text-muted">
-          Loading Registered Users…
+          Loading Visitors &amp; Analytics…
         </div>
       }
     >
