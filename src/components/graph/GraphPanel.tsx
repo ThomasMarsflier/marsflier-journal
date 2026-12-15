@@ -263,25 +263,44 @@ export function GraphPanel({
     [stars, filter, focus, neighbors, cutoff],
   );
 
+  // Spread the complete layout once per size change. A star's center must remain tappable.
+  const baseLocations = useMemo(() => {
+    const {w,h}=size;
+    const points=stars.map((s,i)=>{
+      const name=s.cluster||s.name;
+      const hash=[...name].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0);
+      const anchor=(hash%7)*Math.PI*2/7;
+      const angle=i*2.39996;
+      const radius=Math.sqrt((i+.5)/Math.max(1,stars.length));
+      return {x:w/2+w*(.24*Math.cos(anchor)+.18*radius*Math.cos(angle)),y:h/2+h*(.24*Math.sin(anchor)+.18*radius*Math.sin(angle))};
+    });
+    const gap=Math.min(46,Math.sqrt(Math.max(1,(w-40)*(h-40))/Math.max(1,points.length)));
+    for(let pass=0;pass<48;pass++){
+      for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
+        const a=points[i],b=points[j];let dx=b.x-a.x,dy=b.y-a.y;
+        if(Math.abs(dx)>gap||Math.abs(dy)>gap)continue;
+        const distance=Math.hypot(dx,dy)||.01;
+        if(distance>=gap)continue;
+        if(distance===.01){dx=.01;dy=.01}
+        const push=(gap-distance)/distance*.52;
+        a.x-=dx*push;a.y-=dy*push;b.x+=dx*push;b.y+=dy*push;
+      }
+      for(const p of points){p.x=Math.max(24,Math.min(w-24,p.x));p.y=Math.max(24,Math.min(h-24,p.y))}
+    }
+    return new Map(stars.map((s,i)=>[s.id,points[i]]));
+  },[stars,size]);
+
   // 仅在布局、缩放、拖拽或焦点变化时重新计算星点坐标与标签避让（鼠标悬停视差不再触发此处计算）
   const { positionedStars, spots } = useMemo(() => {
     const spotsMap = new Map<string, Point>();
     const seats: Point[] = [];
     const { w, h } = size;
     const list = visible.map((s, i) => {
-      const stableIndex = stars.findIndex(item=>item.id===s.id);
-      const clusterName = s.cluster || s.name;
-      const hash = [...clusterName].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0);
-      const angle = (hash % 360) * Math.PI / 180 + stableIndex * 2.39996;
-
-      const radius = Math.sqrt((i + 0.5) / Math.max(1, visible.length));
-      const anchor = (hash % 7) * Math.PI * 2 / 7;
-      const baseX = w * (0.24 * Math.cos(anchor) + 0.18 * radius * Math.cos(angle));
-      const baseY = h * (0.24 * Math.sin(anchor) + 0.18 * radius * Math.sin(angle));
+      const base=baseLocations.get(s.id)||{x:size.w/2,y:size.h/2};
       const depth = 1 + 0.14 * Math.sin(i * 4.73);
       const pos = {
-        x: w / 2 + (baseX + (offset[s.id]?.x || 0)) * zoom + pan.x,
-        y: h / 2 + (baseY + (offset[s.id]?.y || 0)) * zoom + pan.y,
+        x: w / 2 + (base.x-w/2+(offset[s.id]?.x||0))*zoom+pan.x,
+        y: h / 2 + (base.y-h/2+(offset[s.id]?.y||0))*zoom+pan.y,
       };
       spotsMap.set(s.id, pos);
       const nearby = neighbors.has(s.id);
@@ -297,7 +316,7 @@ export function GraphPanel({
       return { star: s, pos, depth, nearby, lit, label };
     });
     return { positionedStars: list, spots: spotsMap };
-  }, [stars, visible, size, offset, zoom, pan, neighbors, active]);
+  }, [baseLocations, visible, size, offset, zoom, pan, neighbors, active]);
 
   function reset() {
     move({ x: 0, y: 0 });

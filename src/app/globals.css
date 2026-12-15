@@ -895,3 +895,6 @@ body:has([role="dialog"]) .mobile-navigation{visibility:hidden}
 @keyframes season-fall{from{transform:translate3d(0,-20px,0) rotate(0deg)}to{transform:translate3d(65px,105vh,0) rotate(260deg)}}
 @keyframes season-light{0%,100%{transform:translate3d(0,0,0);opacity:.1}50%{transform:translate3d(30px,55vh,0);opacity:.4}}
 @media(prefers-reduced-motion:reduce){.seasonal-atmosphere{display:none}.mobile-navigation{transition:none}}
+
+.reading-page:has([data-reader-focus="true"]) article{max-width:900px}
+.reading-page:has([data-reader-focus="true"]) header{display:none}

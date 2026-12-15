@@ -99,7 +99,7 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
   const backlinks = findBacklinks(entry, homeData.entries);
 
   return (
-    <div className="min-h-dvh pb-28">
+    <div className="reading-page min-h-dvh pb-28">
       <ReadingProgressBar className="fixed inset-x-0 top-0 z-50" />
       <ArticleTOC headings={headings} mode="page" />
       <EntryShareShell
