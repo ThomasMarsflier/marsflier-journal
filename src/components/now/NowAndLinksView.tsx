@@ -1,5 +1,7 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- Uses existing same-origin image proxy. */
 
+import { SeasonalToggle } from "@/components/common/SeasonalAtmosphere";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -15,6 +17,7 @@ import Link from "next/link";
 import { GlowBorder, handleGlowPointerMove } from "@/components/common/GlowBorder";
 import { EASE } from "@/lib/motion";
 import type {
+  Entry,
   FavoriteTrack,
   FriendLink,
   NowItem,
@@ -54,7 +57,9 @@ export function NowAndLinksView({
   profile,
   recentBook,
   featuredTrack,
+  recentPhoto,
 }: {
+  recentPhoto?: Entry;
   profile: Profile;
   recentBook: WeReadShelfBook | null;
   featuredTrack: FavoriteTrack | null;
@@ -85,6 +90,8 @@ export function NowAndLinksView({
         </Link>
       </nav>
 
+      <div className="mb-8 flex flex-wrap items-center gap-4"><Link href="/journeys" className="text-xs text-accent">人生地图 ↗</Link><Link href="/photos" className="text-xs text-accent">摄影展 ↗</Link><SeasonalToggle/>{profile.now_updated_at&&<time className="text-xs text-muted" dateTime={profile.now_updated_at}>资料更新于 {profile.now_updated_at.slice(0,10)}</time>}</div>
+      {recentPhoto&&"cover_url" in recentPhoto&&recentPhoto.cover_url&&<Link href={`/entry/${encodeURIComponent(recentPhoto.slug)}`} className="mb-10 block overflow-hidden rounded-3xl border border-subtle bg-card"><img src={recentPhoto.cover_url} alt={recentPhoto.title} className="max-h-[440px] w-full object-cover"/><div className="p-5"><p className="font-mono text-xs text-accent">最近留下的影像 · {recentPhoto.created_at.slice(0,10)}</p><h2 className="mt-2 font-serif text-2xl">{recentPhoto.title}</h2></div></Link>}
       {/* 页面题头 */}
       <header className="mb-12 border-b border-subtle pb-7">
         <div className="inline-flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.28em] text-accent">
@@ -145,7 +152,7 @@ export function NowAndLinksView({
               >
                 <GlowBorder />
                 <div className="aspect-[3/4] w-16 shrink-0 overflow-hidden rounded-[10px] border border-subtle bg-canvas">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  
                   <img
                     src={recentBook.cover}
                     alt={recentBook.title}
@@ -177,7 +184,7 @@ export function NowAndLinksView({
                 <GlowBorder />
                 <div className="size-16 shrink-0 overflow-hidden rounded-[12px] border border-subtle bg-canvas">
                   {featuredTrack.cover_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
+                    
                     <img
                       src={featuredTrack.cover_url}
                       alt={featuredTrack.title}

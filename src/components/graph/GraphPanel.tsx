@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- Uses existing same-origin image proxy. */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -25,6 +26,8 @@ type Star = {
   open?: () => void;
   url?: string;
   date?: string;
+  image?: string;
+  cluster?: string;
 };
 type Point = { x: number; y: number };
 
@@ -82,11 +85,15 @@ export function GraphPanel({
   const [filter, choose] = useState<Kind | null>(null);
   const [focus, select] = useState("");
   const [hover, highlight] = useState("");
+  const [through, setThrough] = useState(100);
+  const [visited, setVisited] = useState<string[]>([]);
+  const [touring, setTouring] = useState(false);
   const [zoom, scale] = useState(1);
   const [pan, move] = useState<Point>({ x: 0, y: 0 });
   const [offset, shift] = useState<Record<string, Point>>({});
   const [size, resize] = useState({ w: 960, h: 520 });
 
+  const fieldLayer = useRef<HTMLDivElement>(null);
   const sky = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const boxRef = useRef<DOMRect | null>(null);
@@ -96,7 +103,7 @@ export function GraphPanel({
   const tiltRafRef = useRef<number | null>(null);
   const dragRafRef = useRef<number | null>(null);
   const pendingDragUpdateRef = useRef<(() => void) | null>(null);
-  const drag = useRef<{ id: string; start: Point; base: Point; moved: boolean } | null>(null);
+  const drag = useRef<{ id: string; start: Point; base: Point; moved: boolean; latest?: Point } | null>(null);
 
   const { stars, links } = useMemo(() => {
     const starsList: Star[] = [];
@@ -110,6 +117,8 @@ export function GraphPanel({
         name: e.title,
         kind: ({ essay: "随笔", thought: "闪念", photo: "影像", media: "书影音" } as const)[e.type],
         caption: e.excerpt,
+        image: "cover_url" in e ? e.cover_url || undefined : undefined,
+        cluster: e.tags[0] || e.type,
         date: e.created_at,
         open: () => onSelectEntry(e),
       });
@@ -129,6 +138,8 @@ export function GraphPanel({
         id: "m" + t.id,
         name: t.title,
         caption: t.artist,
+        image: t.cover_url || undefined,
+        cluster: "music",
         kind: "音乐",
         date: t.created_at,
         open: t.audio_url ? () => onTrack(t) : undefined,
@@ -140,6 +151,8 @@ export function GraphPanel({
         id: "b" + b.bookId,
         name: b.title,
         caption: b.author,
+        image: b.cover,
+        cluster: "books",
         kind: "书架",
         url: b.readerLink,
       });
@@ -202,33 +215,35 @@ export function GraphPanel({
     };
   }, []);
 
-  // 零 React 重渲染的阻尼视差循环：直接写入 CSS 变量，由 GPU 合成每颗星的 translate3d
+  // Transform a single non-inherited layer during pointer parallax.
   const startTiltLoop = () => {
     if (tiltRafRef.current !== null) return;
     const step = () => {
-      const cur = tiltCurrentRef.current;
-      const tgt = tiltTargetRef.current;
-      cur.x += (tgt.x - cur.x) * 0.14;
-      cur.y += (tgt.y - cur.y) * 0.14;
-      const el = sky.current;
-      if (el) {
-        el.style.setProperty("--tilt-x", `${cur.x.toFixed(2)}px`);
-        el.style.setProperty("--tilt-y", `${cur.y.toFixed(2)}px`);
-      }
-      if (Math.abs(tgt.x - cur.x) > 0.08 || Math.abs(tgt.y - cur.y) > 0.08) {
-        tiltRafRef.current = requestAnimationFrame(step);
-      } else {
-        cur.x = tgt.x;
-        cur.y = tgt.y;
-        if (el) {
-          el.style.setProperty("--tilt-x", `${cur.x.toFixed(2)}px`);
-          el.style.setProperty("--tilt-y", `${cur.y.toFixed(2)}px`);
-        }
-        tiltRafRef.current = null;
-      }
+      const cur = tiltCurrentRef.current, tgt = tiltTargetRef.current;
+      cur.x += (tgt.x - cur.x) * 0.14; cur.y += (tgt.y - cur.y) * 0.14;
+      if (fieldLayer.current) fieldLayer.current.style.transform = `translate3d(${cur.x.toFixed(2)}px,${cur.y.toFixed(2)}px,0)`;
+      if (Math.abs(tgt.x-cur.x)+Math.abs(tgt.y-cur.y)>0.1) tiltRafRef.current=requestAnimationFrame(step);
+      else tiltRafRef.current=null;
     };
-    tiltRafRef.current = requestAnimationFrame(step);
+    tiltRafRef.current=requestAnimationFrame(step);
   };
+
+  useEffect(() => {
+    const id = setTimeout(() => { try { setVisited(JSON.parse(localStorage.getItem("marsflier:atlas-visited") || "[]")); } catch {} }, 0);
+    return () => clearTimeout(id);
+  }, []);
+  useEffect(() => {
+    if (!focus || focus.startsWith("#")) return;
+    try { const list: string[] = JSON.parse(localStorage.getItem("marsflier:atlas-visited") || "[]"); if (!list.includes(focus)) { list.push(focus); localStorage.setItem("marsflier:atlas-visited", JSON.stringify(list.slice(-500))); const id=setTimeout(()=>setVisited(list),0);return ()=>clearTimeout(id); } } catch {}
+  }, [focus]);
+  const dated = useMemo(() => stars.filter(s=>s.date).map(s=>s.date!).sort(),[stars]);
+  const cutoff = dated[Math.max(0,Math.ceil(dated.length*through/100)-1)];
+  const journey = useMemo(() => stars.filter(s=>s.kind!=="标签"&&(!filter||s.kind===filter)&&(!s.date||s.date<=cutoff)),[stars,filter,cutoff]);
+  useEffect(() => {
+    if(!touring || !journey.length) return;
+    const timer=setInterval(()=>{select(id=>journey[(journey.findIndex(s=>s.id===id)+1)%journey.length].id)},4500);
+    return ()=>clearInterval(timer);
+  },[touring,journey]);
 
   const current = useMemo(() => stars.find((s) => s.id === focus), [stars, focus]);
   const active = focus || hover;
@@ -244,8 +259,8 @@ export function GraphPanel({
   }, [links, active]);
 
   const visible = useMemo(
-    () => stars.filter((s) => !filter || s.kind === filter),
-    [stars, filter],
+    () => stars.filter((s) => (!s.date || s.date <= cutoff) && (!filter || s.kind === filter || s.id === focus || neighbors.has(s.id))),
+    [stars, filter, focus, neighbors, cutoff],
   );
 
   // 仅在布局、缩放、拖拽或焦点变化时重新计算星点坐标与标签避让（鼠标悬停视差不再触发此处计算）
@@ -254,10 +269,15 @@ export function GraphPanel({
     const seats: Point[] = [];
     const { w, h } = size;
     const list = visible.map((s, i) => {
-      const angle = i * 2.39996;
+      const stableIndex = stars.findIndex(item=>item.id===s.id);
+      const clusterName = s.cluster || s.name;
+      const hash = [...clusterName].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0);
+      const angle = (hash % 360) * Math.PI / 180 + stableIndex * 2.39996;
+
       const radius = Math.sqrt((i + 0.5) / Math.max(1, visible.length));
-      const baseX = w * 0.445 * radius * Math.cos(angle);
-      const baseY = h * 0.425 * radius * Math.sin(angle);
+      const anchor = (hash % 7) * Math.PI * 2 / 7;
+      const baseX = w * (0.24 * Math.cos(anchor) + 0.18 * radius * Math.cos(angle));
+      const baseY = h * (0.24 * Math.sin(anchor) + 0.18 * radius * Math.sin(angle));
       const depth = 1 + 0.14 * Math.sin(i * 4.73);
       const pos = {
         x: w / 2 + (baseX + (offset[s.id]?.x || 0)) * zoom + pan.x,
@@ -277,7 +297,7 @@ export function GraphPanel({
       return { star: s, pos, depth, nearby, lit, label };
     });
     return { positionedStars: list, spots: spotsMap };
-  }, [visible, size, offset, zoom, pan, neighbors, active]);
+  }, [stars, visible, size, offset, zoom, pan, neighbors, active]);
 
   function reset() {
     move({ x: 0, y: 0 });
@@ -320,6 +340,11 @@ export function GraphPanel({
           ))}
         </nav>
       </header>
+      <div className="sky-time">
+        <button onClick={()=>setTouring(!touring)} aria-pressed={touring}>{touring ? "暂停漫游" : "记忆漫游"}</button>
+        <label>时间旅行 <input aria-label="星空时间旅行" type="range" min="1" max="100" value={through} onChange={e=>{setThrough(Number(e.target.value));select("")}} /></label>
+        <small>{cutoff?.slice(0,10)}</small>
+      </div>
       <div
         className="sky-field"
         ref={sky}
@@ -347,8 +372,8 @@ export function GraphPanel({
           if (!e.buttons && e.pointerType === "mouse" && !reduceMotionRef.current) {
             const box = boxRef.current || e.currentTarget.getBoundingClientRect();
             tiltTargetRef.current = {
-              x: 80 * ((e.clientX - box.left) / Math.max(1, box.width) - 0.5),
-              y: 68 * ((e.clientY - box.top) / Math.max(1, box.height) - 0.5),
+              x: 20 * ((e.clientX - box.left) / Math.max(1, box.width) - 0.5),
+              y: 16 * ((e.clientY - box.top) / Math.max(1, box.height) - 0.5),
             };
             startTiltLoop();
           }
@@ -359,12 +384,17 @@ export function GraphPanel({
           if (Math.hypot(dx, dy) < 4) return;
           d.moved = true;
 
+          d.latest = {x: dx, y: dy};
           pendingDragUpdateRef.current = () => {
             if (d.id) {
-              shift((o) => ({ ...o, [d.id]: { x: d.base.x + dx / zoom, y: d.base.y + dy / zoom } }));
-            } else {
-              move({ x: d.base.x + dx, y: d.base.y + dy });
-            }
+              const node=sky.current?.querySelector<HTMLElement>(`[data-star="${CSS.escape(d.id)}"]`);
+              const point=spots.get(d.id);
+              if(node&&point) node.style.transform=`translate3d(${point.x+dx}px,${point.y+dy}px,0) translate(-50%,-50%)`;
+              sky.current?.querySelectorAll<SVGLineElement>("line[data-a]").forEach(line=>{
+                if(point&&line.dataset.a===d.id){line.setAttribute("x1",String(point.x+dx));line.setAttribute("y1",String(point.y+dy))}
+                if(point&&line.dataset.b===d.id){line.setAttribute("x2",String(point.x+dx));line.setAttribute("y2",String(point.y+dy))}
+              });
+            } else if(fieldLayer.current) fieldLayer.current.style.transform=`translate3d(${dx}px,${dy}px,0)`;
           };
           if (dragRafRef.current === null) {
             dragRafRef.current = requestAnimationFrame(() => {
@@ -374,13 +404,29 @@ export function GraphPanel({
             });
           }
         }}
+        onPointerUp={() => {
+          const d=drag.current;
+          if(dragRafRef.current!==null){cancelAnimationFrame(dragRafRef.current);dragRafRef.current=null}
+          pendingDragUpdateRef.current=null;
+          if(!d?.latest)return;
+          const {x:dx,y:dy}=d.latest;
+          if(d.id){shift(o=>({...o,[d.id]:{x:d.base.x+dx/zoom,y:d.base.y+dy/zoom}}));const node=sky.current?.querySelector<HTMLElement>(`[data-star="${CSS.escape(d.id)}"]`);if(node)node.style.transform=""}
+          else {move({x:d.base.x+dx,y:d.base.y+dy});if(fieldLayer.current)fieldLayer.current.style.transform=""}
+        }}
         onPointerCancel={() => {
+          if(dragRafRef.current!==null){cancelAnimationFrame(dragRafRef.current);dragRafRef.current=null}
+          pendingDragUpdateRef.current=null;
+          resize(value=>({...value}));
+          const d=drag.current;
+          if(d?.id){const node=sky.current?.querySelector<HTMLElement>(`[data-star="${CSS.escape(d.id)}"]`);if(node)node.style.transform=""}
+          if(fieldLayer.current)fieldLayer.current.style.transform="";
           drag.current = null;
         }}
         onClick={(e) => {
           if (e.target === e.currentTarget && !drag.current?.moved) select("");
         }}
       >
+        <div ref={fieldLayer} className="sky-layer">
         <svg width="100%" height="100%" aria-hidden>
           {links.map(([a, b], i) => {
             const p = spots.get(a);
@@ -390,6 +436,7 @@ export function GraphPanel({
             return (
               <line
                 key={i}
+                data-a={a} data-b={b}
                 x1={p.x}
                 y1={p.y}
                 x2={q.x}
@@ -406,7 +453,7 @@ export function GraphPanel({
           <button
             key={s.id}
             data-star={s.id}
-            className="star"
+            className={"star" + (visited.includes(s.id) ? " visited" : "")}
             aria-label={s.kind + " · " + s.name}
             aria-pressed={focus === s.id}
             style={
@@ -422,7 +469,7 @@ export function GraphPanel({
             onMouseLeave={() => highlight("")}
             onClick={(e) => {
               if (e.detail && drag.current?.moved) return;
-              select(focus === s.id ? "" : s.id);
+              setTouring(false); select(focus === s.id ? "" : s.id);
             }}
           >
             <i
@@ -431,9 +478,11 @@ export function GraphPanel({
                 borderRadius: s.kind === "标签" ? "1px" : "100%",
               }}
             />
+            {(lit || (nearby && zoom>1.2)) && s.image && <img className="star-photo" src={s.image} alt="" loading="lazy" />}
             {label && <span>{s.name}</span>}
           </button>
         ))}
+        </div>
       </div>
       <div className="sky-index">
         {([null, ...Object.keys(colors)] as (Kind | null)[]).map((k) => (
@@ -450,7 +499,7 @@ export function GraphPanel({
           </button>
         ))}
       </div>
-      <footer>{visible.length} 颗星　 ·　拖动星图或星点，轻点查看</footer>
+      <footer>{visible.filter(s=>s.kind!=="标签").length} 件作品 · {visible.filter(s=>s.kind==="标签").length} 个标签 · 已探索 {visited.length} 件</footer>
       {current && (
         <aside>
           <button aria-label="收起预览" onClick={() => select("")}>
@@ -459,14 +508,15 @@ export function GraphPanel({
           <small>
             {current.kind}　{current.date?.slice(0, 10)}
           </small>
+          {current.image && <img className="sky-preview-image" src={current.image} alt={current.name} />}
           <h3>{current.name}</h3>
           {current.kind === "标签" ? (
             <div>
               {stars
                 .filter((s) => neighbors.has(s.id))
                 .map((s) => (
-                  <button key={s.id} onClick={() => select(s.id)}>
-                    {s.name} ↗
+                  <button key={s.id} onClick={() => {setTouring(false); choose(null); select(s.id)}}>
+                    {s.image && <img className="sky-related-image" src={s.image} alt="" loading="lazy"/>}{s.name} ↗
                   </button>
                 ))}
             </div>
@@ -476,7 +526,7 @@ export function GraphPanel({
           {current.open && (
             <button
               onClick={() => {
-                expand(false);
+                setTouring(false); expand(false);
                 current.open?.();
               }}
             >

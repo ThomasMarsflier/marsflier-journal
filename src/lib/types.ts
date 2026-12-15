@@ -142,6 +142,7 @@ export interface Profile {
   gallery_banner_title: string;
   gallery_banner_subtitle: string;
   section_banners?: Partial<Record<GalleryFilter, SectionBannerConfig>>;
+  now_updated_at?: string;
   now_items?: NowItem[];
   uses_items?: UseToolItem[];
   friend_links?: FriendLink[];
@@ -275,7 +276,8 @@ export interface DbSiteProfile {
     gallery_banner_title?: string;
     gallery_banner_subtitle?: string;
     section_banners?: Partial<Record<GalleryFilter, SectionBannerConfig>>;
-    now_items?: NowItem[];
+    now_updated_at?: string;
+  now_items?: NowItem[];
     uses_items?: UseToolItem[];
     friend_links?: FriendLink[];
     daily_figure_heading?: string;

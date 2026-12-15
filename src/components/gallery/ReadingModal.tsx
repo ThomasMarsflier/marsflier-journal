@@ -1,4 +1,5 @@
 "use client";
+import { coverPosition } from "@/lib/entry-access";
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -19,6 +20,8 @@ import Link from "next/link";
 import { useLenis } from "lenis/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CollectionMetaPlaque } from "@/components/common/CollectionMetaPlaque";
+import { ReadingPreferences } from "@/components/common/ReadingPreferences";
+import { isPublicEntry } from "@/lib/entry-access";
 import { MarkdownViewer } from "@/components/common/MarkdownViewer";
 import { EntryEngagement } from "@/components/entry/EntryEngagement";
 import {
@@ -75,7 +78,7 @@ export function ReadingModal({
 
   // 每次打开都通过服务端校验，避免把预览或其他账号的缓存当成全文。
   useEffect(() => {
-    if (!entry || !user) return;
+    if (!entry || (!user && !isPublicEntry(entry))) return;
     const controller = new AbortController();
     const { signal } = controller;
     fetch(`/api/entries/${encodeURIComponent(entry.slug)}`, { signal, cache: "no-store" })
@@ -83,18 +86,18 @@ export function ReadingModal({
         if (!res.ok) throw new Error("Unable to load entry");
         const data = await res.json();
         if (typeof data.content !== "string") throw new Error("Invalid entry");
-        if (!signal.aborted) setResult({ entry, userId: user.id, content: data.content });
+        if (!signal.aborted) setResult({ entry, userId: user?.id ?? "public", content: data.content });
       })
       .catch(() => {
-        if (!signal.aborted) setResult({ entry, userId: user.id, content: null });
+        if (!signal.aborted) setResult({ entry, userId: user?.id ?? "public", content: null });
       });
     return () => controller.abort();
   }, [entry, user]);
 
-  if (result && (result.entry !== entry || result.userId !== user?.id)) setResult(null);
-  const current = result && result.entry === entry && result.userId === user?.id ? result : null;
+  if (result && (result.entry !== entry || result.userId !== (user?.id ?? "public"))) setResult(null);
+  const current = result && result.entry === entry && result.userId === (user?.id ?? "public") ? result : null;
   const resolvedContent = current?.content ?? "";
-  const isLoadingContent = Boolean(entry && user && !current);
+  const isLoadingContent = Boolean(entry && (user || isPublicEntry(entry)) && !current);
 
   const headings = useMemo(
     () => (resolvedContent ? extractMarkdownHeadings(resolvedContent) : []),
@@ -157,7 +160,7 @@ export function ReadingModal({
 
   return (
     <AnimatePresence>
-      {entry && user && (
+      {entry && (user || isPublicEntry(entry)) && (
         <div
           key="reading-modal-layer"
           role="dialog"
@@ -190,7 +193,7 @@ export function ReadingModal({
             }}
             style={{ transformStyle: "preserve-3d", backfaceVisibility: "hidden" }}
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 flex max-h-[93dvh] w-full max-w-[810px] flex-col overflow-hidden rounded-t-[26px] border border-subtle bg-card shadow-2xl backdrop-blur-2xl sm:max-h-[88dvh] sm:rounded-[28px]"
+            className="reading-modal relative z-10 flex max-h-[93dvh] w-full max-w-[810px] flex-col overflow-hidden rounded-t-[26px] border border-subtle bg-card shadow-2xl backdrop-blur-2xl sm:max-h-[88dvh] sm:rounded-[28px]"
           >
             {/* 翻面瞬间掠过的斜向反光高光 */}
             <motion.div
@@ -202,7 +205,7 @@ export function ReadingModal({
             />
             {/* 顶部固定工具栏 */}
             <header className="flex shrink-0 items-center justify-between gap-2 border-b border-subtle bg-card/70 px-4 py-3 backdrop-blur-xl sm:gap-3 sm:px-8 sm:py-3.5">
-              <div className="flex min-w-0 items-center gap-2.5">
+              <div className="hidden min-w-0 items-center gap-2.5 sm:flex">
                 <span className="rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.16em] text-accent">
                   {COLLECTION_MAP[resolveEntryCollection(entry)].title}
                 </span>
@@ -236,6 +239,7 @@ export function ReadingModal({
                   onClick={async () => {
                     const res = await toggleBookmark(entry.slug);
                     if (res.needsLogin && onOpenReaderPass) {
+                      onClose();
                       onOpenReaderPass();
                     }
                   }}
@@ -325,7 +329,7 @@ export function ReadingModal({
 
                 <div className="my-8 h-px bg-[var(--border-subtle)]" />
 
-                {user ? (
+                {user || isPublicEntry(entry) ? (
                   <>
                     <ArticleTOC headings={headings} containerRef={scrollBodyRef} mode="modal" />
 
@@ -334,6 +338,7 @@ export function ReadingModal({
                       meta={entry.meta}
                     />
 
+                    <ReadingPreferences slug={entry.slug} containerRef={scrollBodyRef} ready={!isLoadingContent}>
                     <SelectionQuoteBar
                       onCreatePoster={(selected) => {
                         setPosterQuote(selected);
@@ -364,6 +369,7 @@ export function ReadingModal({
                         />
                       )}
                     </SelectionQuoteBar>
+                    </ReadingPreferences>
 
                     {/* 精选评论（所有作品开放评论，需创作者在后台审核后精选公开） */}
                     <div className="byline">Marsflier</div>
@@ -464,7 +470,8 @@ function ModalEntryHeader({ entry, issueNumber }: { entry: Entry; issueNumber?: 
             <div className="aspect-[3/4] w-36 shrink-0 overflow-hidden rounded-[16px] border border-subtle bg-card shadow-card sm:w-44">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={entry.cover_url}
+                style={coverPosition(entry.meta)}
+            src={entry.cover_url}
                 alt={entry.title}
                 className="size-full object-cover object-top"
               />
@@ -490,7 +497,8 @@ function ModalEntryHeader({ entry, issueNumber }: { entry: Entry; issueNumber?: 
           <div className="mb-7 overflow-hidden rounded-[18px] border border-subtle bg-card/60">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={entry.cover_url}
+              style={coverPosition(entry.meta)}
+            src={entry.cover_url}
               alt={entry.title}
               className="mx-auto max-h-[52vh] w-full object-cover object-[50%_20%]"
             />
@@ -566,7 +574,8 @@ function ModalEntryHeader({ entry, issueNumber }: { entry: Entry; issueNumber?: 
       <div className="flex flex-col gap-6 sm:flex-row sm:items-end">
         <div className="aspect-[3/4] w-32 shrink-0 overflow-hidden rounded-[14px] border border-subtle shadow-card sm:w-36">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={entry.cover_url} alt={entry.title} className="size-full object-cover" />
+          <img style={coverPosition(entry.meta)}
+            src={entry.cover_url} alt={entry.title} className="size-full object-cover" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.22em] text-accent">

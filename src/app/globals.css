@@ -876,3 +876,22 @@ html:root[data-hour-tone="midnight"]{--bg-canvas:#060d1b;--accent:#b6cde5;--bg-c
 .library-pass strong{display:block;font:600 23px var(--font-serif);margin:20px 0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%}
 .library-pass div{margin-top:20px;font-size:11px}
 .library-pass i{position:absolute;right:6%;bottom:18%;border:3px double #ccb38c;border-radius:50%;display:grid;place-items:center;aspect-ratio:1;width:21%;rotate:-18deg;font:16px var(--font-serif)}
+
+/* Reader controls keep the selected theme and affect only the reading column. */
+.reader-prose .prose-ink{font-size:var(--reader-size,18px);line-height:var(--reader-leading,1.95)}
+.reader-prose .prose-ink p,.reader-prose .prose-ink li{font-size:inherit;line-height:inherit}
+body:has([data-reader-focus="true"]) .mobile-navigation,body:has([data-reader-focus="true"]) [aria-label="画廊导航"]{visibility:hidden}
+.reading-modal:has([data-reader-focus="true"]){max-width:1040px;max-height:96dvh}
+.mobile-navigation{transition:transform .2s ease}
+body:has([role="dialog"]) .mobile-navigation{visibility:hidden}
+@media(max-width:767px){body{padding-bottom:env(safe-area-inset-bottom)}#gallery{padding-bottom:110px}.mobile-navigation button:active{background:color-mix(in srgb,var(--accent) 12%,transparent)}}
+.seasonal-atmosphere{position:fixed;inset:0;pointer-events:none;z-index:15;overflow:hidden;opacity:.45}
+.seasonal-atmosphere i{position:absolute;top:-15px;width:4px;height:4px;border-radius:50%;background:var(--accent);animation:season-fall 24s linear infinite}
+.seasonal-atmosphere.spring i{width:7px;height:4px;border-radius:80% 10%;background:#ce9aab}
+.seasonal-atmosphere.autumn i{width:6px;height:4px;border-radius:0 90%;background:#bd925c}
+.seasonal-atmosphere.winter i{background:#c6d0dd}
+.seasonal-atmosphere.summer{background:radial-gradient(ellipse at 5% 5%,#e9c88312,transparent 60%)}
+.seasonal-atmosphere.summer i{animation:season-light 18s ease-in-out infinite;top:30%;background:var(--accent);opacity:.15}
+@keyframes season-fall{from{transform:translate3d(0,-20px,0) rotate(0deg)}to{transform:translate3d(65px,105vh,0) rotate(260deg)}}
+@keyframes season-light{0%,100%{transform:translate3d(0,0,0);opacity:.1}50%{transform:translate3d(30px,55vh,0);opacity:.4}}
+@media(prefers-reduced-motion:reduce){.seasonal-atmosphere{display:none}.mobile-navigation{transition:none}}

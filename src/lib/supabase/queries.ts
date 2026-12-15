@@ -1,7 +1,8 @@
+import { isListedEntry } from "@/lib/entry-access";
 import { normalizeAspectRatio } from "@/lib/aspect";
 import { resolveDbEntryCollection } from "@/lib/collections";
 import { entries as mockEntries, profile as mockProfile } from "@/lib/mock-data";
-import { createPublicClient } from "@/lib/supabase/server";
+import { createClient, createPublicClient } from "@/lib/supabase/server";
 import type {
   CoverTemplate,
   DbEntry,
@@ -110,10 +111,11 @@ function mapProfile(row: DbSiteProfile): Profile {
     gallery_banner_url:
       proxifyPublicMediaUrl(startHere.gallery_banner_url) || mockProfile.gallery_banner_url,
     gallery_banner_title:
-      startHere.gallery_banner_title?.trim() || mockProfile.gallery_banner_title,
+      (startHere.gallery_banner_title?.trim() || mockProfile.gallery_banner_title).replace(/Enbrace your freedom\.Refuse to care emotions of others/g, "Embrace your freedom. Live beyond the expectations of others."),
     gallery_banner_subtitle:
       startHere.gallery_banner_subtitle?.trim() || mockProfile.gallery_banner_subtitle,
     section_banners: startHere.section_banners ?? undefined,
+    now_updated_at: row.updated_at,
     now_items: Array.isArray(startHere.now_items) ? startHere.now_items : undefined,
     uses_items: Array.isArray(startHere.uses_items) ? startHere.uses_items : undefined,
     friend_links: Array.isArray(startHere.friend_links) ? startHere.friend_links : undefined,
@@ -282,7 +284,7 @@ export async function getHomeData(): Promise<{
     const [profileRes, entriesRes, memoBodiesRes, tracksRes] = await Promise.all([
       supabase.from("site_profile").select("*").eq("id", 1).maybeSingle<DbSiteProfile>(),
       supabase
-        .from("entries")
+        .from("entry_cards")
         // 首页仅需卡片元数据，不拉取动辄数万字的长文 content_md，将首屏 HTML 从 500KB+ 压缩至 ~25KB
         .select(
           "id, slug, card_type, aspect_ratio, title, excerpt, cover_url, cover_template, tags, meta, status, is_pinned, views_count, published_at, created_at",
@@ -293,7 +295,7 @@ export async function getHomeData(): Promise<{
         .returns<Omit<DbEntry, "content_md">[]>(),
       // FRAGMENTS 闪念卡片或未单独填写摘要的作品，单独轻量拉取文本以保证卡片正面永不空白
       supabase
-        .from("entries")
+        .from("entry_cards")
         .select("id, card_type, content_md")
         .eq("status", "published")
         .or("card_type.eq.memo,excerpt.is.null,excerpt.eq.")
@@ -331,7 +333,7 @@ export async function getHomeData(): Promise<{
       }
       return {
         profile: resolvedProfile,
-        entries: mapped,
+        entries: mapped.filter(isListedEntry),
         tracks: resolvedTracks,
         source: "supabase",
       };
@@ -348,7 +350,7 @@ export async function getHomeData(): Promise<{
   }
 }
 
-export async function getPublishedEntryBySlug(slug: string): Promise<{
+export async function getPublishedEntryBySlug(slug: string, sessionClient?: Awaited<ReturnType<typeof createClient>>): Promise<{
   entry: Entry | null;
   profile: Profile;
   essayIssue?: number;
@@ -360,7 +362,7 @@ export async function getPublishedEntryBySlug(slug: string): Promise<{
   const essayIssue = essayIssueIdx >= 0 ? essayIssueIdx + 1 : undefined;
 
   // 单篇文章页直接查完整 content_md
-  const supabase = createPublicClient();
+  const supabase = sessionClient ?? createPublicClient();
   if (supabase) {
     try {
       const { data } = await supabase
@@ -369,6 +371,7 @@ export async function getPublishedEntryBySlug(slug: string): Promise<{
         .eq("slug", slug)
         .eq("status", "published")
         .maybeSingle<DbEntry>();
+      if (data?.meta?.reading_access === "private") return { entry: null, profile };
       if (data) {
         return { entry: mapEntry(data), profile, essayIssue };
       }
@@ -377,6 +380,8 @@ export async function getPublishedEntryBySlug(slug: string): Promise<{
     }
   }
 
+  const listed = entries.find(e => e.slug === slug);
+  if (listed) return { entry: listed, profile, essayIssue };
   const fallback = mockEntries.find((e) => e.slug === slug && e.status === "published") ?? null;
   return { entry: fallback, profile, essayIssue };
 }
@@ -386,7 +391,7 @@ export async function getAllPublishedSlugs(): Promise<string[]> {
   if (supabase) {
     try {
       const { data, error } = await supabase
-        .from("entries")
+        .from("entry_cards")
         .select("slug")
         .eq("status", "published");
       if (!error && data && data.length > 0) {

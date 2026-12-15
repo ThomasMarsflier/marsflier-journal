@@ -243,7 +243,7 @@ export function InterludePortal({
       ref={portalRef}
       id="portal"
       aria-label="入口门厅"
-      className="sticky top-0 z-10 flex h-[100svh] min-h-[600px] flex-col justify-between overflow-hidden rounded-t-[32px] border-t border-white/10 bg-[#08080C] text-[#F7F5F0] shadow-[0_-28px_90px_rgba(0,0,0,0.65)]"
+      className="relative top-0 z-10 flex h-[78svh] min-h-[520px] md:sticky md:h-[100svh] md:min-h-[600px] flex-col justify-between overflow-hidden rounded-t-[32px] border-t border-white/10 bg-[#08080C] text-[#F7F5F0] shadow-[0_-28px_90px_rgba(0,0,0,0.65)]"
     >
       {/* 顶部微光细线 */}
       <div

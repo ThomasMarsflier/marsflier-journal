@@ -77,8 +77,6 @@ export function CommandSearch({ open, entries, onClose, onSelectEntry }: Command
   };
 
   const handlePick = (entry: Entry) => {
-    setQuery("");
-    setSelectedIndex(0);
     onSelectEntry(entry);
   };
 
@@ -144,7 +142,7 @@ export function CommandSearch({ open, entries, onClose, onSelectEntry }: Command
                   setQuery(e.target.value);
                   setSelectedIndex(0);
                 }}
-                placeholder="搜索标题、标签、正文或拍摄地…"
+                placeholder="搜索标题、标签、摘要或拍摄地…"
                 className="min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none"
               />
               {query && (
@@ -209,7 +207,10 @@ export function CommandSearch({ open, entries, onClose, onSelectEntry }: Command
                               active ? "text-accent" : "text-muted",
                             )}
                           >
-                            <Icon className="size-4" strokeWidth={1.6} />
+                            {"cover_url" in item && item.cover_url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={item.cover_url} alt="" loading="lazy" className="size-10 rounded-lg object-cover" />
+                            ) : <Icon className="size-4" strokeWidth={1.6} />}
                           </span>
 
                           <div className="min-w-0 flex-1">
@@ -246,8 +247,8 @@ export function CommandSearch({ open, entries, onClose, onSelectEntry }: Command
 
             {/* 底部快捷键提示 */}
             <div className="flex items-center justify-between border-t border-subtle bg-card/50 px-5 py-2.5 font-mono text-[11px] text-muted">
-              <span>↑↓ 选择 · ↵ 打开阅读 · ESC 关闭</span>
-              <span>⌘K</span>
+              <span className="hidden sm:inline">↑↓ 选择 · ↵ 打开阅读 · ESC 关闭</span><span className="sm:hidden">轻点查看作品</span>
+              <span className="hidden sm:inline">⌘K</span>
             </div>
           </motion.div>
         </div>

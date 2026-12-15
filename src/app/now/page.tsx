@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 async function NowContent() {
   await connection();
-  const [{ profile, tracks }, weread] = await Promise.all([
+  const [{ profile, tracks, entries }, weread] = await Promise.all([
     getHomeData(),
     fetchWeReadOverview("monthly"),
   ]);
@@ -23,6 +23,7 @@ async function NowContent() {
   return (
     <NowAndLinksView
       profile={profile}
+      recentPhoto={entries.filter(e=>e.type==="photo"&&e.collection!=="politics").sort((a,b)=>b.created_at.localeCompare(a.created_at))[0]}
       recentBook={recentBook}
       featuredTrack={featuredTrack}
     />

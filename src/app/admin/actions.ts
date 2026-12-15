@@ -39,6 +39,10 @@ export async function toggleEntryStatusAction(id: string, nextStatus: EntryStatu
   const { supabase, error } = await requireAdmin();
   if (!supabase) return { error };
 
+  if (nextStatus === "published") {
+    const { data: existing } = await supabase.from("entries").select("meta").eq("id", id).maybeSingle();
+    if (existing?.meta?.reading_access === "private") return { error: "请先在编辑器调整阅读权限，再发布这篇作品。" };
+  }
   const updates: Record<string, unknown> = { status: nextStatus };
   if (nextStatus === "published") {
     updates.published_at = new Date().toISOString();
@@ -126,6 +130,11 @@ export async function saveEntryAction(
     return { error: "请填写有效的 URL slug。" };
   }
 
+  if (input.meta.map_visible === true && (
+    input.meta.latitude == null || input.meta.longitude == null ||
+    !Number.isFinite(Number(input.meta.latitude)) || Math.abs(Number(input.meta.latitude)) > 90 ||
+    !Number.isFinite(Number(input.meta.longitude)) || Math.abs(Number(input.meta.longitude)) > 180
+  )) return { error: "公开地图坐标需要填写有效的纬度（-90 至 90）和经度（-180 至 180）。" };
   const row = {
     slug: cleanSlug,
     card_type: input.card_type,
@@ -136,8 +145,8 @@ export async function saveEntryAction(
     cover_url: input.cover_url?.trim() || null,
     cover_template: input.cover_template,
     tags: input.tags,
-    meta: input.meta,
-    status: input.status,
+    meta: { ...input.meta, reading_minutes: Math.max(1, Math.ceil(input.content_md.replace(/[#*`>\[\]()!]/g, "").length / 320)) },
+    status: input.meta.reading_access === "private" ? "hidden" : input.status,
     is_pinned: input.is_pinned,
     ...(input.status === "published" ? { published_at: new Date().toISOString() } : {}),
   };

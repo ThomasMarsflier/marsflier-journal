@@ -179,6 +179,12 @@ export function MarkdownEditor({
   );
   const [tags, setTags] = useState<string[]>(initialEntry?.tags ?? []);
   const [tagDraft, setTagDraft] = useState("");
+  const [latitude,setLatitude] = useState(String(initialMeta.latitude ?? ""));
+  const [longitude,setLongitude] = useState(String(initialMeta.longitude ?? ""));
+  const [mapVisible,setMapVisible] = useState(initialMeta.map_visible === true);
+  const [coverX,setCoverX] = useState(Number(initialMeta.cover_x) || 50);
+  const [coverY,setCoverY] = useState(Number(initialMeta.cover_y) || 50);
+  const [readingAccess, setReadingAccess] = useState(String(initialMeta.reading_access ?? (initialEntry?.status === "hidden" ? "private" : "reader")));
   const [status, setStatus] = useState<EntryStatus>(initialEntry?.status ?? "draft");
   const [isPinned, setIsPinned] = useState(initialEntry?.is_pinned ?? false);
 
@@ -394,6 +400,11 @@ export function MarkdownEditor({
   const buildMeta = useCallback((): Record<string, unknown> => {
     const base: Record<string, unknown> = {
       collection,
+      reading_access: readingAccess,
+      latitude: latitude.trim()?Number(latitude):null,
+      longitude: longitude.trim()?Number(longitude):null,
+      map_visible: mapVisible,
+      cover_x: coverX, cover_y: coverY,
       ...(originalCoverUrl.trim()
         ? { original_url: originalCoverUrl.trim(), compressed_thumb: true }
         : {}),
@@ -458,6 +469,8 @@ export function MarkdownEditor({
     }
     return base;
   }, [
+    latitude, longitude, mapVisible, coverX, coverY,
+    readingAccess,
     collection,
     mediaAuthor,
     mediaRating,
@@ -486,6 +499,7 @@ export function MarkdownEditor({
   ]);
 
   const resetForNewEntry = () => {
+    setReadingAccess("reader");setLatitude("");setLongitude("");setMapVisible(false);setCoverX(50);setCoverY(50);
     setEntryId(undefined);
     setTitle("");
     setSlug("");
@@ -554,7 +568,7 @@ export function MarkdownEditor({
       }
 
       if (res.data) {
-        setStatus(targetStatus);
+        setStatus(res.data.status);
         clearLocalDraft(res.data.id);
         setLastLocalSavedAt(null);
 
@@ -576,7 +590,7 @@ export function MarkdownEditor({
           setEntryId(res.data.id);
           router.replace(`/admin/editor/${res.data.id}`);
         }
-        flash("ok", targetStatus === "published" ? "已发布并同步到前台画廊" : "草稿已保存");
+        flash("ok", res.data.status === "published" ? "已发布并同步到前台画廊" : res.data.status === "hidden" ? "已保存，仅自己可见" : "草稿已保存");
       }
     });
   };
@@ -783,6 +797,7 @@ export function MarkdownEditor({
     if (!slugEdited) setSlug(generateSlug(draft.title));
 
     const m = draft.meta;
+    setReadingAccess(String(m.reading_access ?? "reader"));setLatitude(String(m.latitude ?? ""));setLongitude(String(m.longitude ?? ""));setMapVisible(m.map_visible === true);setCoverX(Number(m.cover_x) || 50);setCoverY(Number(m.cover_y) || 50);
     if (draft.collection === "figures") {
       setFigureName(String(m.figure_name ?? ""));
       setFigureEra(String(m.figure_era ?? ""));
@@ -949,6 +964,17 @@ export function MarkdownEditor({
             )}
           </div>
 
+          <select aria-label="阅读权限" value={readingAccess} onChange={e => setReadingAccess(e.target.value)} className="rounded-full border border-subtle bg-card px-3 py-2 text-xs text-ink">
+            <option value="public">公开可读</option><option value="reader">登录可读</option><option value="private">仅自己可见</option>
+          </select>
+          <details className="relative text-xs text-muted"><summary className="cursor-pointer rounded-full border border-subtle px-3 py-2">地图与封面</summary><div className="absolute right-0 top-full z-40 mt-2 grid w-64 gap-3 rounded-2xl border border-subtle bg-card p-4 shadow-xl">
+            <label>纬度<input aria-label="地图纬度" type="number" min="-90" max="90" step="any" value={latitude} onChange={e=>setLatitude(e.target.value)} className="mt-1 w-full rounded border border-subtle bg-canvas p-2"/></label>
+            <label>经度<input aria-label="地图经度" type="number" min="-180" max="180" step="any" value={longitude} onChange={e=>setLongitude(e.target.value)} className="mt-1 w-full rounded border border-subtle bg-canvas p-2"/></label>
+            <label className="flex gap-2"><input type="checkbox" checked={mapVisible} onChange={e=>setMapVisible(e.target.checked)}/>在人生地图公开此坐标</label>
+            <label>封面横向焦点<input aria-label="封面横向焦点" type="range" min="0" max="100" value={coverX} onChange={e=>setCoverX(Number(e.target.value))} className="w-full"/></label>
+            <label>封面纵向焦点<input aria-label="封面纵向焦点" type="range" min="0" max="100" value={coverY} onChange={e=>setCoverY(Number(e.target.value))} className="w-full"/></label>
+            <p>保存作品后生效。可以填写城市中心坐标，避免公开详细地址。</p>
+          </div></details>
           {/* 状态切换 */}
           <select
             aria-label="发布状态"
@@ -957,7 +983,7 @@ export function MarkdownEditor({
             className="rounded-full border border-subtle bg-card px-3.5 py-2 text-[12.5px] text-ink focus:border-accent/50 focus:outline-none"
           >
             <option value="draft">草稿</option>
-            <option value="published">公开发布</option>
+            <option value="published">发布</option>
             <option value="hidden">隐藏</option>
           </select>
 

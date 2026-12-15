@@ -33,3 +33,17 @@
 .memory-sky .star[aria-pressed=true]::before,.memory-sky .star[aria-pressed=true]::after{content:"";position:absolute;width:68px;height:1px;background:linear-gradient(90deg,transparent,currentColor,transparent)}
 .memory-sky .star[aria-pressed=true]::after{transform:rotate(90deg)}
 @media(max-height:500px){.memory-sky.expanded .sky-field{inset:66px 0 86px}.memory-sky.expanded header{top:6px}.memory-sky.expanded footer{display:none}.memory-sky.expanded .sky-index{bottom:4px}.memory-sky.expanded aside{bottom:72px}}
+.sky-layer{position:absolute;inset:0}
+.memory-sky .star{width:44px;height:44px;transform:translate3d(var(--sx,0px),var(--sy,0px),0) translate(-50%,-50%);will-change:auto}
+.memory-sky .star.visited i{outline:1px solid #fff7;outline-offset:4px}
+.memory-sky .star-photo{position:absolute;width:42px;height:42px;object-fit:cover;border-radius:50%;border:1px solid currentColor;pointer-events:none}
+.memory-sky .star span{top:33px}
+.memory-sky .sky-time{position:absolute;left:4%;right:4%;top:110px;display:flex;align-items:center;gap:12px;font-size:11px;color:#c9d1de}
+.sky-time label{display:flex;gap:8px;align-items:center;min-width:0}.sky-time input{width:100px;accent-color:#eed2a8}.sky-time button{border:1px solid #fff3;border-radius:20px;padding:8px 12px}
+.memory-sky .sky-field{top:157px}
+.memory-sky aside .sky-preview-image{width:100%;max-height:160px;object-fit:contain;border-radius:10px;margin-top:12px}
+.memory-sky aside .sky-related-image{width:42px;height:32px;object-fit:cover;border-radius:5px}
+.memory-sky aside button{min-height:38px}
+.memory-sky aside>button:first-child{padding:0}
+@media(max-width:660px){.memory-sky aside{left:3%;right:3%;width:auto;max-height:32%;padding:14px;bottom:126px}.memory-sky aside>div{display:grid;grid-template-columns:1fr 1fr;gap:4px}.memory-sky aside h3{margin:6px 0;font-size:17px}.memory-sky aside .sky-preview-image{float:left;width:82px;height:64px;margin:5px 12px 5px 0}.memory-sky aside button{font-size:12px;min-width:0}.memory-sky .sky-time{top:97px;gap:6px;flex-wrap:wrap}.sky-time input{width:76px}.memory-sky .sky-time small{letter-spacing:0}.memory-sky .sky-field{top:150px}.memory-sky nav button{height:38px;width:38px}}
+@media(max-height:500px){.memory-sky.expanded .sky-time{display:none}.memory-sky.expanded .sky-field{top:66px}}

@@ -760,7 +760,7 @@ export function MasonryGallery({
               <Search className="size-3.5 transition-colors group-hover:text-accent" strokeWidth={1.6} />
               <span className="hidden sm:inline">搜索灵感与文章…</span>
               <span className="sm:hidden">搜索</span>
-              <kbd className="rounded-md border border-subtle bg-card px-1.5 py-0.5 font-mono text-[10.5px] text-muted">
+              <kbd className="hidden sm:inline-flex rounded-md border border-subtle bg-card px-1.5 py-0.5 font-mono text-[10.5px] text-muted">
                 ⌘K
               </kbd>
             </button>
@@ -1016,6 +1016,11 @@ export function MasonryGallery({
           );
         })()}
 
+        <nav aria-label="花园延伸" className="mb-6 flex flex-wrap gap-3 text-xs text-muted">
+          <a href="/photos" className="rounded-full border border-subtle bg-card px-4 py-2">光影摄影展 ↗</a>
+          <a href="/journeys" className="rounded-full border border-subtle bg-card px-4 py-2">人生地图 ↗</a>
+          <a href="/now" className="rounded-full border border-subtle bg-card px-4 py-2">此刻的我 ↗</a>
+        </nav>
         {filter === "all" && (
           <Edition
             entries={entries}

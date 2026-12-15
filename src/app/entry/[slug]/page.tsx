@@ -1,3 +1,5 @@
+import { coverPosition } from "@/lib/entry-access";
+import { isPublicEntry, readingAccess } from "@/lib/entry-access";
 import { ArrowLeft, BookOpen, Camera, Clock, Disc3, Film, MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -7,6 +9,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { CollectionMetaPlaque } from "@/components/common/CollectionMetaPlaque";
 import { DiscourseVaultGate } from "@/components/common/DiscourseVaultGate";
+import { ReadingPreferences } from "@/components/common/ReadingPreferences";
 import { MarkdownViewer } from "@/components/common/MarkdownViewer";
 import {
   ArticleTOC,
@@ -64,14 +67,13 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
   await connection();
   const { slug } = await params;
 
-  const [supabase, { entry, profile, essayIssue }] = await Promise.all([
-    createClient(),
-    getPublishedEntryBySlug(slug),
-  ]);
+  const supabase = await createClient();
+  const { entry, profile, essayIssue } = await getPublishedEntryBySlug(slug, supabase);
   if (!entry) notFound();
 
   const authUser = supabase ? (await supabase.auth.getUser()).data.user : null;
-  if (!authUser) {
+  if (readingAccess(entry.meta) === "private" && !isAdminUser(authUser)) notFound();
+  if (!authUser && !isPublicEntry(entry)) {
     return (
       <EntryLoginGate
         title={entry.title}
@@ -151,7 +153,8 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
               <div className="aspect-[3/4] w-40 shrink-0 overflow-hidden rounded-[18px] border border-subtle bg-card shadow-card sm:w-48">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={entry.cover_url}
+                  style={coverPosition(entry.meta)}
+            src={entry.cover_url}
                   alt={entry.title}
                   className="size-full object-cover object-top"
                 />
@@ -174,7 +177,8 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
               <div className="mb-7 overflow-hidden rounded-[22px] border border-subtle bg-card/60 shadow-card">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={entry.cover_url}
+                  style={coverPosition(entry.meta)}
+            src={entry.cover_url}
                   alt={entry.title}
                   className="mx-auto max-h-[58vh] w-full object-cover object-[50%_20%]"
                 />
@@ -237,7 +241,8 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
           <div className="mb-8 flex flex-col gap-6 sm:flex-row sm:items-end">
             <div className="aspect-[3/4] w-36 shrink-0 overflow-hidden rounded-[16px] border border-subtle shadow-card sm:w-40">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={entry.cover_url} alt={entry.title} className="size-full object-cover" />
+              <img style={coverPosition(entry.meta)}
+            src={entry.cover_url} alt={entry.title} className="size-full object-cover" />
             </div>
             <div className="flex-1">
               {(() => {
@@ -287,11 +292,11 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
 
         <CollectionMetaPlaque collection={resolveEntryCollection(entry)} meta={entry.meta} />
 
-        <MarkdownViewer
+        <ReadingPreferences slug={entry.slug}><MarkdownViewer
           content={entry.content}
           dropCap={entry.type === "essay"}
           allEntries={homeData.entries}
-        />
+        /></ReadingPreferences>
 
         <div className="byline">Marsflier</div>
         <EntryEngagement slug={entry.slug} initialClaps={entry.views_count ?? 0} />

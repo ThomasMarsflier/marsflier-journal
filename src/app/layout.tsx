@@ -8,6 +8,7 @@ import {
   Noto_Serif_SC,
   Space_Grotesk,
 } from "next/font/google";
+import { SeasonalAtmosphere } from "@/components/common/SeasonalAtmosphere";
 import { Suspense } from "react";
 import { AmbientBackdrop } from "@/components/common/AmbientBackdrop";
 import { SiteVisitTracker } from "@/components/common/SiteVisitTracker";
@@ -103,6 +104,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <GlobalMusicProvider>
               <SmoothScroll>
                 <AmbientBackdrop />
+                <SeasonalAtmosphere />
                 <Suspense fallback={null}>
                   <SiteVisitTracker />
                 </Suspense>

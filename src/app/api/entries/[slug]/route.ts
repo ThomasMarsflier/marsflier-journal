@@ -1,3 +1,4 @@
+import { readingAccess } from "@/lib/entry-access";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { isAdminUser } from "@/lib/auth/roles";
@@ -16,7 +17,7 @@ export async function GET(
 
   const supabase = await createClient();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-  if (!supabase || !user) {
+  if (!supabase) {
     return NextResponse.json({ error: "Login required" }, { status: 401, headers });
   }
 
@@ -25,13 +26,19 @@ export async function GET(
     .select("content_md, meta")
     .eq("slug", slug)
     .eq("status", "published")
-    .maybeSingle<{ content_md: string | null; meta: { collection?: string } | null }>();
+    .maybeSingle<{ content_md: string | null; meta: Record<string, unknown> | null }>();
 
   if (error) {
     return NextResponse.json({ error: "Unable to load entry" }, { status: 500, headers });
   }
   if (!data) {
     return NextResponse.json({ error: "Not found" }, { status: 404, headers });
+  }
+  if (readingAccess(data.meta) === "private" && !isAdminUser(user)) {
+    return NextResponse.json({ error: "Not found" }, { status: 404, headers });
+  }
+  if (!user && readingAccess(data.meta) !== "public") {
+    return NextResponse.json({ error: "Login required" }, { status: 401, headers });
   }
   if (data.meta?.collection === "politics" && !isAdminUser(user)) {
     const store = await cookies();

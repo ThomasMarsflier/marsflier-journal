@@ -1,5 +1,7 @@
 "use client";
 
+import { MobileNavigation } from "./MobileNavigation";
+import { isPublicEntry } from "@/lib/entry-access";
 import { LayoutGroup } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AskGardenDrawer } from "@/components/common/AskGardenDrawer";
@@ -42,6 +44,7 @@ export function JournalShell({
   const [filter, setFilter] = useState<GalleryFilter>("all");
   const [activeEntry, setActiveEntry] = useState<Entry | null>(null);
   const [pendingEntry, setPendingEntry] = useState<Entry | null>(null);
+  const returnSearchRef = useRef(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [memoOpen, setMemoOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
@@ -112,7 +115,7 @@ export function JournalShell({
         });
         return;
       }
-      if (!user) {
+      if (!user && !isPublicEntry(entry)) {
         setPendingEntry(entry);
         setReaderOpen(true);
         return;
@@ -136,6 +139,7 @@ export function JournalShell({
 
   const closeEntry = useCallback(() => {
     setActiveEntry(null);
+    if (returnSearchRef.current) { setSearchOpen(true); returnSearchRef.current = false; }
     if (pushedHistoryRef.current) {
       pushedHistoryRef.current = false;
       window.history.back();
@@ -166,7 +170,7 @@ export function JournalShell({
       if (path.startsWith("/entry/")) {
         const slug = decodeURIComponent(path.slice("/entry/".length));
         const matched = entries.find((e) => e.slug === slug) ?? null;
-        if (!user) {
+        if (!user && matched && !isPublicEntry(matched)) {
           pushedHistoryRef.current = false;
           setActiveEntry(null);
           if (matched) {
@@ -251,6 +255,10 @@ export function JournalShell({
         />
       </main>
 
+      <MobileNavigation onSection={(next) => {
+        setFilter(next);
+        requestAnimationFrame(() => galleryRef.current?.scrollIntoView({ behavior: "smooth" }));
+      }} onSearch={() => setSearchOpen(true)} onAccount={() => setReaderOpen(true)} />
       <FloatingSidebar
         avatarUrl={profile.avatar_url}
         name={profile.name}
@@ -277,6 +285,7 @@ export function JournalShell({
         entries={entries}
         onClose={() => setSearchOpen(false)}
         onSelectEntry={(entry) => {
+          returnSearchRef.current = true;
           setSearchOpen(false);
           openEntry(entry);
         }}
@@ -304,6 +313,7 @@ export function JournalShell({
         onClose={() => {
           setReaderOpen(false);
           setPendingEntry(null);
+          if (returnSearchRef.current) { setSearchOpen(true); returnSearchRef.current = false; }
         }}
         onSelectEntry={openEntry}
       />

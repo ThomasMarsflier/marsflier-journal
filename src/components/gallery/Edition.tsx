@@ -1,4 +1,5 @@
 "use client";
+import { coverPosition } from "@/lib/entry-access";
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -115,6 +116,7 @@ export function Edition({
       }
       if (isAdmin) {
         void saveEditionConfigAction(next).then((res) => {
+          if (res.error) { setSaveNote(`同步失败，已暂存于此设备 · ${res.error}`); }
           if (!res.error) {
             setSaveNote(toastLabel || "已同步保存至全站");
             window.setTimeout(() => setSaveNote(null), 2200);
@@ -349,18 +351,19 @@ export function Edition({
           type="button"
           onClick={() => open(essay)}
           aria-label={`打开文章《${essay.title}》`}
-          className="relative block w-full overflow-hidden bg-[#0B0B10] text-left"
+          className="relative block w-full overflow-hidden bg-card text-left"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            style={coverPosition(essay.meta)}
             src={essay.cover_url}
             alt={essay.title}
             onLoad={(e) => recordImageOrientation(`essay:${essay.id}`, e)}
             className="pointer-events-none block h-auto max-h-[460px] w-full object-cover transition-transform duration-700 ease-out group-hover/ed:scale-[1.03]"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/82 via-black/32 to-transparent" />
-          <div className="absolute inset-x-3 bottom-3 rounded-[18px] border border-white/15 bg-black/45 p-4 text-[#F7F5F0] backdrop-blur-md transition-colors duration-300 group-hover/ed:bg-black/55 sm:inset-x-4 sm:bottom-4 sm:p-5">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-white/75">
+          
+          <div className="relative border-t border-subtle bg-card p-5 text-ink sm:p-6">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
               <span className="text-accent">FEATURED ESSAY</span>
               <span>·</span>
               <span>{essay.created_at.slice(0, 10)}</span>
@@ -371,11 +374,11 @@ export function Edition({
                 </>
               )}
             </div>
-            <h3 className="mt-2 font-serif text-xl font-bold leading-snug tracking-wide text-white [text-wrap:balance] sm:text-2xl">
+            <h3 className="mt-2 font-serif text-xl font-bold leading-snug tracking-wide text-ink [text-wrap:balance] sm:text-2xl">
               {essay.title}
             </h3>
             {essay.excerpt && (
-              <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-6 text-white/80">
+              <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-6 text-muted">
                 {essay.excerpt}
               </p>
             )}
@@ -384,7 +387,7 @@ export function Edition({
                 {essay.tags.slice(0, 2).map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] text-white/85"
+                    className="rounded-full border border-subtle bg-canvas px-2.5 py-0.5 font-mono text-[10px] text-muted"
                   >
                     #{tag}
                   </span>
@@ -409,7 +412,8 @@ export function Edition({
             {essay.cover_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={essay.cover_url}
+                style={coverPosition(essay.meta)}
+            src={essay.cover_url}
                 alt={essay.title}
                 onLoad={(e) => recordImageOrientation(`essay:${essay.id}`, e)}
                 className="pointer-events-none block h-auto max-h-[460px] w-full object-cover transition-transform duration-700 ease-out group-hover/ed:scale-[1.03]"
@@ -516,7 +520,8 @@ export function Edition({
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={photo.cover_url}
+          style={coverPosition(photo.meta)}
+            src={photo.cover_url}
           alt={photo.title}
           onLoad={(e) => recordImageOrientation(`photo:${photo.id}`, e)}
           className="pointer-events-none block h-auto max-h-[520px] w-full object-contain transition-transform duration-700 ease-out group-hover/plate:scale-[1.02]"
@@ -911,10 +916,11 @@ export function Edition({
                 '"Xingkai SC", "STXingkai", "FZXingKai-S04S", var(--font-xingkai), "Kaiti SC", "STKaiti", serif',
               WebkitTextStroke: "0.35px currentColor",
             }}
-            className="font-xingkai line-clamp-2 block text-[clamp(24px,2.35vw,32px)] font-bold leading-[1.8] tracking-[0.06em]"
+            className="font-xingkai line-clamp-4 text-[clamp(20px,2.35vw,32px)] font-bold leading-[1.8] tracking-[0.06em]"
           >
             {thought.excerpt || thought.title}
           </span>
+          <span className="mt-2 block font-mono text-xs text-accent">展开这段闪念 ↗</span>
         </button>
       )}
     </section>

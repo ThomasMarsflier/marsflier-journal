@@ -1,4 +1,5 @@
 "use client";
+import { coverPosition } from "@/lib/entry-access";
 
 import { motion } from "framer-motion";
 import { BookOpen, Disc3, Film, MapPin, Star } from "lucide-react";
@@ -78,7 +79,8 @@ function EssayCardBody({ entry, issueNumber }: { entry: EssayEntry; issueNumber?
     <div className={cn("relative w-full overflow-hidden", aspectCls)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={entry.cover_url}
+        style={coverPosition(entry.meta)}
+            src={entry.cover_url}
         alt={entry.title}
         className={cn(
           "size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] [filter:sepia(0.1)_contrast(1.03)]",
@@ -166,7 +168,8 @@ function ThoughtCardBody({ entry }: { entry: ThoughtEntry }) {
       <div className={cn("relative flex w-full flex-col justify-between overflow-hidden p-6 text-[#F6F4EF] sm:p-7", aspectCls)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={entry.cover_url}
+          style={coverPosition(entry.meta)}
+            src={entry.cover_url}
           alt={entry.title}
           className="absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
         />
@@ -260,7 +263,8 @@ function PhotoCardBody({ entry }: { entry: PhotoEntry }) {
     <div className={cn("relative w-full overflow-hidden", aspectCls)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={entry.cover_url}
+        style={coverPosition(entry.meta)}
+            src={entry.cover_url}
         alt={entry.title}
         className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] [filter:sepia(0.12)_saturate(0.92)_contrast(1.04)]"
       />
@@ -305,7 +309,8 @@ function MediaCardBody({ entry }: { entry: MediaEntry }) {
       <div className={cn("relative w-full overflow-hidden bg-canvas/40", aspectCls)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={entry.cover_url}
+          style={coverPosition(entry.meta)}
+            src={entry.cover_url}
           alt={entry.title}
           className="size-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.04]"
         />

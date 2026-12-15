@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useLenis } from "lenis/react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { EASE, formatDate } from "@/lib/motion";
 import type { PhotoEntry } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,7 @@ export function PhotoLightbox({
   onOpenStory,
 }: PhotoLightboxProps) {
   const lenis = useLenis();
+  const touchStart = useRef<{x:number;y:number}|null>(null);
   const isOpen = activeIndex !== null && photos.length > 0;
   const safeIndex =
     isOpen && activeIndex !== null
@@ -80,7 +81,7 @@ export function PhotoLightbox({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.28, ease: EASE }}
-          className="fixed inset-0 z-50 flex flex-col justify-between bg-[#050507]/96 text-[#F7F5F0] backdrop-blur-2xl"
+          className="fixed inset-0 z-[10010] flex flex-col justify-between bg-[#050507]/96 text-[#F7F5F0] backdrop-blur-2xl"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img key={activePhoto.id} alt="" aria-hidden src={activePhoto.cover_url} className="pointer-events-none absolute inset-0 -z-10 size-full object-cover opacity-30 blur-[85px]"/>
@@ -121,7 +122,9 @@ export function PhotoLightbox({
           </header>
 
           {/* 主画幅区 */}
-          <div className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-4 sm:px-14">
+          <div onTouchStart={e=>{touchStart.current={x:e.touches[0].clientX,y:e.touches[0].clientY}}}
+            onTouchEnd={e=>{const p=touchStart.current;if(p){const dx=e.changedTouches[0].clientX-p.x,dy=e.changedTouches[0].clientY-p.y;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3)step(dx<0?1:-1)}touchStart.current=null}}
+            className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-4 sm:px-14">
             {photos.length > 1 && (
               <button
                 type="button"
