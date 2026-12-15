@@ -898,3 +898,5 @@ body:has([role="dialog"]) .mobile-navigation{visibility:hidden}
 
 .reading-page:has([data-reader-focus="true"]) article{max-width:900px}
 .reading-page:has([data-reader-focus="true"]) header{display:none}
+
+@media(max-width:767px){nav[aria-label="画廊导航"]{display:none}.mobile-navigation summary::-webkit-details-marker{display:none}}
