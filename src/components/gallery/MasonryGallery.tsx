@@ -2,7 +2,6 @@
 
 import { motion } from "framer-motion";
 import {
-  Columns2,
   Dices,
   Feather,
   Film,
@@ -24,7 +23,6 @@ import { DiscourseVaultGate } from "@/components/common/DiscourseVaultGate";
 import { KineticFooterWordmark } from "@/components/common/KineticFooterWordmark";
 import { GuestCommunityPanel } from "@/components/community/GuestCommunityPanel";
 import { EntryCard } from "@/components/gallery/EntryCard";
-import type { GalleryDensity } from "@/components/gallery/GalleryZoomDial";
 import { PhotoLightbox } from "@/components/gallery/PhotoLightbox";
 import { StartHereCard } from "@/components/gallery/StartHereCard";
 import { GraphPanel } from "@/components/graph/GraphPanel";
@@ -65,17 +63,45 @@ interface MasonryGalleryProps {
   onEntryDeleted?: (entryId: string) => void;
 }
 
+type SpreadVariant = "banner" | "float-left" | "float-right";
+
 type BroadsheetBlock =
   | { kind: "start-here"; key: string }
-  | { kind: "feature-spread"; key: string; entry: Entry; issueNumber?: number }
+  | { kind: "feature-spread"; key: string; entry: Entry; issueNumber?: number; variant: SpreadVariant }
   | { kind: "text-column"; key: string; entry: Entry; issueNumber?: number }
   | { kind: "briefs-column"; key: string; items: Entry[] }
   | { kind: "plate-entry"; key: string; entry: Entry; issueNumber?: number }
   | { kind: "weread-book"; key: string; book: WeReadShelfBook; readTimeSeconds?: number }
   | { kind: "music-track"; key: string; track: FavoriteTrack };
 
+/** 参差游走的报刊横向大版带（每条版带采用不同栏宽切分，竖向分隔线像真报纸一样错位弯折，绝不死板切方块） */
+type BroadsheetBand =
+  | {
+      kind: "split-7-5";
+      key: string;
+      primary: BroadsheetBlock;
+      rail: BroadsheetBlock[];
+    }
+  | {
+      kind: "split-4-8";
+      key: string;
+      rail: BroadsheetBlock[];
+      primary: BroadsheetBlock;
+    }
+  | {
+      kind: "split-5-7";
+      key: string;
+      rail: BroadsheetBlock[];
+      primary: BroadsheetBlock;
+    }
+  | {
+      kind: "trio-4-4-4";
+      key: string;
+      cols: BroadsheetBlock[];
+    };
+
 /** 提取可直接印在报面上的多段文章正文（去除 Markdown 标记，优先长正文） */
-function extractBroadsheetParagraphs(entry: Entry, maxLen = 820): string[] {
+function extractBroadsheetParagraphs(entry: Entry, maxLen = 1050): string[] {
   const contentClean = (entry.content?.trim() || "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
@@ -96,20 +122,23 @@ function extractBroadsheetParagraphs(entry: Entry, maxLen = 820): string[] {
 }
 
 /**
- * 双栏图文并排报刊专题（跨 2 列）：
- * 左半栏原图自然比例排布（绝不拉伸裁切） | 右半栏单列密集报刊正文（650~950字），直接印在报面上，无卡片盒子。
+ * 参差多变的大图图文专题：
+ * - banner: 超宽整栏原比例大图 + 下方双栏/三栏密集 The Fold 报刊正文，绝无图下黑洞！
+ * - float-left / float-right: 放大原比例照片（占宽 58%）+ 正文沿图片侧边与底部弯折环绕流淌，自然贴合零留白！
  * 点击照片或文字直接进入全文阅读。
  */
 function BroadsheetFeatureSpread({
   entry,
   issueNumber,
+  variant,
   onSelect,
 }: {
   entry: Entry;
   issueNumber?: number;
+  variant: SpreadVariant;
   onSelect: (entry: Entry) => void;
 }) {
-  const paragraphs = extractBroadsheetParagraphs(entry, 860);
+  const paragraphs = extractBroadsheetParagraphs(entry, 1080);
 
   return (
     <article
@@ -123,9 +152,9 @@ function BroadsheetFeatureSpread({
           onSelect(entry);
         }
       }}
-      className="group cursor-pointer border-t-2 border-[var(--ink-headline)]/80 border-b border-[var(--ink-rule)] py-3 text-left outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
+      className="group cursor-pointer text-left outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-1 font-mono text-[9px] uppercase tracking-[0.18em]">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-1 font-mono text-[9px] uppercase tracking-[0.2em]">
         <span className="font-semibold text-[var(--ink-kicker)]">
           {COLLECTION_MAP[resolveEntryCollection(entry)].title}
           {issueNumber ? ` · NO.${String(issueNumber).padStart(2, "0")}` : ""}
@@ -136,11 +165,15 @@ function BroadsheetFeatureSpread({
         </span>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-3.5 sm:grid-cols-12">
-        {/* 左侧：原图自然比例配图（不压扁不裁切） */}
-        {entry.cover_url && (
-          <figure className="sm:col-span-5">
-            <div className="overflow-hidden border border-[var(--ink-rule)]">
+      {/* The Fold 风格大字号衬线标题 */}
+      <h3 className="font-serif text-[clamp(1.45rem,2.4vw,2.2rem)] font-bold leading-[1.15] tracking-[-0.015em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)] [text-wrap:balance]">
+        {entry.title}
+      </h3>
+
+      {variant === "banner" ? (
+        <div className="mt-3">
+          {entry.cover_url && (
+            <figure className="mb-3 overflow-hidden border border-[var(--ink-rule)]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={entry.cover_url}
@@ -148,38 +181,17 @@ function BroadsheetFeatureSpread({
                 loading="lazy"
                 className="print-reveal-img block h-auto w-full"
               />
-            </div>
-            {entry.tags.length > 0 && (
-              <figcaption className="mt-1.5 flex flex-wrap gap-x-2 font-mono text-[9px] tracking-[0.1em] text-[var(--ink-meta)]">
-                {entry.tags.slice(0, 3).map((t) => (
-                  <span key={t}>#{t}</span>
-                ))}
-              </figcaption>
-            )}
-          </figure>
-        )}
-
-        {/* 右侧：单列密集报刊正文栏 */}
-        <div
-          className={cn(
-            "min-w-0",
-            entry.cover_url
-              ? "sm:col-span-7 sm:border-l sm:border-[var(--ink-rule)] sm:pl-3.5"
-              : "sm:col-span-12",
+            </figure>
           )}
-        >
-          <h3 className="font-serif text-[18px] font-bold leading-[1.26] tracking-[0.01em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
-            {entry.title}
-          </h3>
-
           {paragraphs.length > 0 && (
-            <div className="mt-2 space-y-1.5 text-justify font-serif text-[12.5px] leading-[1.66] text-[var(--ink-body)]">
+            <div className="space-y-1.5 text-justify font-serif text-[12px] leading-[1.68] text-[var(--ink-body)] sm:columns-2 sm:gap-5 sm:[column-rule:1px_solid_var(--ink-rule)]">
               {paragraphs.map((p, idx) => (
                 <p
                   key={idx}
                   className={cn(
+                    "break-inside-avoid-column",
                     idx === 0 &&
-                      "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2rem] first-letter:font-bold first-letter:leading-[0.84] first-letter:text-[var(--ink-kicker)]",
+                      "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
                   )}
                 >
                   {p}
@@ -188,25 +200,71 @@ function BroadsheetFeatureSpread({
             </div>
           )}
         </div>
-      </div>
+      ) : (
+        /* L 型弯折环绕排版：照片放大至 58% 原比例呈现，密集正文沿照片旁侧与下方自然流淌，零空白 */
+        <div className="mt-3 flow-root">
+          {entry.cover_url && (
+            <figure
+              className={cn(
+                "mb-2.5 overflow-hidden border border-[var(--ink-rule)] sm:mb-2 sm:w-[58%]",
+                variant === "float-left" ? "sm:float-left sm:mr-4" : "sm:float-right sm:ml-4",
+              )}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={entry.cover_url}
+                alt={entry.title}
+                loading="lazy"
+                className="print-reveal-img block h-auto w-full"
+              />
+            </figure>
+          )}
+
+          {paragraphs.length > 0 && (
+            <div className="space-y-1.5 text-justify font-serif text-[12px] leading-[1.68] text-[var(--ink-body)]">
+              {paragraphs.map((p, idx) => (
+                <p
+                  key={idx}
+                  className={cn(
+                    idx === 0 &&
+                      "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
+                  )}
+                >
+                  {p}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {entry.tags.length > 0 && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 border-t border-[var(--ink-rule)] pt-1.5 font-mono text-[9px] tracking-[0.12em] text-[var(--ink-meta)]">
+          {entry.tags.slice(0, 3).map((t) => (
+            <span key={t}>#{t}</span>
+          ))}
+        </div>
+      )}
     </article>
   );
 }
 
 /**
  * 纯报刊单栏正文（直接印在报纸底面上，绝非卡片盒子）：
- * 高密度多段正文，带首字下沉、彩色栏眉与细线分隔，点击直接打开全文。
+ * The Fold 精致小号衬线正文 + 大标题 + 首字下沉，点击直接阅读全文。
  */
 function BroadsheetTextColumn({
   entry,
   issueNumber,
+  wide = false,
   onSelect,
 }: {
   entry: Entry;
   issueNumber?: number;
+  wide?: boolean;
   onSelect: (entry: Entry) => void;
 }) {
-  const paragraphs = extractBroadsheetParagraphs(entry, 760);
+  const paragraphs = extractBroadsheetParagraphs(entry, wide ? 1050 : 720);
 
   return (
     <article
@@ -220,9 +278,9 @@ function BroadsheetTextColumn({
           onSelect(entry);
         }
       }}
-      className="group cursor-pointer border-t-2 border-[var(--ink-headline)]/75 border-b border-[var(--ink-rule)] py-3 text-left outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
+      className="group cursor-pointer text-left outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
     >
-      <div className="flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.16em]">
+      <div className="flex items-center justify-between gap-2 font-mono text-[8.5px] uppercase tracking-[0.18em]">
         <span className="font-semibold text-[var(--ink-kicker)]">
           {COLLECTION_MAP[resolveEntryCollection(entry)].title}
           {issueNumber ? ` · NO.${String(issueNumber).padStart(2, "0")}` : ""}
@@ -230,12 +288,22 @@ function BroadsheetTextColumn({
         <span className="text-[var(--ink-meta)]">{formatDate(entry.created_at)}</span>
       </div>
 
-      <h3 className="mt-1.5 font-serif text-[16.5px] font-bold leading-[1.28] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
+      <h3
+        className={cn(
+          "mt-1 font-serif font-bold leading-[1.2] tracking-[-0.01em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]",
+          wide ? "text-[clamp(1.35rem,2vw,1.85rem)]" : "text-[17px]",
+        )}
+      >
         {entry.title}
       </h3>
 
       {paragraphs.length > 0 && (
-        <div className="mt-2 space-y-1.5 text-justify font-serif text-[12.5px] leading-[1.65] text-[var(--ink-body)]">
+        <div
+          className={cn(
+            "mt-2 space-y-1.5 text-justify font-serif text-[12px] leading-[1.66] text-[var(--ink-body)]",
+            wide && "sm:columns-2 sm:gap-5 sm:[column-rule:1px_solid_var(--ink-rule)]",
+          )}
+        >
           {paragraphs.map((p, idx) => (
             <p
               key={idx}
@@ -251,7 +319,7 @@ function BroadsheetTextColumn({
       )}
 
       {entry.tags.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 font-mono text-[9px] tracking-[0.1em] text-[var(--ink-meta)]">
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 font-mono text-[8.5px] tracking-[0.1em] text-[var(--ink-meta)]">
           {entry.tags.slice(0, 2).map((t) => (
             <span key={t}>#{t}</span>
           ))}
@@ -262,7 +330,7 @@ function BroadsheetTextColumn({
 }
 
 /**
- * 报刊分类简讯栏（将 2~4 条闪念压缩进同一窄栏，细线分隔，复刻老报纸分类广告/电报质感）
+ * 报刊分类简讯栏（将多条闪念压缩进同一窄栏，细线分隔，复刻老报纸分类广告/电报质感）
  */
 function BroadsheetBriefsColumn({
   items,
@@ -272,8 +340,8 @@ function BroadsheetBriefsColumn({
   onSelect: (entry: Entry) => void;
 }) {
   return (
-    <div className="border-t-2 border-[var(--ink-headline)]/75 border-b border-[var(--ink-rule)] py-2.5 text-left">
-      <div className="flex items-center justify-between border-b border-[var(--ink-rule)] pb-1 font-mono text-[9px] uppercase tracking-[0.2em]">
+    <div className="text-left">
+      <div className="flex items-center justify-between border-b border-[var(--ink-rule)] pb-1 font-mono text-[8.5px] uppercase tracking-[0.2em]">
         <span className="font-semibold text-[var(--ink-kicker)]">CLASSIFIED BRIEFS</span>
         <span className="text-[var(--ink-meta)]">闪念电报</span>
       </div>
@@ -293,17 +361,17 @@ function BroadsheetBriefsColumn({
                   onSelect(item);
                 }
               }}
-              className="group cursor-pointer py-2.5 outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
+              className="group cursor-pointer py-2 outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
             >
               <div className="flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.15em] text-[var(--ink-meta)]">
                 <span className="font-semibold text-[var(--ink-kicker)]">FRAGMENT</span>
                 <span>{formatDate(item.created_at)}</span>
               </div>
-              <h4 className="mt-1 font-serif text-[13.5px] font-bold leading-[1.35] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
+              <h4 className="mt-0.5 font-serif text-[13.5px] font-bold leading-[1.3] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
                 {item.title}
               </h4>
               {showBody && (
-                <p className="mt-1 text-justify font-serif text-[12px] leading-[1.6] text-[var(--ink-body)]">
+                <p className="mt-1 text-justify font-serif text-[11.5px] leading-[1.58] text-[var(--ink-body)]">
                   {text}
                 </p>
               )}
@@ -313,6 +381,70 @@ function BroadsheetBriefsColumn({
       </div>
     </div>
   );
+}
+
+/**
+ * 将所有内容块编排成「参差游走」的报刊横向大版带：
+ * 每一条版带在 12 栏网格里按 7/5 → 4/8 → 4/4/4 → 5/7 错位切分，
+ * 竖线不断弯折游走，大图专题旁用 2 条竖排紧凑栏顶满，彻底消灭任何留白！
+ */
+function buildMeanderingBands(blocks: BroadsheetBlock[]): BroadsheetBand[] {
+  const bands: BroadsheetBand[] = [];
+  const queue = [...blocks];
+  let bandIdx = 0;
+
+  while (queue.length > 0) {
+    const first = queue[0];
+    const isMajor = first.kind === "feature-spread";
+    const pattern = bandIdx % 4;
+
+    if (isMajor && queue.length >= 2) {
+      const primary = queue.shift()!;
+      // 给大图专题旁边配 1~2 个窄栏块叠放，高度自然贴合，不留黑洞
+      const rail: BroadsheetBlock[] = [];
+      while (rail.length < 2 && queue.length > 0 && queue[0].kind !== "feature-spread") {
+        rail.push(queue.shift()!);
+      }
+      if (rail.length === 0 && queue.length > 0) {
+        rail.push(queue.shift()!);
+      }
+
+      if (pattern === 0) {
+        bands.push({ kind: "split-7-5", key: `band-${bandIdx}-${primary.key}`, primary, rail });
+      } else if (pattern === 1) {
+        bands.push({ kind: "split-4-8", key: `band-${bandIdx}-${primary.key}`, rail, primary });
+      } else {
+        bands.push({ kind: "split-5-7", key: `band-${bandIdx}-${primary.key}`, rail, primary });
+      }
+      bandIdx += 1;
+      continue;
+    }
+
+    // 如果队列里后面紧挨着一个大图专题，先凑 1~2 个作为侧栏与之拼成 4/8 或 5/7 参差版带
+    const nextSpreadOffset = queue.findIndex((b) => b.kind === "feature-spread");
+    if (nextSpreadOffset > 0 && nextSpreadOffset <= 2) {
+      const rail = queue.splice(0, nextSpreadOffset);
+      const primary = queue.shift()!;
+      if (pattern % 2 === 0) {
+        bands.push({ kind: "split-4-8", key: `band-${bandIdx}-${primary.key}`, rail, primary });
+      } else {
+        bands.push({ kind: "split-5-7", key: `band-${bandIdx}-${primary.key}`, rail, primary });
+      }
+      bandIdx += 1;
+      continue;
+    }
+
+    // 否则取 3 个块组成 4-4-4 三栏版带（若剩余不足 3 个则自动均分铺满）
+    const cols = queue.splice(0, Math.min(3, queue.length));
+    bands.push({
+      kind: "trio-4-4-4",
+      key: `band-${bandIdx}-${cols.map((c) => c.key).join("_")}`,
+      cols,
+    });
+    bandIdx += 1;
+  }
+
+  return bands;
 }
 
 export function MasonryGallery({
@@ -334,19 +466,14 @@ export function MasonryGallery({
   const lenis = useLenis();
   const { isAdmin } = useReaderAuth();
   const gridRef = useRef<HTMLDivElement>(null);
-  const [mobileDensity, setMobileDensity] = useState<GalleryDensity>(4);
   const [customOrders, setCustomOrders] = useState<Record<string, string[]>>({});
   const [currentYear, setCurrentYear] = useState("2026");
 
-  // 读取持久化的手机列数与访客洗牌排列顺序（Next.js 16 兼容：年份也在客户端计算）
+  // 读取持久化的访客洗牌排列顺序（Next.js 16 兼容：年份也在客户端计算）
   useEffect(() => {
     const id = window.setTimeout(() => {
       setCurrentYear(String(new Date().getFullYear()));
       try {
-        const raw = Number(window.localStorage.getItem("marsflier:gallery-density"));
-        if (raw === 2 || raw === 3 || raw === 4 || raw === 5 || raw === 6) {
-          setMobileDensity(raw);
-        }
         const savedOrder = window.localStorage.getItem("marsflier:gallery-card-order");
         if (savedOrder) {
           const parsed = JSON.parse(savedOrder) as unknown;
@@ -377,16 +504,6 @@ export function MasonryGallery({
       return next;
     });
   }, []);
-
-  const handleMobileDensityToggle = () => {
-    const next: GalleryDensity = mobileDensity >= 5 ? 4 : 5;
-    setMobileDensity(next);
-    try {
-      window.localStorage.setItem("marsflier:gallery-density", String(next));
-    } catch {
-      /* ignore */
-    }
-  };
 
   // 为每篇随笔分配固定期号（跨筛选保持稳定）
   const issueMap = useMemo(() => {
@@ -444,25 +561,19 @@ export function MasonryGallery({
     globalMusic.playTrack(track, tracks);
   };
 
-  // 构建高密度报刊拼贴版面流：双栏图文专题 + 单栏纯正文 + 压缩简讯电报栏 + 书影音/胶片版画
-  const { blocks, orderedKeys } = useMemo(() => {
+  // 构建高密度参差报刊版面流：大图横幅/L型图文环绕专题 + 单栏纯正文 + 压缩简讯电报栏 + 书影音/胶片版画
+  const { bands, orderedKeys } = useMemo(() => {
     const rawBlocks: BroadsheetBlock[] = [];
     if (filter === "all") {
       rawBlocks.push({ kind: "start-here", key: "start-here" });
     }
 
-    const thoughtBucket: Entry[] = [];
-    const flushThoughts = () => {
-      if (thoughtBucket.length === 0) return;
-      const chunk = thoughtBucket.splice(0, thoughtBucket.length);
-      rawBlocks.push({
-        kind: "briefs-column",
-        key: `briefs-${chunk.map((c) => c.id).join("-")}`,
-        items: chunk,
-      });
-    };
+    const variants: SpreadVariant[] = ["float-left", "banner", "float-right"];
+    let spreadCount = 0;
 
+    const thoughtBucket: Entry[] = [];
     const contentStream: BroadsheetBlock[] = [];
+
     for (const entry of entries) {
       const issue = issueMap.get(entry.id);
       if (entry.type === "thought") {
@@ -480,11 +591,14 @@ export function MasonryGallery({
 
       if (entry.type === "essay") {
         if (entry.cover_url) {
+          const variant = variants[spreadCount % variants.length];
+          spreadCount += 1;
           contentStream.push({
             kind: "feature-spread",
             key: `spread-${entry.id}`,
             entry,
             issueNumber: issue,
+            variant,
           });
         } else {
           contentStream.push({
@@ -497,7 +611,6 @@ export function MasonryGallery({
         continue;
       }
 
-      // 摄影、书影音等以自然比例版画卡片形态穿插在报刊文字之间
       contentStream.push({
         kind: "plate-entry",
         key: `plate-${entry.id}`,
@@ -514,9 +627,8 @@ export function MasonryGallery({
         items: chunk,
       });
     }
-    flushThoughts();
 
-    // 微信读书书封与黑胶唱片作为复古报刊广告/文化版画自然穿插
+    // 微信读书书封与黑胶唱片穿插进版面流
     const curatedExtras: BroadsheetBlock[] = [];
     const maxExtra = Math.max(wereadBooksForAll.length, musicTracksForAll.length);
     for (let i = 0; i < maxExtra; i++) {
@@ -546,7 +658,7 @@ export function MasonryGallery({
       rawBlocks.push(curatedExtras[eIdx++]);
     }
 
-    // 应用洗牌重排顺序（整张报纸所有图文专题、正文栏、简讯栏与版画一起重新排版）
+    // 应用洗牌重排顺序（整张报纸所有大图专题、单栏正文、简讯栏与版画全部重新排版）
     const savedKeys = customOrders[filter];
     let ordered = rawBlocks;
     if (savedKeys && savedKeys.length > 0) {
@@ -565,7 +677,10 @@ export function MasonryGallery({
       ordered = arranged;
     }
 
-    return { blocks: ordered, orderedKeys: ordered.map((b) => b.key) };
+    return {
+      bands: buildMeanderingBands(ordered),
+      orderedKeys: ordered.map((b) => b.key),
+    };
   }, [
     customOrders,
     entries,
@@ -578,7 +693,7 @@ export function MasonryGallery({
 
   const hasCustomOrder = Boolean(customOrders[filter]?.length);
 
-  const renderBlock = (block: BroadsheetBlock) => {
+  const renderBlock = (block: BroadsheetBlock, isPrimarySlot = false) => {
     switch (block.kind) {
       case "start-here":
         return (
@@ -594,6 +709,7 @@ export function MasonryGallery({
           <BroadsheetFeatureSpread
             entry={block.entry}
             issueNumber={block.issueNumber}
+            variant={block.variant}
             onSelect={onSelectEntry}
           />
         );
@@ -602,6 +718,7 @@ export function MasonryGallery({
           <BroadsheetTextColumn
             entry={block.entry}
             issueNumber={block.issueNumber}
+            wide={isPrimarySlot}
             onSelect={onSelectEntry}
           />
         );
@@ -647,7 +764,7 @@ export function MasonryGallery({
     }
   };
 
-  // 洗牌重排整张报纸：图文专题、单栏正文、简讯电报与版画全部重新排版
+  // 洗牌重排整张报纸：大图专题、单栏正文、简讯电报与版画全部重新排版
   const handleShuffleCards = () => {
     if (orderedKeys.length <= 1) return;
     const keys = [...orderedKeys];
@@ -715,7 +832,7 @@ export function MasonryGallery({
 
             return (
               <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.26em] text-[var(--ink-kicker)]">
+                <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.26em] text-[var(--ink-kicker)]">
                   {displayEyebrow}
                 </p>
                 <h2 className="mt-1 font-serif text-3xl font-bold tracking-wide text-[var(--ink-headline)] sm:text-4xl">
@@ -727,24 +844,12 @@ export function MasonryGallery({
           })()}
 
           <div className="min-w-0 max-w-full flex flex-wrap items-center justify-end gap-2 sm:ml-auto">
-            {(filter === "all" || isContentCollection(filter)) && (
-              <button
-                type="button"
-                onClick={handleMobileDensityToggle}
-                title={mobileDensity >= 5 ? "切换为单列阅读" : "切换为双列密集排布"}
-                className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--ink-rule)] bg-card px-3 py-1.5 text-[12px] text-[var(--ink-headline)] sm:hidden"
-              >
-                <Columns2 className="size-3.5 text-[var(--ink-kicker)]" strokeWidth={1.7} />
-                <span>{mobileDensity >= 5 ? "2列" : "1列"}</span>
-              </button>
-            )}
-
             {(filter === "all" || isContentCollection(filter)) && orderedKeys.length > 1 && (
               <>
                 <button
                   type="button"
                   onClick={handleShuffleCards}
-                  title="将整张报纸的图文专题、单栏正文、简讯电报与版画全部随机重新排版"
+                  title="将整张报纸的大图专题、单栏正文、简讯电报与版画全部随机重新排版"
                   className="group inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--ink-rule)] bg-card px-3 py-1.5 text-[12px] text-[var(--ink-headline)] transition-colors hover:border-[var(--ink-headline)]"
                 >
                   <Dices className="size-3.5 text-[var(--ink-kicker)] transition-transform duration-300 group-hover:rotate-12" strokeWidth={1.7} />
@@ -836,7 +941,7 @@ export function MasonryGallery({
               type="button"
               onClick={() => onFilterChange("all")}
               className={cn(
-                "shrink-0 rounded-[2px] border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors",
+                "shrink-0 rounded-[2px] border px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.16em] transition-colors",
                 filter === "all"
                   ? "border-[var(--ink-headline)] bg-[var(--ink-headline)] font-semibold text-canvas"
                   : "border-[var(--ink-rule)] bg-transparent text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]",
@@ -853,7 +958,7 @@ export function MasonryGallery({
                   onClick={() => onFilterChange(col.key)}
                   title={col.zhHint}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.15em] transition-colors",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.15em] transition-colors",
                     active
                       ? "border-[var(--ink-headline)] bg-[var(--ink-headline)] font-semibold text-canvas"
                       : "border-[var(--ink-rule)] bg-transparent text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]",
@@ -878,7 +983,7 @@ export function MasonryGallery({
                   type="button"
                   onClick={() => onFilterChange(tab.key)}
                   className={cn(
-                    "shrink-0 rounded-[2px] border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.15em] transition-colors",
+                    "shrink-0 rounded-[2px] border px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.15em] transition-colors",
                     active
                       ? "border-[var(--ink-headline)] bg-[var(--ink-headline)] font-semibold text-canvas"
                       : "border-[var(--ink-rule)] bg-transparent text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]",
@@ -907,7 +1012,7 @@ export function MasonryGallery({
           />
         )}
 
-        {/* 音乐 / 藏书 / 高密度多栏复古报刊拼贴版面（图文专题 + 纯文字栏 + 简讯电报 + 版画混排） */}
+        {/* 音乐 / 藏书 / 参差游走的报刊大版带（7/5 → 4/8 → 4/4/4 → 5/7 错位分隔线，大图环绕零留白） */}
         <div ref={gridRef}>
           {filter === "music" ? (
             <MusicPanel tracks={tracks} onOpenReaderPass={onOpenReaderPass} />
@@ -990,27 +1095,106 @@ export function MasonryGallery({
               </div>
             </div>
           ) : (
-            <div
-              className={cn(
-                "grid grid-flow-dense items-start gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5",
-                mobileDensity >= 5 ? "grid-cols-2" : "grid-cols-1",
-              )}
-            >
-              {blocks.map((block) => (
-                <motion.div
-                  key={block.key}
-                  layout="position"
-                  transition={{ type: "spring", stiffness: 320, damping: 28, mass: 0.78 }}
-                  className={cn(
-                    "min-w-0",
-                    block.kind === "feature-spread"
-                      ? "col-span-1 sm:col-span-2"
-                      : "col-span-1",
-                  )}
-                >
-                  {renderBlock(block)}
-                </motion.div>
-              ))}
+            <div className="divide-y divide-[var(--ink-rule)] border-t-2 border-[var(--ink-headline)]/80 border-b border-[var(--ink-rule)]">
+              {bands.map((band) => {
+                if (band.kind === "split-7-5") {
+                  return (
+                    <motion.div
+                      key={band.key}
+                      layout="position"
+                      transition={{ type: "spring", stiffness: 300, damping: 28 }}
+                      className="grid grid-cols-1 gap-5 py-5 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]"
+                    >
+                      <div className="min-w-0 lg:col-span-7 lg:pr-5">
+                        {renderBlock(band.primary, true)}
+                      </div>
+                      <div className="flex min-w-0 flex-col divide-y divide-[var(--ink-rule)] border-t border-[var(--ink-rule)] pt-4 lg:col-span-5 lg:border-t-0 lg:pl-5 lg:pt-0">
+                        {band.rail.map((item, i) => (
+                          <div key={item.key} className={cn(i === 0 ? "pb-4" : "pt-4")}>
+                            {renderBlock(item)}
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  );
+                }
+
+                if (band.kind === "split-4-8") {
+                  return (
+                    <motion.div
+                      key={band.key}
+                      layout="position"
+                      transition={{ type: "spring", stiffness: 300, damping: 28 }}
+                      className="grid grid-cols-1 gap-5 py-5 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]"
+                    >
+                      <div className="flex min-w-0 flex-col divide-y divide-[var(--ink-rule)] lg:col-span-4 lg:pr-5">
+                        {band.rail.map((item, i) => (
+                          <div key={item.key} className={cn(i === 0 ? "pb-4" : "pt-4")}>
+                            {renderBlock(item)}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="min-w-0 border-t border-[var(--ink-rule)] pt-4 lg:col-span-8 lg:border-t-0 lg:pl-5 lg:pt-0">
+                        {renderBlock(band.primary, true)}
+                      </div>
+                    </motion.div>
+                  );
+                }
+
+                if (band.kind === "split-5-7") {
+                  return (
+                    <motion.div
+                      key={band.key}
+                      layout="position"
+                      transition={{ type: "spring", stiffness: 300, damping: 28 }}
+                      className="grid grid-cols-1 gap-5 py-5 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]"
+                    >
+                      <div className="flex min-w-0 flex-col divide-y divide-[var(--ink-rule)] lg:col-span-5 lg:pr-5">
+                        {band.rail.map((item, i) => (
+                          <div key={item.key} className={cn(i === 0 ? "pb-4" : "pt-4")}>
+                            {renderBlock(item)}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="min-w-0 border-t border-[var(--ink-rule)] pt-4 lg:col-span-7 lg:border-t-0 lg:pl-5 lg:pt-0">
+                        {renderBlock(band.primary, true)}
+                      </div>
+                    </motion.div>
+                  );
+                }
+
+                // trio-4-4-4（自动按 1 / 2 / 3 栏均分铺满，绝不留空列）
+                const spanCls =
+                  band.cols.length === 1
+                    ? "lg:col-span-12"
+                    : band.cols.length === 2
+                      ? "lg:col-span-6"
+                      : "lg:col-span-4";
+                return (
+                  <motion.div
+                    key={band.key}
+                    layout="position"
+                    transition={{ type: "spring", stiffness: 300, damping: 28 }}
+                    className="grid grid-cols-1 gap-5 py-5 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]"
+                  >
+                    {band.cols.map((col, idx) => (
+                      <div
+                        key={col.key}
+                        className={cn(
+                          "min-w-0",
+                          spanCls,
+                          idx > 0 && "border-t border-[var(--ink-rule)] pt-4 lg:border-t-0 lg:pt-0",
+                          band.cols.length > 1 && idx === 0 && "lg:pr-5",
+                          band.cols.length > 1 && idx > 0 && idx < band.cols.length - 1 && "lg:px-5",
+                          band.cols.length > 1 && idx === band.cols.length - 1 && "lg:pl-5",
+                        )}
+                      >
+                        {renderBlock(col, band.cols.length <= 2)}
+                      </div>
+                    ))}
+                  </motion.div>
+                );
+              })}
             </div>
           )}
         </div>
