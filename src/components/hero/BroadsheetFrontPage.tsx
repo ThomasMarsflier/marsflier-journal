@@ -16,6 +16,7 @@ import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
 import { isPublicEntry } from "@/lib/entry-access";
 import { getCollectionInk } from "@/lib/editorial-ink";
 import { EASE, formatDate } from "@/lib/motion";
+import { printDeck } from "@/lib/print-deck";
 import type { DailyLuminaireItem, Entry, GalleryFilter, Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -214,12 +215,11 @@ export function BroadsheetFrontPage({
   };
 
   const leadParagraphs = useMemo(
-    () => {
-      const excerpt = leadEntry?.excerpt?.trim().replace(/\s+/g, " ") ?? "";
-      return excerpt ? [excerpt.length > 160 ? `${excerpt.slice(0, 160).trimEnd()}…` : excerpt] : [];
-    },
+    () => (leadEntry ? printDeck(leadEntry) : []),
     [leadEntry],
   );
+
+  const compactLead = leadParagraphs.join("").length < 70;
 
   return (
     <section
@@ -484,27 +484,41 @@ export function BroadsheetFrontPage({
                   {leadEntry.title}
                 </h2>
 
-                {/* 大图自然比例浮排 + 精致紧凑正文弯折环绕 */}
+                {leadParagraphs.length > 1 && leadEntry.excerpt?.trim() && (
+                  <p className="mt-1.5 border-b border-[var(--ink-rule)] pb-2 font-serif text-[13px] leading-snug text-[var(--ink-meta)]">
+                    {leadEntry.excerpt}
+                  </p>
+                )}
+
+                {/* 短导语时缩小图幅，长导语在图右与图下连续排印。 */}
                 <div className="mt-3 flow-root">
                   {leadEntry.cover_url && (
-                    <figure className="mb-2.5 overflow-hidden border border-[var(--ink-rule)] sm:float-left sm:mb-2 sm:mr-4 sm:w-[56%]">
+                    <figure
+                      className={cn(
+                        "float-left mb-1 mr-3 w-[40%] overflow-hidden border border-[var(--ink-rule)] sm:mr-3.5",
+                        compactLead ? "sm:w-[38%]" : "sm:w-[52%]",
+                      )}
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={leadEntry.cover_url}
                         alt={leadEntry.title}
-                        className="print-reveal-img block h-auto w-full"
+                        className={cn(
+                          "print-reveal-img block h-auto w-full",
+                          compactLead && "max-h-[110px] object-cover",
+                        )}
                       />
                     </figure>
                   )}
 
                   {leadParagraphs.length > 0 && (
-                    <div className="space-y-1.5 text-justify font-serif text-[12px] leading-[1.66] text-[var(--ink-body-warm)]">
+                    <div className="space-y-2 text-justify font-serif text-[13px] leading-[1.62] text-[var(--ink-body-warm)]">
                       {leadParagraphs.map((para, i) => (
                         <p
                           key={i}
                           className={cn(
                             i === 0 &&
-                              "line-clamp-5 first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-vermilion)]",
+                              "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-vermilion)]",
                           )}
                         >
                           {para}

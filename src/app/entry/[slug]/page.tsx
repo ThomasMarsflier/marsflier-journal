@@ -27,6 +27,7 @@ import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
 import { extractMarkdownHeadings, pickRelatedEntries } from "@/lib/markdown-toc";
 import { findBacklinks } from "@/lib/wikilinks";
 import { formatDate } from "@/lib/motion";
+import { printDeck } from "@/lib/print-deck";
 import { getHomeData, getPublishedEntryBySlug } from "@/lib/supabase/queries";
 import { createClient } from "@/lib/supabase/server";
 import type { MediaKind } from "@/lib/types";
@@ -80,7 +81,7 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
         collectionTitle={COLLECTION_MAP[resolveEntryCollection(entry)].title}
         dateLabel={formatDate(entry.created_at)}
         coverUrl={"cover_url" in entry && entry.cover_url ? entry.cover_url : undefined}
-        excerpt={resolveEntryCollection(entry) === "politics" ? undefined : entry.excerpt}
+        excerpt={resolveEntryCollection(entry) === "politics" ? undefined : printDeck(entry).join("\n\n")}
       />
     );
   }

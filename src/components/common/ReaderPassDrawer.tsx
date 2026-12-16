@@ -28,6 +28,7 @@ import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { useSensory } from "@/components/providers/SensoryProvider";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
 import { EASE } from "@/lib/motion";
+import { printDeck } from "@/lib/print-deck";
 import { createClient } from "@/lib/supabase/client";
 import type { Entry } from "@/lib/types";
 
@@ -68,7 +69,7 @@ export function ReaderPassDrawer({
   }, [open, onClose]);
 
   const preview = pendingEntry && resolveEntryCollection(pendingEntry) !== "politics"
-    ? pendingEntry.excerpt?.trim()
+    ? printDeck(pendingEntry).join("\n\n")
     : "";
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
