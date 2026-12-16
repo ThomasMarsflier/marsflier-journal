@@ -75,9 +75,9 @@ function formatBroadsheetDate(): string {
   return `${wd}, ${mon} ${day}, ${now.getFullYear()}`;
 }
 
-/** 从 Markdown 正文或摘要中提取干净的印刷试读段落 */
-function extractPrintPassage(entry: Entry, maxLen = 260): string {
-  const raw = (entry.content?.trim() || entry.excerpt?.trim() || "")
+/** 从 Markdown 正文或摘要中提取干净的印刷正文段落（优先完整正文，避免只剩一句短摘要） */
+function extractPrintPassage(entry: Entry, maxLen = 420): string {
+  const contentClean = (entry.content?.trim() || "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/^#{1,6}\s+/gm, "")
@@ -85,8 +85,9 @@ function extractPrintPassage(entry: Entry, maxLen = 260): string {
     .replace(/[*_`~]/g, "")
     .replace(/\n{2,}/g, "\n")
     .trim();
-
-  if (!raw) return entry.excerpt?.trim() || "";
+  const excerptClean = entry.excerpt?.trim() || "";
+  const raw = contentClean.length >= excerptClean.length ? contentClean : excerptClean;
+  if (!raw) return "";
   if (raw.length <= maxLen) return raw;
   return `${raw.slice(0, maxLen).trimEnd()}……`;
 }
@@ -118,13 +119,13 @@ export function BroadsheetFrontPage({
     [entries],
   );
 
-  // 头版头条主文（优先长文随笔）
+  // 头版头条主文（优先有较长正文的随笔）
   const leadEntry = useMemo(
     () => entries.find((e) => e.type === "essay") ?? entries[0] ?? null,
     [entries],
   );
 
-  // 次头条（展示在头版下栏，各带一段正文试读）
+  // 次头条（展示在头版下栏，各带真实正文试读）
   const secondaryEntries = useMemo(
     () =>
       entries
@@ -170,7 +171,7 @@ export function BroadsheetFrontPage({
   };
 
   const leadPassage = useMemo(
-    () => (leadEntry ? extractPrintPassage(leadEntry, 320) : ""),
+    () => (leadEntry ? extractPrintPassage(leadEntry, 440) : ""),
     [leadEntry],
   );
 
@@ -205,7 +206,7 @@ export function BroadsheetFrontPage({
           </div>
         </div>
 
-        {/* 2. 宏大报刊主报头（紧致、有力、像真正的大报） */}
+        {/* 2. 宏大报刊主报头 */}
         <div className="border-b-2 border-[var(--ink-headline)]/85 py-4 text-center sm:py-5 md:py-6">
           <p className="font-mono text-[9.5px] uppercase tracking-[0.38em] text-[var(--ink-kicker)]">
             THE PERSONAL BROADSHEET · DIGITAL GARDEN &amp; ARCHIVE
@@ -285,11 +286,10 @@ export function BroadsheetFrontPage({
         </nav>
       </header>
 
-      {/* 4. 紧凑高密度报刊头版正文：左 7 列主头条（带多栏印刷正文试读 + 次头条） | 右 5 列大图「每日人物」 */}
+      {/* 4. 紧凑高密度报刊头版正文：左 7 列主头条（带原比例配图与真实正文段落） | 右 5 列原比例大图「每日人物」 */}
       <div className="mx-auto grid w-full grid-cols-1 gap-6 px-4 py-5 sm:px-7 sm:py-6 md:px-9 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]">
         {/* 左栏（7 列）：头版头条正文 + 次头条双栏 + 创刊按语 */}
         <div className="flex flex-col justify-between gap-5 lg:col-span-7 lg:pr-7">
-          {/* A1 头条文章区：标题 + 真实正文双栏排版（点击可展开全文） */}
           {leadEntry ? (
             <article className="border-b border-[var(--ink-rule)] pb-5">
               <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.22em]">
@@ -302,78 +302,60 @@ export function BroadsheetFrontPage({
                 </span>
               </div>
 
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 onClick={() => {
                   playSound("click");
                   onSelectEntry?.(leadEntry);
                 }}
-                className="group mt-2 block text-left"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    playSound("click");
+                    onSelectEntry?.(leadEntry);
+                  }
+                }}
+                className="group cursor-pointer"
               >
-                <h2 className="font-serif text-[clamp(1.75rem,3.3vw,2.85rem)] font-bold leading-[1.2] tracking-[0.01em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)] [text-wrap:balance]">
+                <h2 className="mt-2 font-serif text-[clamp(1.75rem,3.3vw,2.85rem)] font-bold leading-[1.2] tracking-[0.01em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)] [text-wrap:balance]">
                   {leadEntry.title}
                 </h2>
-              </button>
 
-              {/* 头条配图（如有）+ 报纸双栏正文试读 */}
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-12">
-                {leadEntry.cover_url && (
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      playSound("click");
-                      onSelectEntry?.(leadEntry);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        onSelectEntry?.(leadEntry);
-                      }
-                    }}
-                    className="group cursor-pointer overflow-hidden border border-[var(--ink-rule)] bg-card sm:col-span-5"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={leadEntry.cover_url}
-                      alt={leadEntry.title}
-                      className="print-reveal-img aspect-[4/3] w-full object-cover sm:aspect-[3/4]"
-                    />
-                  </div>
-                )}
-
-                <div
-                  className={cn(
-                    "flex flex-col justify-between",
-                    leadEntry.cover_url ? "sm:col-span-7" : "sm:col-span-12",
+                {/* 原图自然比例配图（不压扁不裁切）+ 真实正文印刷段落 */}
+                <div className="mt-4 grid grid-cols-1 items-start gap-5 sm:grid-cols-12">
+                  {leadEntry.cover_url && (
+                    <div className="overflow-hidden border border-[var(--ink-rule)] sm:col-span-5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={leadEntry.cover_url}
+                        alt={leadEntry.title}
+                        className="print-reveal-img block h-auto w-full"
+                      />
+                    </div>
                   )}
-                >
-                  <p
+
+                  <div
                     className={cn(
-                      "font-serif text-[14.5px] leading-[1.85] text-[var(--ink-body)]",
-                      !leadEntry.cover_url &&
-                        "sm:columns-2 sm:gap-6 sm:[column-rule:1px_solid_var(--ink-rule)]",
-                      "first-letter:float-left first-letter:mr-2 first-letter:mt-1 first-letter:font-serif first-letter:text-[2.6rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
+                      "flex flex-col justify-between",
+                      leadEntry.cover_url ? "sm:col-span-7" : "sm:col-span-12",
                     )}
                   >
-                    {leadPassage}
-                  </p>
-
-                  <div className="mt-3 flex items-center justify-between border-t border-[var(--ink-rule)] pt-2.5">
-                    <span className="font-mono text-[10px] tracking-[0.14em] text-[var(--ink-meta)]">
-                      BY {profile.name.toUpperCase()}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSound("click");
-                        onSelectEntry?.(leadEntry);
-                      }}
-                      className="inline-flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-[0.18em] text-[var(--ink-kicker)] underline decoration-current/40 underline-offset-4 transition-opacity hover:opacity-80"
+                    <p
+                      className={cn(
+                        "whitespace-pre-line font-serif text-[14.5px] leading-[1.88] text-[var(--ink-body)]",
+                        !leadEntry.cover_url &&
+                          "sm:columns-2 sm:gap-6 sm:[column-rule:1px_solid_var(--ink-rule)]",
+                        "first-letter:float-left first-letter:mr-2 first-letter:mt-1 first-letter:font-serif first-letter:text-[2.6rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
+                      )}
                     >
-                      <span>阅读全文</span>
-                      <ArrowUpRight className="size-3.5" />
-                    </button>
+                      {leadPassage}
+                    </p>
+
+                    <div className="mt-3.5 flex items-center justify-between border-t border-[var(--ink-rule)] pt-2 font-mono text-[10px] tracking-[0.14em] text-[var(--ink-meta)]">
+                      <span>BY {profile.name.toUpperCase()}</span>
+                      <span>{leadEntry.tags[0] ? `#${leadEntry.tags[0]}` : "PAGE A1"}</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -389,47 +371,49 @@ export function BroadsheetFrontPage({
             </div>
           )}
 
-          {/* 次头条双栏印刷试读区 */}
+          {/* 次头条双栏印刷正文区（点击标题或正文即读全文，无多余按钮） */}
           {secondaryEntries.length > 0 && (
             <div className="grid grid-cols-1 gap-5 border-b border-[var(--ink-rule)] pb-5 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-[var(--ink-rule)]">
-              {secondaryEntries.map((item, idx) => (
-                <article
-                  key={item.id}
-                  onClick={() => {
-                    playSound("click");
-                    onSelectEntry?.(item);
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
+              {secondaryEntries.map((item, idx) => {
+                const body = extractPrintPassage(item, 180);
+                const showBody = Boolean(body && body.trim() !== item.title.trim());
+                return (
+                  <article
+                    key={item.id}
+                    onClick={() => {
+                      playSound("click");
                       onSelectEntry?.(item);
-                    }
-                  }}
-                  className={cn(
-                    "group cursor-pointer",
-                    idx === 0 ? "sm:pr-5" : "sm:pl-5",
-                  )}
-                >
-                  <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.18em]">
-                    <span className="font-semibold text-[var(--ink-kicker)]">
-                      {COLLECTION_MAP[resolveEntryCollection(item)].title}
-                    </span>
-                    <span className="text-[var(--ink-meta)]">{formatDate(item.created_at)}</span>
-                  </div>
-                  <h3 className="mt-1.5 font-serif text-[16.5px] font-bold leading-snug text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
-                    {item.title}
-                  </h3>
-                  <p className="mt-1.5 line-clamp-3 font-serif text-[13px] leading-[1.75] text-[var(--ink-body)]">
-                    {extractPrintPassage(item, 120)}
-                  </p>
-                  <span className="mt-2 inline-flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-[0.18em] text-[var(--ink-meta)] group-hover:text-[var(--ink-kicker)]">
-                    <span>继续阅读</span>
-                    <ArrowUpRight className="size-3" />
-                  </span>
-                </article>
-              ))}
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectEntry?.(item);
+                      }
+                    }}
+                    className={cn(
+                      "group cursor-pointer",
+                      idx === 0 ? "sm:pr-5" : "sm:pl-5",
+                    )}
+                  >
+                    <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.18em]">
+                      <span className="font-semibold text-[var(--ink-kicker)]">
+                        {COLLECTION_MAP[resolveEntryCollection(item)].title}
+                      </span>
+                      <span className="text-[var(--ink-meta)]">{formatDate(item.created_at)}</span>
+                    </div>
+                    <h3 className="mt-1.5 font-serif text-[16.5px] font-bold leading-snug text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
+                      {item.title}
+                    </h3>
+                    {showBody && (
+                      <p className="mt-1.5 line-clamp-4 font-serif text-[13px] leading-[1.8] text-[var(--ink-body)]">
+                        {body}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           )}
 
@@ -475,12 +459,11 @@ export function BroadsheetFrontPage({
           </div>
         </div>
 
-        {/* 右栏（5 列）：大图全栏铺满的「每日人物」纪念/肖像专栏（零大片留白，照片醒目大气） */}
+        {/* 右栏（5 列）：原图真实比例大图「每日人物」专栏（绝不补黑边、绝不压扁裁切） */}
         <aside
           aria-label="每日人物专栏"
           className="flex flex-col border-t border-[var(--ink-rule)] pt-5 lg:col-span-5 lg:border-t-0 lg:pl-7 lg:pt-0"
         >
-          {/* 专栏眉标与翻页器 */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-2.5">
             <div className="flex items-center gap-2">
               <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-kicker)]">
@@ -523,7 +506,6 @@ export function BroadsheetFrontPage({
             )}
           </div>
 
-          {/* 人物大图主体：照片全栏铺开（不再是小方框！），紧跟大字姓名、引言与关联小传试读 */}
           <div className="mt-3.5 flex flex-1 flex-col">
             {currentLuminaire ? (
               <AnimatePresence mode="wait">
@@ -535,18 +517,36 @@ export function BroadsheetFrontPage({
                   transition={{ duration: 0.35, ease: EASE }}
                   className="group flex flex-1 flex-col"
                 >
-                  {/* 全栏宽大气档案肖像（按原图比例完整呈现，绝不缩成小图） */}
-                  <div className="relative w-full overflow-hidden border border-[var(--ink-rule)] bg-[#0b0a09]">
+                  {/* 按原图真实比例铺开，不加多余黑框留边 */}
+                  <div
+                    role={linkedLuminaireEntry ? "button" : undefined}
+                    tabIndex={linkedLuminaireEntry ? 0 : undefined}
+                    onClick={() => {
+                      if (linkedLuminaireEntry) {
+                        playSound("click");
+                        onSelectEntry?.(linkedLuminaireEntry);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (linkedLuminaireEntry && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        onSelectEntry?.(linkedLuminaireEntry);
+                      }
+                    }}
+                    className={cn(
+                      "w-full overflow-hidden border border-[var(--ink-rule)]",
+                      linkedLuminaireEntry && "cursor-pointer",
+                    )}
+                  >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={currentLuminaire.photo_url}
                       alt={currentLuminaire.name}
                       decoding="async"
-                      className="block max-h-[430px] w-full object-contain object-center grayscale contrast-[1.06] transition-[filter,transform] duration-700 ease-out group-hover:scale-[1.015] group-hover:grayscale-0 group-hover:contrast-100"
+                      className="block h-auto w-full grayscale contrast-[1.06] transition-[filter,transform] duration-700 ease-out group-hover:scale-[1.015] group-hover:grayscale-0 group-hover:contrast-100"
                     />
                   </div>
 
-                  {/* 紧贴照片下方的报刊人物大标题 + 副标 + 生平文字 */}
                   <div className="mt-3.5 flex flex-1 flex-col justify-between">
                     <div>
                       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--ink-rule)] pb-2">
@@ -572,21 +572,24 @@ export function BroadsheetFrontPage({
                       </p>
 
                       {linkedLuminaireEntry && (
-                        <div className="mt-3 border-t border-dashed border-[var(--ink-rule)] pt-2.5">
-                          <p className="line-clamp-3 font-serif text-[13px] leading-[1.75] text-[var(--ink-meta)]">
-                            {extractPrintPassage(linkedLuminaireEntry, 130)}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              playSound("click");
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => {
+                            playSound("click");
+                            onSelectEntry?.(linkedLuminaireEntry);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
                               onSelectEntry?.(linkedLuminaireEntry);
-                            }}
-                            className="mt-2 inline-flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-[0.18em] text-[var(--ink-kicker)] underline decoration-current/40 underline-offset-4 transition-opacity hover:opacity-80"
-                          >
-                            <span>阅读人物小传全文</span>
-                            <ArrowUpRight className="size-3.5" />
-                          </button>
+                            }
+                          }}
+                          className="mt-3 cursor-pointer border-t border-dashed border-[var(--ink-rule)] pt-2.5 transition-colors hover:text-[var(--ink-headline)]"
+                        >
+                          <p className="line-clamp-4 font-serif text-[13px] leading-[1.78] text-[var(--ink-meta)]">
+                            {extractPrintPassage(linkedLuminaireEntry, 200)}
+                          </p>
                         </div>
                       )}
                     </div>
@@ -595,12 +598,12 @@ export function BroadsheetFrontPage({
               </AnimatePresence>
             ) : (
               <div className="group flex flex-1 flex-col">
-                <div className="w-full overflow-hidden border border-[var(--ink-rule)] bg-[#0b0a09]">
+                <div className="w-full overflow-hidden border border-[var(--ink-rule)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={profile.avatar_url || "/images/orbit-head.webp"}
                     alt={profile.name}
-                    className="block max-h-[380px] w-full object-cover object-top grayscale contrast-[1.06] transition-[filter] duration-700 group-hover:grayscale-0"
+                    className="block h-auto w-full grayscale contrast-[1.06] transition-[filter] duration-700 group-hover:grayscale-0"
                   />
                 </div>
                 <div className="mt-3.5">

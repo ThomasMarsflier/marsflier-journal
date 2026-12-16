@@ -50,22 +50,9 @@ export function EntryCard({ entry, issueNumber, onSelect }: EntryCardProps) {
   );
 }
 
-/* ---------------- 1. 随笔长文卡（大图无遮挡 + 下方印刷剪报试读段，点击阅读全文） ---------------- */
-function extractCardPassage(entry: EssayEntry): string {
-  const raw = (entry.excerpt?.trim() || entry.content?.trim() || "")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/^>\s?/gm, "")
-    .replace(/[*_`~]/g, "")
-    .replace(/\n+/g, " ")
-    .trim();
-  return raw;
-}
-
+/* ---------------- 1. 随笔长文卡（完全还原原图比例与纯净封面，点击卡片即读全文，绝不印“阅读全文”） ---------------- */
 function EssayCardBody({ entry, issueNumber }: { entry: EssayEntry; issueNumber?: number }) {
   const aspectCls = getAspectClass(entry.aspect_ratio, "3:4");
-  const passage = extractCardPassage(entry);
 
   if (!entry.cover_url) {
     return (
@@ -85,52 +72,81 @@ function EssayCardBody({ entry, issueNumber }: { entry: EssayEntry; issueNumber?
     );
   }
 
-  return (
-    <div className="flex w-full flex-col overflow-hidden bg-card">
-      {/* 上半幅：无文字遮挡的放大主图（印刷显彩） */}
-      <div className={cn("relative w-full overflow-hidden border-b border-[var(--ink-rule)] bg-[#100f0d]", aspectCls)}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          style={coverPosition(entry.meta)}
-          src={entry.cover_url}
-          alt={entry.title}
-          className={cn(
-            "print-reveal-img size-full object-cover group-hover:scale-[1.035]",
-            entry.collection === "figures" ? "object-top" : "object-center",
-          )}
-        />
-        <div aria-hidden className="print-reveal-halftone pointer-events-none absolute inset-0" />
-        <span
-          className="absolute left-2.5 top-2.5 inline-block rounded-[2px] border border-white/20 bg-black/65 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.18em] text-[#f5f1e8] backdrop-blur-sm"
-        >
-          {COLLECTION_MAP[resolveEntryCollection(entry)].title}
-        </span>
-      </div>
+  const isCompact =
+    entry.aspect_ratio === "16:9" || entry.aspect_ratio === "3:2" || entry.aspect_ratio === "4:3";
 
-      {/* 下半幅：报刊剪报式正文试读区（多层次油墨字色，可边拖边读，点击看全文） */}
-      <div className="flex flex-col p-3.5 sm:p-4">
-        <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.16em]">
-          <span className="font-semibold text-[var(--ink-kicker)]">
-            {issueNumber ? `NO.${String(issueNumber).padStart(2, "0")}` : COLLECTION_MAP[resolveEntryCollection(entry)].zhHint}
-          </span>
-          <span className="text-[var(--ink-meta)]">
-            {formatDate(entry.created_at)} · {entry.reading_minutes}m
+  return (
+    <div className={cn("relative w-full overflow-hidden", aspectCls)}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        style={coverPosition(entry.meta)}
+        src={entry.cover_url}
+        alt={entry.title}
+        className={cn(
+          "print-reveal-img size-full object-cover group-hover:scale-[1.035]",
+          entry.collection === "figures" ? "object-top" : "object-center",
+        )}
+      />
+      <div aria-hidden className="print-reveal-halftone pointer-events-none absolute inset-0" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_48%,rgba(18,16,14,0.34)_100%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#141210]/90 via-[#141210]/42 to-transparent" />
+
+      <div
+        className={cn(
+          "absolute inset-0 flex flex-col justify-between text-[#F6F4EF]",
+          isCompact ? "p-3.5" : "p-4 sm:p-5",
+        )}
+      >
+        <div>
+          <span
+            className="inline-block rounded-[2px] border bg-black/55 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.18em] backdrop-blur-sm"
+            style={{
+              borderColor:
+                entry.collection === "tech" || entry.collection === "study"
+                  ? "color-mix(in srgb, var(--accent-3) 50%, transparent)"
+                  : entry.collection === "figures" || entry.collection === "politics"
+                    ? "color-mix(in srgb, var(--accent-2) 50%, transparent)"
+                    : "color-mix(in srgb, var(--accent) 45%, transparent)",
+              color:
+                entry.collection === "tech" || entry.collection === "study"
+                  ? "var(--accent-3)"
+                  : entry.collection === "figures" || entry.collection === "politics"
+                    ? "var(--accent-2)"
+                    : "var(--accent)",
+            }}
+          >
+            {COLLECTION_MAP[resolveEntryCollection(entry)].title}
           </span>
         </div>
 
-        <h3 className="mt-1.5 line-clamp-2 font-serif text-[17px] font-bold leading-[1.32] tracking-[0.01em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
-          {entry.title}
-        </h3>
-
-        {passage && (
-          <p className="mt-2 line-clamp-4 font-serif text-[13px] leading-[1.75] text-[var(--ink-body)]">
-            {passage}
-          </p>
-        )}
-
-        <div className="mt-2.5 flex items-center justify-between border-t border-[var(--ink-rule)] pt-2 font-mono text-[9.5px] uppercase tracking-[0.18em] text-[var(--ink-meta)]">
-          <span className="truncate">{entry.tags[0] ? `#${entry.tags[0]}` : "DISPATCH"}</span>
-          <span className="text-[var(--ink-kicker)] group-hover:underline">阅读全文 ↗</span>
+        <div className="min-w-0">
+          <h3
+            className={cn(
+              "font-serif font-bold leading-snug tracking-wide",
+              isCompact ? "line-clamp-1 text-[16px]" : "line-clamp-2 text-[19px]",
+            )}
+          >
+            {entry.title}
+          </h3>
+          {entry.excerpt && (
+            <p
+              className={cn(
+                "text-[#F6F4EF]/78",
+                isCompact ? "mt-1 line-clamp-1 text-[12px] leading-5" : "mt-1.5 line-clamp-2 text-[12.5px] leading-5",
+              )}
+            >
+              {entry.excerpt}
+            </p>
+          )}
+          <div
+            className={cn(
+              "flex items-center justify-between border-t border-white/15 font-mono text-[10px] tracking-wider text-[#F6F4EF]/65",
+              isCompact ? "mt-2 pt-1.5" : "mt-3 pt-2",
+            )}
+          >
+            <span>{formatDate(entry.created_at)}</span>
+            <span>{entry.reading_minutes} min</span>
+          </div>
         </div>
       </div>
     </div>

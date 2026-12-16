@@ -293,12 +293,11 @@ export async function getHomeData(): Promise<{
         .order("is_pinned", { ascending: false })
         .order("published_at", { ascending: false })
         .returns<Omit<DbEntry, "content_md">[]>(),
-      // FRAGMENTS 闪念卡片或未单独填写摘要的作品，单独轻量拉取文本以保证卡片正面永不空白
+      // 为首页报刊正文排版轻量拉取每篇文章前 560 字（闪念保留全文），避免首屏体积膨胀
       supabase
         .from("entry_cards")
         .select("id, card_type, content_md")
         .eq("status", "published")
-        .or("card_type.eq.memo,excerpt.is.null,excerpt.eq.")
         .returns<{ id: string; card_type: string; content_md: string | null }[]>(),
       supabase
         .from("favorite_tracks")
@@ -314,8 +313,7 @@ export async function getHomeData(): Promise<{
     const memoBodyMap = new Map<string, string>(
       (!memoBodiesRes.error && memoBodiesRes.data ? memoBodiesRes.data : []).map((m) => [
         m.id,
-        // 闪念保留全文；其他缺摘要的长文仅截前 320 字用于生成卡片摘要，避免首屏体积膨胀
-        m.card_type === "memo" ? (m.content_md ?? "") : (m.content_md ?? "").slice(0, 320),
+        m.card_type === "memo" ? (m.content_md ?? "") : (m.content_md ?? "").slice(0, 560),
       ]),
     );
 
