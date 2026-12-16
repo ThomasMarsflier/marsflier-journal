@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -18,17 +18,19 @@ const LEVELS: { cols: GalleryDensity; short: string; label: string }[] = [
 interface GalleryZoomDialProps {
   galleryRef: RefObject<HTMLElement | null>;
   density: GalleryDensity;
+  allowedDensities?: GalleryDensity[];
   onChange: (next: GalleryDensity) => void;
   enabled?: boolean;
 }
 
 /**
  * 画廊右侧竖向精密光学缩放转盘（2× ～ 6× 列数调节）
- * 支持鼠标滚轮转动、上下拖拽以及点击刻度直接切换，让同一视野内可自由缩放展示更多卡片。
+ * 支持鼠标滚轮转动、上下拖拽以及点击刻度直接切换；自动锁定会导致大面积空白的栏数档位。
  */
 export function GalleryZoomDial({
   galleryRef,
   density,
+  allowedDensities,
   onChange,
   enabled = true,
 }: GalleryZoomDialProps) {
@@ -42,6 +44,16 @@ export function GalleryZoomDial({
   const [dragging, setDragging] = useState(false);
   const { scrollY } = useScroll();
 
+  const allowedSet = useMemo(
+    () => new Set<GalleryDensity>(allowedDensities && allowedDensities.length > 0 ? allowedDensities : [2, 3, 4, 5, 6]),
+    [allowedDensities],
+  );
+
+  const validLevels = useMemo(
+    () => LEVELS.filter((l) => allowedSet.has(l.cols)),
+    [allowedSet],
+  );
+
   useMotionValueEvent(scrollY, "change", () => {
     const el = galleryRef.current;
     const next = el ? el.getBoundingClientRect().top <= window.innerHeight * 0.35 : false;
@@ -53,9 +65,14 @@ export function GalleryZoomDial({
     LEVELS.findIndex((l) => l.cols === density),
   );
 
-  // 原生非 passive 滚轮监听：悬停在转盘上滚动鼠标即可旋转缩放卡片密度，不带动页面滚动
+  const activeValidIdx = Math.max(
+    0,
+    validLevels.findIndex((l) => l.cols === density),
+  );
+
+  // 原生非 passive 滚轮监听：悬停在转盘上滚动鼠标即可在“无留白可用档位”间切换
   useEffect(() => {
-    if (!visible || !enabled) return;
+    if (!visible || !enabled || validLevels.length <= 1) return;
     const el = dialRef.current;
     if (!el) return;
 
@@ -67,31 +84,35 @@ export function GalleryZoomDial({
       if (Math.abs(wheelAccumRef.current) >= threshold) {
         const step = wheelAccumRef.current > 0 ? 1 : -1;
         wheelAccumRef.current = 0;
-        const nextIdx = Math.min(LEVELS.length - 1, Math.max(0, activeIdx + step));
-        if (nextIdx !== activeIdx) {
-          onChange(LEVELS[nextIdx].cols);
+        const nextValidIdx = Math.min(validLevels.length - 1, Math.max(0, activeValidIdx + step));
+        if (nextValidIdx !== activeValidIdx) {
+          onChange(validLevels[nextValidIdx].cols);
         }
       }
     };
 
     el.addEventListener("wheel", handleWheel, { passive: false });
     return () => el.removeEventListener("wheel", handleWheel);
-  }, [visible, enabled, activeIdx, onChange]);
+  }, [visible, enabled, activeValidIdx, validLevels, onChange]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (validLevels.length <= 1) return;
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
     dragStartYRef.current = e.clientY;
-    dragStartIdxRef.current = activeIdx;
+    dragStartIdxRef.current = activeValidIdx;
     setDragging(true);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (dragStartYRef.current === null) return;
+    if (dragStartYRef.current === null || validLevels.length <= 1) return;
     const delta = e.clientY - dragStartYRef.current;
     const steps = Math.round(delta / 28);
-    const nextIdx = Math.min(LEVELS.length - 1, Math.max(0, dragStartIdxRef.current + steps));
-    if (nextIdx !== activeIdx) {
-      onChange(LEVELS[nextIdx].cols);
+    const nextValidIdx = Math.min(
+      validLevels.length - 1,
+      Math.max(0, dragStartIdxRef.current + steps),
+    );
+    if (nextValidIdx !== activeValidIdx) {
+      onChange(validLevels[nextValidIdx].cols);
     }
   };
 
@@ -135,7 +156,11 @@ export function GalleryZoomDial({
                 >
                   {LEVELS[activeIdx].short} · {LEVELS[activeIdx].label}
                 </span>
-                <span className="mt-0.5 text-[10px] text-muted/80">滚轮或拖拽旋转</span>
+                <span className="mt-0.5 text-[10px] text-muted/80">
+                  {validLevels.length < LEVELS.length
+                    ? `当前无留白上限 ${validLevels[validLevels.length - 1]?.cols ?? 2} 栏`
+                    : "滚轮或拖拽旋转"}
+                </span>
               </motion.div>
             )}
           </AnimatePresence>
@@ -160,7 +185,7 @@ export function GalleryZoomDial({
               {LEVELS[activeIdx].short}
             </span>
 
-            {/* 旋转刻度轮盘（SVG 弧线 + 21 道精密光学刻度线，随 activeIdx 流畅滚动） */}
+            {/* 旋转刻度轮盘 */}
             <div className="relative my-1.5 flex h-[156px] w-full flex-col items-center justify-between">
               {/* 中心指示准星 */}
               <div
@@ -168,26 +193,36 @@ export function GalleryZoomDial({
                 className="pointer-events-none absolute left-1/2 top-1/2 h-[22px] w-[calc(100%-4px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-accent/45 bg-accent/12"
               />
 
-              {/* 5 档可点击刻度 */}
+              {/* 5 档可点击刻度（不允许的栏数自动锁定置灰） */}
               {LEVELS.map((lvl, idx) => {
                 const dist = Math.abs(idx - activeIdx);
                 const isCurrent = idx === activeIdx;
+                const isAllowed = allowedSet.has(lvl.cols);
                 return (
                   <button
                     key={lvl.cols}
                     type="button"
+                    disabled={!isAllowed}
+                    title={
+                      isAllowed
+                        ? `切换为 ${lvl.cols} 栏报刊排布`
+                        : `当前内容量切换为 ${lvl.cols} 栏会产生空白，已锁定`
+                    }
                     aria-label={`切换为 ${lvl.cols} 列视图（${lvl.label}）`}
                     aria-pressed={isCurrent}
                     onClick={(e) => {
                       e.stopPropagation();
-                      onChange(lvl.cols);
+                      if (isAllowed) onChange(lvl.cols);
                     }}
-                    className="group relative z-10 flex h-7 w-full items-center justify-center focus:outline-none"
+                    className={cn(
+                      "group relative z-10 flex h-7 w-full items-center justify-center focus:outline-none",
+                      !isAllowed && "cursor-not-allowed opacity-20",
+                    )}
                   >
                     <motion.span
                       animate={{
                         width: isCurrent ? (expanded ? 22 : 16) : dist === 1 ? 11 : 7,
-                        opacity: isCurrent ? 1 : dist === 1 ? 0.65 : 0.32,
+                        opacity: !isAllowed ? 0.25 : isCurrent ? 1 : dist === 1 ? 0.65 : 0.32,
                       }}
                       transition={{ type: "spring", stiffness: 360, damping: 28 }}
                       style={
@@ -200,7 +235,7 @@ export function GalleryZoomDial({
                       }
                       className={cn(
                         "block h-[2.5px] rounded-full transition-colors",
-                        !isCurrent && "bg-muted group-hover:bg-ink",
+                        !isCurrent && (isAllowed ? "bg-muted group-hover:bg-ink" : "bg-muted/40"),
                       )}
                     />
                   </button>
