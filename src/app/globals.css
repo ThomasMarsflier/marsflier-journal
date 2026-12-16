@@ -900,3 +900,72 @@ body:has([role="dialog"]) .mobile-navigation{visibility:hidden}
 .reading-page:has([data-reader-focus="true"]) header{display:none}
 
 @media(max-width:767px){nav[aria-label="画廊导航"]{display:none}.mobile-navigation summary::-webkit-details-marker{display:none}}
+
+/* ------------------------------------------------------------------
+ * 融合四个参考站的核心微交互与动效样式
+ * 1. 全局 Motion OFF 开关（The Fold）
+ * 2. 磁吸分离胶囊按钮（The Boring Blog）
+ * 3. 作品封面「印刷显彩」悬停过渡（Content Architecture + The Fold）
+ * 4. 聚光灯列表：悬停高亮当前行，柔和淡化兄弟行（The Boring Blog）
+ * ------------------------------------------------------------------ */
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+.magnetic-pill {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), border-color 260ms ease, color 260ms ease;
+}
+
+.magnetic-pill__badge {
+  transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 260ms ease, color 260ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .magnetic-pill:hover {
+    transform: translateY(-1.5px);
+  }
+  .magnetic-pill:hover .magnetic-pill__badge {
+    transform: translateX(4px) scale(1.08);
+    background-color: var(--accent);
+    color: #171412;
+  }
+
+  /* 印刷显彩：静息时呈克制纸墨低饱和 + 微网点肌理，悬停平滑显出真实原色 */
+  .print-reveal-img {
+    filter: grayscale(0.32) sepia(0.14) contrast(1.04);
+    transition:
+      transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .group:hover .print-reveal-img {
+    filter: grayscale(0) sepia(0) contrast(1.02) saturate(1.06);
+  }
+  .print-reveal-halftone {
+    background-image: radial-gradient(rgba(20, 18, 16, 0.26) 0.75px, transparent 0.75px);
+    background-size: 4px 4px;
+    opacity: 0.24;
+    transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .dark .print-reveal-halftone {
+    background-image: radial-gradient(rgba(255, 250, 240, 0.16) 0.75px, transparent 0.75px);
+    opacity: 0.2;
+  }
+  .group:hover .print-reveal-halftone {
+    opacity: 0;
+  }
+
+  /* 聚光灯列表：悬停某一行时其余兄弟行柔和退淡，突出当下阅读焦点 */
+  .spotlight-list:hover > .spotlight-item {
+    opacity: 0.44;
+    transition: opacity 280ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .spotlight-list:hover > .spotlight-item:hover {
+    opacity: 1;
+    transform: translateX(4px);
+  }
+}

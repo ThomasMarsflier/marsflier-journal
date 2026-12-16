@@ -14,6 +14,7 @@ import { AmbientBackdrop } from "@/components/common/AmbientBackdrop";
 import { SiteVisitTracker } from "@/components/common/SiteVisitTracker";
 import { GlobalMusicProvider } from "@/components/providers/GlobalMusicProvider";
 import { ReaderAuthProvider } from "@/components/providers/ReaderAuthProvider";
+import { SensoryProvider } from "@/components/providers/SensoryProvider";
 import { SmoothScroll } from "@/components/providers/SmoothScroll";
 import { ThemeProvider, themeInitScript } from "@/components/providers/ThemeProvider";
 import "./globals.css";
@@ -100,18 +101,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-dvh bg-canvas font-sans text-ink antialiased">
         <ThemeProvider>
-          <ReaderAuthProvider>
-            <GlobalMusicProvider>
-              <SmoothScroll>
-                <AmbientBackdrop />
-                <SeasonalAtmosphere />
-                <Suspense fallback={null}>
-                  <SiteVisitTracker />
-                </Suspense>
-                <div className="relative z-10">{children}</div>
-              </SmoothScroll>
-            </GlobalMusicProvider>
-          </ReaderAuthProvider>
+          <SensoryProvider>
+            <ReaderAuthProvider>
+              <GlobalMusicProvider>
+                <SmoothScroll>
+                  <AmbientBackdrop />
+                  <SeasonalAtmosphere />
+                  <Suspense fallback={null}>
+                    <SiteVisitTracker />
+                  </Suspense>
+                  <div className="relative z-10">{children}</div>
+                </SmoothScroll>
+              </GlobalMusicProvider>
+            </ReaderAuthProvider>
+          </SensoryProvider>
         </ThemeProvider>
       </body>
     </html>

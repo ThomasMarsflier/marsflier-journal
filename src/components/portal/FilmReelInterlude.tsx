@@ -191,8 +191,9 @@ export function FilmReelInterlude({
                     alt={frame.title}
                     loading="lazy"
                     decoding="async"
-                    className="block h-full w-auto max-w-[78vw] object-contain transition-transform duration-500 sm:max-w-[440px] sm:group-hover:scale-[1.03]"
+                    className="print-reveal-img block h-full w-auto max-w-[78vw] object-contain sm:max-w-[440px] sm:group-hover:scale-[1.03]"
                   />
+                  <div aria-hidden className="print-reveal-halftone pointer-events-none absolute inset-0" />
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
                   <p className="absolute inset-x-2.5 bottom-2 truncate font-serif text-[12px] font-medium tracking-wide text-white/95 sm:text-[13px]">
                     {frame.title}

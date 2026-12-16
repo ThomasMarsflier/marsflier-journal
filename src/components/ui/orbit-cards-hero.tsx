@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -9,6 +10,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { useSensory } from "@/components/providers/SensoryProvider";
 
 export interface OrbitCardItem {
   /** Short uppercase index/kicker, e.g. "01 · ESSAYS" */
@@ -244,9 +246,35 @@ const ORBIT_CSS = `
   gap:14px;
   z-index:15;
 }
+.oh .h1 .title-annotation{
+  position:absolute;
+  left:50%;
+  top:-28px;
+  transform:translate(-50%, 6px) scale(0.96);
+  opacity:0;
+  pointer-events:none;
+  white-space:nowrap;
+  padding:5px 14px;
+  border-radius:9999px;
+  border:1px solid color-mix(in srgb, var(--accent) 35%, var(--border-subtle));
+  background:color-mix(in srgb, var(--bg-card) 90%, transparent);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  font-family:"Xingkai SC", "STXingkai", "FZXingKai-S04S", var(--font-xingkai), "Kaiti SC", "STKaiti", serif;
+  font-size:17px;
+  font-weight:700;
+  letter-spacing:0.12em;
+  color:var(--accent);
+  box-shadow:0 12px 28px -12px rgba(0,0,0,.25);
+  transition:opacity .32s cubic-bezier(.22,1,.36,1), transform .36s cubic-bezier(.22,1,.36,1);
+}
+.oh .h1:hover .title-annotation{
+  opacity:1;
+  transform:translate(-50%, 0) scale(1);
+}
 .oh .btn-primary{
   height:48px;
-  padding:0 26px;
+  padding:0 12px 0 24px;
   border-radius:9999px;
   display:inline-flex;
   align-items:center;
@@ -260,7 +288,7 @@ const ORBIT_CSS = `
   color:#F6F7F4;
   border:1px solid #1D2E4A;
   box-shadow:0 14px 32px -12px rgba(29,46,74,.55);
-  transition:transform .25s ease, box-shadow .25s ease, filter .25s ease;
+  transition:transform .28s cubic-bezier(.22,1,.36,1), box-shadow .28s ease, filter .25s ease;
 }
 .oh .btn-primary:hover{
   transform:translateY(-2px);
@@ -275,16 +303,31 @@ const ORBIT_CSS = `
 .dark .oh .btn-primary:hover{
   filter:brightness(1.08);
 }
+.oh .btn-primary .btn-detach{
+  width:28px;
+  height:28px;
+  border-radius:9999px;
+  display:grid;
+  place-items:center;
+  background:rgba(255,255,255,0.16);
+  transition:transform .34s cubic-bezier(.22,1,.36,1), background .25s ease;
+}
+.dark .oh .btn-primary .btn-detach{
+  background:rgba(17,16,14,0.14);
+}
+.oh .btn-primary:hover .btn-detach{
+  transform:translateX(5px) scale(1.06);
+}
 .oh .btn-primary svg,
 .oh .btn-secondary svg{
   width:14px;
   height:14px;
   transition:transform .3s cubic-bezier(.3,1.4,.5,1);
 }
-.oh .btn-primary:hover svg{transform:translateX(3px)}
+.oh .btn-primary:hover svg{transform:translateX(1.5px)}
 .oh .btn-secondary{
   height:48px;
-  padding:0 22px 0 14px;
+  padding:0 22px 0 12px;
   border-radius:9999px;
   display:inline-flex;
   align-items:center;
@@ -296,21 +339,23 @@ const ORBIT_CSS = `
   background:var(--bg-card);
   color:var(--text-primary);
   box-shadow:inset 0 0 0 1px var(--border-subtle), 0 8px 22px -12px rgba(0,0,0,.22);
-  transition:transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+  transition:transform .28s cubic-bezier(.22,1,.36,1), border-color .25s ease, box-shadow .25s ease;
 }
 .oh .btn-secondary:hover{
   transform:translateY(-2px);
   box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--border-subtle)), 0 12px 26px -12px rgba(0,0,0,.28);
 }
 .oh .btn-secondary i{
-  width:24px;
-  height:24px;
+  width:26px;
+  height:26px;
   border-radius:50%;
   background:var(--text-primary);
   color:var(--bg-canvas);
   display:grid;
   place-items:center;
+  transition:transform .34s cubic-bezier(.22,1,.36,1);
 }
+.oh .btn-secondary:hover i{transform:translateX(-3px) scale(1.06)}
 .oh .btn-secondary:hover svg{transform:translateY(2px)}
 
 /* centre: borderless sculptural monochrome head in pure 3D calligraphic text orbit */
@@ -723,6 +768,46 @@ export function OrbitHero({
   const desktopSpinRef = useRef<HTMLDivElement>(null);
   const mobileSpinRef = useRef<HTMLDivElement>(null);
   const [isCompact, setIsCompact] = useState(false);
+  const { playSound } = useSensory();
+
+  // 长按 0.8s 环形进入刊物彩蛋（点按同样立即生效）
+  const [holdProgress, setHoldProgress] = useState(0);
+  const holdRafRef = useRef<number | null>(null);
+  const holdStartRef = useRef<number>(0);
+  const holdTriggeredRef = useRef<boolean>(false);
+
+  const cancelHold = useCallback(() => {
+    if (holdRafRef.current !== null) {
+      cancelAnimationFrame(holdRafRef.current);
+      holdRafRef.current = null;
+    }
+    setHoldProgress(0);
+  }, []);
+
+  const startHold = useCallback(() => {
+    if (!onScrollDown) return;
+    cancelHold();
+    holdTriggeredRef.current = false;
+    holdStartRef.current = performance.now();
+    playSound("press");
+    const DURATION = 760;
+    const step = (now: number) => {
+      const p = Math.min(1, (now - holdStartRef.current) / DURATION);
+      setHoldProgress(p);
+      if (p >= 1) {
+        holdRafRef.current = null;
+        holdTriggeredRef.current = true;
+        playSound("click");
+        setHoldProgress(0);
+        onScrollDown();
+        return;
+      }
+      holdRafRef.current = requestAnimationFrame(step);
+    };
+    holdRafRef.current = requestAnimationFrame(step);
+  }, [cancelHold, onScrollDown, playSound]);
+
+  useEffect(() => cancelHold, [cancelHold]);
 
   const cards = useMemo(
     () => (orbitCards && orbitCards.length > 0 ? orbitCards : DEFAULT_CARDS),
@@ -1089,7 +1174,13 @@ export function OrbitHero({
 
               {/* 居中花体大标题与双行动按钮 */}
               <p className="abs oh-eyebrow in-nav">{eyebrow}</p>
-              <h1 className="abs h1">
+              <h1
+                className="abs h1 cursor-default"
+                onMouseEnter={() => playSound("hover")}
+              >
+                <span aria-hidden className="title-annotation">
+                  「缓慢而清醒 · 不迎合算法」
+                </span>
                 <span className="l1">
                   {titleLine1}
                   <span className="l1-dot">.</span>
@@ -1106,11 +1197,29 @@ export function OrbitHero({
               </p>
 
               <div className="abs cta-row">
-                <button type="button" onClick={onPrimaryCta} className="btn-primary">
+                <button
+                  type="button"
+                  onMouseEnter={() => playSound("hover")}
+                  onClick={() => {
+                    playSound("click");
+                    onPrimaryCta?.();
+                  }}
+                  className="btn-primary magnetic-pill"
+                >
                   <span>{primaryCta}</span>
-                  <ArrowSvg d="M1.5 6h9M7 2.5L10.5 6 7 9.5" />
+                  <span className="btn-detach" aria-hidden>
+                    <ArrowSvg d="M1.5 6h9M7 2.5L10.5 6 7 9.5" />
+                  </span>
                 </button>
-                <button type="button" onClick={onSecondaryCta} className="btn-secondary">
+                <button
+                  type="button"
+                  onMouseEnter={() => playSound("hover")}
+                  onClick={() => {
+                    playSound("click");
+                    onSecondaryCta?.();
+                  }}
+                  className="btn-secondary magnetic-pill"
+                >
                   <i>
                     <ArrowSvg d="M6 2.5v7M3 6.5L6 9.5l3-3" />
                   </i>
@@ -1266,11 +1375,56 @@ export function OrbitHero({
                 {onScrollDown && (
                   <button
                     type="button"
-                    onClick={onScrollDown}
-                    className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-subtle bg-glass px-3.5 py-1.5 text-[11.5px] text-muted backdrop-blur-xl transition-colors hover:border-accent/50 hover:text-ink"
+                    onPointerDown={startHold}
+                    onPointerUp={cancelHold}
+                    onPointerLeave={cancelHold}
+                    onPointerCancel={cancelHold}
+                    onClick={() => {
+                      if (holdTriggeredRef.current) {
+                        holdTriggeredRef.current = false;
+                        return;
+                      }
+                      playSound("click");
+                      onScrollDown();
+                    }}
+                    title="长按 0.8 秒或轻点推开数字门厅"
+                    className="magnetic-pill group mt-1 inline-flex select-none items-center gap-2.5 rounded-full border border-subtle bg-glass py-1.5 pl-2 pr-4 text-[11.5px] text-muted backdrop-blur-xl transition-colors hover:border-accent/55 hover:text-ink"
                   >
-                    <span>向下滑动，推开数字门厅</span>
-                    <ArrowSvg d="M6 2.5v7M3 6.5L6 9.5l3-3" />
+                    <span className="relative grid size-7 place-items-center">
+                      <svg className="size-7 -rotate-90" viewBox="0 0 28 28" aria-hidden>
+                        <circle
+                          cx="14"
+                          cy="14"
+                          r="11.5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          className="opacity-20"
+                        />
+                        <circle
+                          cx="14"
+                          cy="14"
+                          r="11.5"
+                          fill="none"
+                          stroke="var(--accent)"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeDasharray={72.26}
+                          strokeDashoffset={72.26 * (1 - holdProgress)}
+                        />
+                      </svg>
+                      <span className="absolute inset-0 grid place-items-center text-accent transition-transform duration-300 group-hover:translate-y-0.5">
+                        <ArrowSvg d="M6 2.5v7M3 6.5L6 9.5l3-3" />
+                      </span>
+                    </span>
+                    <span className="flex flex-col text-left leading-tight">
+                      <span className="font-medium text-ink">
+                        {holdProgress > 0.05 ? "正在推开数字门厅…" : "按住 0.8s 推开门厅"}
+                      </span>
+                      <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+                        Hold or Click · Enter
+                      </span>
+                    </span>
                   </button>
                 )}
               </div>

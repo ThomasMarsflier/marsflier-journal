@@ -6,6 +6,7 @@ import { LayoutGroup } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AskGardenDrawer } from "@/components/common/AskGardenDrawer";
 import { CommandSearch } from "@/components/common/CommandSearch";
+import { EditorialStatusDock } from "@/components/common/EditorialStatusDock";
 import { QuickMemoModal } from "@/components/common/QuickMemoModal";
 import { ReaderPassDrawer } from "@/components/common/ReaderPassDrawer";
 import { FloatingSidebar } from "@/components/gallery/FloatingSidebar";
@@ -15,6 +16,7 @@ import { HeroColophon } from "@/components/hero/HeroColophon";
 import { DailyLuminaireShowcase } from "@/components/portal/DailyLuminaireShowcase";
 import { FilmReelInterlude } from "@/components/portal/FilmReelInterlude";
 import { InterludePortal } from "@/components/portal/InterludePortal";
+import { PortalAccordionStrip } from "@/components/portal/PortalAccordionStrip";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { isContentCollection, resolveEntryCollection } from "@/lib/collections";
 import type { Entry, FavoriteTrack, GalleryFilter, Profile, WeReadOverview } from "@/lib/types";
@@ -228,6 +230,18 @@ export function JournalShell({
           onEnterSection={setFilter}
         />
 
+        <PortalAccordionStrip
+          entries={entries}
+          tracks={tracks}
+          weread={weread}
+          onEnterSection={(target) => {
+            setFilter(target);
+            window.requestAnimationFrame(() => {
+              galleryRef.current?.scrollIntoView({ behavior: "smooth" });
+            });
+          }}
+        />
+
         <FilmReelInterlude
           entries={entries}
           profile={profile}
@@ -317,6 +331,8 @@ export function JournalShell({
         }}
         onSelectEntry={openEntry}
       />
+
+      <EditorialStatusDock />
     </LayoutGroup>
   );
 }

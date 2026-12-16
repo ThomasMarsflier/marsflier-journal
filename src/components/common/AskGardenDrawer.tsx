@@ -3,6 +3,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Loader2, MessageSquareText, Send, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ElasticDrawerCurve } from "@/components/common/ElasticDrawer";
+import { useSensory } from "@/components/providers/SensoryProvider";
 import { TYPE_LABEL } from "@/lib/mock-data";
 import type { Entry } from "@/lib/types";
 
@@ -40,12 +42,14 @@ export function AskGardenDrawer({
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const turnSeqRef = useRef(0);
+  const { playSound } = useSensory();
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
 
   useEffect(() => {
     if (!open) return;
+    playSound("drawer");
     const t = window.setTimeout(() => inputRef.current?.focus(), 80);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -55,7 +59,7 @@ export function AskGardenDrawer({
       window.clearTimeout(t);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose]);
+  }, [open, onClose, playSound]);
 
   const ask = async (questionText: string) => {
     const q = questionText.trim();
@@ -127,10 +131,11 @@ export function AskGardenDrawer({
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
-            transition={{ type: "spring", stiffness: 280, damping: 30 }}
+            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
             className="liquid-glass-surface relative z-10 flex h-dvh w-full max-w-[460px] flex-col border-l border-subtle shadow-2xl"
           >
+            <ElasticDrawerCurve fillClassName="fill-card/95" />
             {/* 顶栏 */}
             <header className="flex items-center justify-between border-b border-subtle px-5 py-4">
               <div className="flex items-center gap-2.5">

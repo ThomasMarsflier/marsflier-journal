@@ -21,9 +21,11 @@ import {
 import Link from "next/link";
 import { LibraryPass } from "./LibraryPass";
 import { createPortal } from "react-dom";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ResendVerificationButton } from "@/components/auth/ResendVerificationButton";
+import { ElasticDrawerCurve } from "@/components/common/ElasticDrawer";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
+import { useSensory } from "@/components/providers/SensoryProvider";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
 import { EASE } from "@/lib/motion";
 import { createClient } from "@/lib/supabase/client";
@@ -51,6 +53,11 @@ export function ReaderPassDrawer({
   onSelectEntry,
 }: ReaderPassDrawerProps) {
   const { user, isAdmin, displayName, bookmarks, recentSlugs, signOut } = useReaderAuth();
+  const { playSound } = useSensory();
+
+  useEffect(() => {
+    if (open) playSound("drawer");
+  }, [open, playSound]);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -165,10 +172,11 @@ export function ReaderPassDrawer({
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
-            transition={{ type: "spring", stiffness: 280, damping: 30 }}
+            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
             data-lenis-prevent
             className="relative z-10 flex h-full min-w-0 w-full max-w-[400px] [overflow-wrap:anywhere] flex-col border-l border-subtle bg-card/95 text-ink shadow-2xl backdrop-blur-2xl"
           >
+            <ElasticDrawerCurve fillClassName="fill-card/95" />
             {/* 顶栏 */}
             <header className="flex items-center justify-between border-b border-subtle px-5 py-4">
               <div className="flex items-center gap-2.5">

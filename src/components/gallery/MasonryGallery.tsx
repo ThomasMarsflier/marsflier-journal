@@ -2,7 +2,6 @@
 
 import { AnimatePresence, motion, useScroll, useSpring, useTransform } from "framer-motion";
 import {
-  ArrowUp,
   Columns2,
   Dices,
   Feather,
@@ -26,6 +25,7 @@ import { BookshelfPanel } from "@/components/bookshelf/BookshelfPanel";
 import { CollectionIcon } from "@/components/common/CollectionIcon";
 import { DiscourseVaultGate } from "@/components/common/DiscourseVaultGate";
 import { GlowBorder, handleGlowPointerMove } from "@/components/common/GlowBorder";
+import { KineticFooterWordmark } from "@/components/common/KineticFooterWordmark";
 import { GuestCommunityPanel } from "@/components/community/GuestCommunityPanel";
 import { CardFlyIn } from "@/components/gallery/CardFlyIn";
 import { EntryCard } from "@/components/gallery/EntryCard";
@@ -41,7 +41,6 @@ import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { Edition } from "./Edition";
 import { COLLECTION_MAP, COLLECTIONS, isContentCollection, resolveEntryCollection } from "@/lib/collections";
 import { useColumnCount } from "@/lib/hooks";
-import { EASE } from "@/lib/motion";
 import type {
   Entry,
   FavoriteTrack,
@@ -1174,24 +1173,12 @@ export function MasonryGallery({
           )}
         </div>
 
-        {/* 画廊尾记 */}
-        <footer className="mt-24 flex flex-col items-center justify-between gap-4 border-t border-subtle pt-8 text-xs text-muted sm:flex-row">
-          <div className="flex items-center gap-3 font-mono tracking-[0.18em]">
-            <span>{profile.name}</span>
-            <span>·</span>
-            <span>INK JOURNAL 2026</span>
-          </div>
-          <motion.button
-            type="button"
-            whileHover={{ y: -2 }}
-            transition={{ duration: 0.3, ease: EASE }}
-            onClick={scrollToTop}
-            className="inline-flex items-center gap-2 rounded-full border border-subtle bg-card px-4 py-2 font-mono text-[11px] uppercase tracking-[0.18em] text-muted transition-colors hover:border-accent/40 hover:text-ink"
-          >
-            <ArrowUp className="size-3.5" strokeWidth={1.6} />
-            回到扉页
-          </motion.button>
-        </footer>
+        {/* 互动巨型 MARSFLIER 页脚字标与报刊版权栏 */}
+        <KineticFooterWordmark
+          name={profile.name}
+          onScrollToTop={scrollToTop}
+          onJumpSection={onFilterChange}
+        />
       </div>
 
       <GalleryZoomDial

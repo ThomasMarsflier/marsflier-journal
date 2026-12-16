@@ -83,10 +83,11 @@ function EssayCardBody({ entry, issueNumber }: { entry: EssayEntry; issueNumber?
             src={entry.cover_url}
         alt={entry.title}
         className={cn(
-          "size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] [filter:sepia(0.1)_contrast(1.03)]",
+          "print-reveal-img size-full object-cover group-hover:scale-[1.04]",
           entry.collection === "figures" ? "object-top" : "object-center",
         )}
       />
+      <div aria-hidden className="print-reveal-halftone pointer-events-none absolute inset-0" />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_48%,rgba(18,16,14,0.38)_100%)]" />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#141210]/92 via-[#141210]/50 to-transparent" />
 
@@ -266,8 +267,9 @@ function PhotoCardBody({ entry }: { entry: PhotoEntry }) {
         style={coverPosition(entry.meta)}
             src={entry.cover_url}
         alt={entry.title}
-        className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] [filter:sepia(0.12)_saturate(0.92)_contrast(1.04)]"
+        className="print-reveal-img size-full object-cover group-hover:scale-[1.04]"
       />
+      <div aria-hidden className="print-reveal-halftone pointer-events-none absolute inset-0" />
 
       {/* 默认极淡地标角标，触屏设备也可见 */}
       <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-2.5 py-1 text-[11px] text-white/90 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0">
@@ -312,8 +314,9 @@ function MediaCardBody({ entry }: { entry: MediaEntry }) {
           style={coverPosition(entry.meta)}
             src={entry.cover_url}
           alt={entry.title}
-          className="size-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+          className="print-reveal-img size-full object-cover object-top group-hover:scale-[1.04]"
         />
+        <div aria-hidden className="print-reveal-halftone pointer-events-none absolute inset-0" />
 
         {/* 顶部轻量类型角标 */}
         <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-white/18 bg-black/45 px-2.5 py-1 text-[10.5px] text-white/95 backdrop-blur-md">

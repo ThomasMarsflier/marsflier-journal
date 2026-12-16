@@ -250,11 +250,12 @@ export function ArchivePanel({
                       {mg.monthLabel}
                     </p>
 
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="spotlight-list grid gap-3 md:grid-cols-2">
                       {mg.items.filter(e=>e.type==="photo" && resolveEntryCollection(e)!=="politics").slice(0,1).map(e=>e.type==="photo"&&(
-                        <button key={"plate"+e.id} onClick={()=>onSelectEntry(e)} className="relative overflow-hidden rounded-xl md:col-span-2">
+                        <button key={"plate"+e.id} onClick={()=>onSelectEntry(e)} className="spotlight-item group relative overflow-hidden rounded-xl md:col-span-2">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img loading="lazy" alt={e.title} src={e.cover_url} className="h-56 w-full object-cover md:h-72"/>
+                          <img loading="lazy" alt={e.title} src={e.cover_url} className="print-reveal-img h-56 w-full object-cover md:h-72"/>
+                          <div aria-hidden className="print-reveal-halftone pointer-events-none absolute inset-0" />
                           <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-6 pt-16 text-left font-serif text-white">{e.location}　/　{e.created_at.slice(0,10)}</span>
                         </button>
                       ))}
@@ -270,7 +271,7 @@ export function ArchivePanel({
                             type="button"
                             onClick={() => onSelectEntry(item)}
                             onPointerMove={handleGlowPointerMove}
-                            className="glow-card group relative flex w-full items-center justify-between gap-4 overflow-hidden rounded-[20px] bg-card px-4 py-4 text-left font-normal shadow-card transition-transform duration-300 hover:-translate-y-0.5 sm:px-5"
+                            className="spotlight-item glow-card group relative flex w-full items-center justify-between gap-4 overflow-hidden rounded-[20px] bg-card px-4 py-4 text-left font-normal shadow-card transition-transform duration-300 hover:-translate-y-0.5 sm:px-5"
                           >
                             <GlowBorder />
                             <div className="flex min-w-0 items-center gap-3.5">
