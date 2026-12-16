@@ -870,7 +870,7 @@ export function MasonryGallery({
               )}
               <div
                 className={cn(
-                  "flex flex-col items-center justify-center rounded-[22px] border border-dashed border-subtle bg-card/60 px-6 py-16 text-center",
+                  "flex flex-col items-center justify-center rounded-[6px] border border-dashed border-subtle bg-card/60 px-6 py-16 text-center",
                   filter === "all" ? "sm:col-span-1 lg:col-span-3" : "sm:col-span-2 lg:col-span-4",
                 )}
               >
@@ -933,7 +933,7 @@ export function MasonryGallery({
                             }
                           }}
                           className={cn(
-                            "group/drag relative select-none cursor-grab rounded-[22px] transition-opacity active:cursor-grabbing [&_img]:pointer-events-none",
+                            "group/drag relative select-none cursor-grab rounded-[6px] transition-opacity active:cursor-grabbing [&_img]:pointer-events-none",
                             isDragging && "opacity-25 ring-2 ring-dashed ring-accent/55",
                           )}
                         >
@@ -994,7 +994,7 @@ export function MasonryGallery({
             width: dragGhostPos.width,
             transform: trashHover ? "scale(0.84) rotate(-4deg)" : "scale(1.03) rotate(1.8deg)",
           }}
-          className="pointer-events-none z-40 rounded-[22px] opacity-95 shadow-[0_28px_60px_-12px_rgba(0,0,0,0.45)] transition-transform duration-150"
+          className="pointer-events-none z-40 rounded-[6px] opacity-95 shadow-[0_28px_60px_-12px_rgba(0,0,0,0.45)] transition-transform duration-150"
         >
           {renderCardContent(draggingItem)}
         </div>

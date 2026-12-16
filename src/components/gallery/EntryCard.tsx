@@ -33,11 +33,11 @@ export function EntryCard({ entry, issueNumber, onSelect }: EntryCardProps) {
       onClick={() => onSelect(entry)}
       onKeyDown={handleKeyDown}
       onPointerMove={handleGlowPointerMove}
-      whileHover={{ y: -4 }}
-      whileTap={{ scale: 0.97 }}
-      transition={{ duration: 0.45, ease: EASE }}
+      whileHover={{ y: -3 }}
+      whileTap={{ scale: 0.985 }}
+      transition={{ duration: 0.42, ease: EASE }}
       className={cn(
-        "glow-card group relative cursor-pointer overflow-hidden rounded-[20px] bg-card shadow-card outline-none",
+        "glow-card group relative cursor-pointer overflow-hidden rounded-[6px] border border-subtle bg-card shadow-card outline-none",
         "focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]",
       )}
     >
@@ -99,7 +99,7 @@ function EssayCardBody({ entry, issueNumber }: { entry: EssayEntry; issueNumber?
       >
         <div>
           <span
-            className="inline-block rounded-full border bg-black/45 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] backdrop-blur-md"
+            className="inline-block rounded-[2px] border bg-black/55 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.2em] backdrop-blur-md"
             style={{
               borderColor:
                 entry.collection === "tech" || entry.collection === "study"
@@ -185,7 +185,7 @@ function ThoughtCardBody({ entry }: { entry: ThoughtEntry }) {
             “
           </span>
           <span
-            className="rounded-full border bg-black/45 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] backdrop-blur-md"
+            className="rounded-[2px] border bg-black/55 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.18em] backdrop-blur-md"
             style={{
               borderColor: "color-mix(in srgb, var(--accent-2) 50%, transparent)",
               color: "var(--accent-2)",
@@ -225,7 +225,7 @@ function ThoughtCardBody({ entry }: { entry: ThoughtEntry }) {
           “
         </span>
         <span
-          className="rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em]"
+          className="rounded-[2px] border px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.18em]"
           style={{
             borderColor: "color-mix(in srgb, var(--accent-2) 45%, transparent)",
             color: "var(--accent-2)",
@@ -272,7 +272,7 @@ function PhotoCardBody({ entry }: { entry: PhotoEntry }) {
       <div aria-hidden className="print-reveal-halftone pointer-events-none absolute inset-0" />
 
       {/* 默认极淡地标角标，触屏设备也可见 */}
-      <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-2.5 py-1 text-[11px] text-white/90 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0">
+      <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1.5 rounded-[2px] border border-white/20 bg-black/45 px-2 py-0.5 text-[10.5px] text-white/90 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0">
         <MapPin className="size-3 text-accent" strokeWidth={1.8} />
         <span>{entry.location}</span>
       </div>
@@ -319,7 +319,7 @@ function MediaCardBody({ entry }: { entry: MediaEntry }) {
         <div aria-hidden className="print-reveal-halftone pointer-events-none absolute inset-0" />
 
         {/* 顶部轻量类型角标 */}
-        <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-white/18 bg-black/45 px-2.5 py-1 text-[10.5px] text-white/95 backdrop-blur-md">
+        <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-[2px] border border-white/20 bg-black/55 px-2 py-0.5 text-[10px] text-white/95 backdrop-blur-md">
           <KindIcon className="size-3" strokeWidth={1.6} />
           <span className="font-serif tracking-widest">{meta.label}</span>
         </div>

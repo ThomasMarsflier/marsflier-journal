@@ -5,17 +5,36 @@ import { useRef, type ReactNode } from "react";
 import { useSensory } from "@/components/providers/SensoryProvider";
 import { cn } from "@/lib/utils";
 
-interface BroadsheetFrontFoldProps {
+interface BroadsheetPaperProps {
   children: ReactNode;
   className?: string;
 }
 
 /**
- * 报刊头版 3D 空间折纸容器（仿 The Fold 桌面推拉弯曲感）：
- * 报页静置在深色书桌之上；当用户向下滚动、把头版向上拉起时，
- * 纸面以底边为轴在 3D 透视空间中向后微曲并产生纸张折痕光影，下方作品顺势浮现。
+ * 整张连续大报容器（无断层、无中间缝隙）：
+ * 像一张铺在书桌上的完整大报，两侧留出克制的深色书桌边缘，上下连成一张纸。
  */
-export function BroadsheetFrontFold({ children, className }: BroadsheetFrontFoldProps) {
+export function BroadsheetPaper({ children, className }: BroadsheetPaperProps) {
+  return (
+    <div className={cn("relative mx-auto w-full max-w-[1460px] px-2 py-2 sm:px-5 sm:py-4 md:px-7 md:py-5", className)}>
+      <div className="broadsheet-paper relative w-full border border-subtle bg-canvas shadow-[0_32px_100px_-24px_rgba(0,0,0,0.52)]">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+interface BroadsheetFrontRollProps {
+  children: ReactNode;
+  className?: string;
+}
+
+/**
+ * 大报上半幅（头版）：
+ * 静置时平铺桌面；当用户慢慢把报纸往上推（向下滚动）时，
+ * 纸面沿柔润弧面轻缓向后滚曲（无锐利折角），配合柔和的圆柱漫反射过渡光影。
+ */
+export function BroadsheetFrontRoll({ children, className }: BroadsheetFrontRollProps) {
   const { motionEnabled } = useSensory();
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -25,26 +44,21 @@ export function BroadsheetFrontFold({ children, className }: BroadsheetFrontFold
   });
 
   const smooth = useSpring(scrollYProgress, {
-    stiffness: 180,
-    damping: 30,
-    mass: 0.35,
+    stiffness: 140,
+    damping: 32,
+    mass: 0.45,
   });
 
-  // 向上拉起报页时的空间弯曲：后仰 + 轻缩 + 上提
-  const rotateX = useTransform(smooth, [0, 0.25, 1], [0, 4, 24]);
-  const scale = useTransform(smooth, [0, 0.25, 1], [1, 0.992, 0.925]);
-  const y = useTransform(smooth, [0, 1], [0, -28]);
-  const creaseOpacity = useTransform(smooth, [0, 0.2, 0.85, 1], [0, 0.08, 0.42, 0.62]);
-  const sheenOpacity = useTransform(smooth, [0, 0.3, 1], [0, 0.05, 0.16]);
+  // 柔和的纸面卷曲弧度，拒绝生硬锐角折叠
+  const rotateX = useTransform(smooth, [0, 0.35, 1], [0, 2.5, 11]);
+  const scale = useTransform(smooth, [0, 0.4, 1], [1, 0.996, 0.972]);
+  const rollShadeOpacity = useTransform(smooth, [0, 0.3, 0.85, 1], [0, 0.06, 0.24, 0.34]);
 
   return (
     <div
       ref={stageRef}
-      className={cn(
-        "relative z-10 w-full px-2 pt-2 sm:px-5 sm:pt-4 md:px-7 md:pt-5",
-        className,
-      )}
-      style={{ perspective: "1800px", perspectiveOrigin: "50% 85%" }}
+      className={cn("relative z-10 w-full", className)}
+      style={{ perspective: "2400px", perspectiveOrigin: "50% 100%" }}
     >
       <motion.div
         style={
@@ -52,73 +66,64 @@ export function BroadsheetFrontFold({ children, className }: BroadsheetFrontFold
             ? {
                 rotateX,
                 scale,
-                y,
                 transformOrigin: "50% 100%",
                 transformStyle: "preserve-3d",
               }
             : undefined
         }
-        className="broadsheet-paper relative mx-auto max-w-[1440px] overflow-hidden border border-subtle bg-canvas shadow-[0_28px_80px_-24px_rgba(0,0,0,0.48)] will-change-transform"
+        className="relative bg-canvas will-change-transform"
       >
         {children}
 
-        {/* 纸面弯曲时产生的柔和折痕投影 */}
+        {/* 报纸向上推过桌沿时的柔和圆柱过渡阴影 */}
         {motionEnabled && (
-          <>
-            <motion.div
-              aria-hidden
-              style={{ opacity: creaseOpacity }}
-              className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-44 bg-gradient-to-t from-black/55 via-black/15 to-transparent"
-            />
-            <motion.div
-              aria-hidden
-              style={{ opacity: sheenOpacity }}
-              className="pointer-events-none absolute inset-x-0 top-0 z-30 h-32 bg-gradient-to-b from-white/25 to-transparent"
-            />
-          </>
+          <motion.div
+            aria-hidden
+            style={{ opacity: rollShadeOpacity }}
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-48 bg-gradient-to-t from-black/38 via-black/10 to-transparent"
+          />
         )}
       </motion.div>
     </div>
   );
 }
 
-interface BroadsheetEmergingSheetProps {
+interface BroadsheetLowerRollProps {
   children: ReactNode;
   className?: string;
 }
 
 /**
- * 下方作品承接报页：从弯曲头版的折痕下方平滑展平到桌面，
- * 带有由上页投射的顶部暗影，在抵达阅读区时完全铺平。
+ * 大报下半幅（目录与全部作品）：
+ * 与头版同属一整张连续报纸。未推上来前自然微微向下垂在桌沿之外（-16deg），
+ * 随着用户向下滚动慢慢往上推，纸面绕过圆润桌沿顺滑转动并完全展平在桌面上。
  */
-export function BroadsheetEmergingSheet({ children, className }: BroadsheetEmergingSheetProps) {
+export function BroadsheetLowerRoll({ children, className }: BroadsheetLowerRollProps) {
   const { motionEnabled } = useSensory();
   const sheetRef = useRef<HTMLDivElement>(null);
 
   const { scrollYProgress } = useScroll({
     target: sheetRef,
-    offset: ["start end", "start 18%"],
+    offset: ["start 98%", "start 22%"],
   });
 
   const smooth = useSpring(scrollYProgress, {
-    stiffness: 170,
-    damping: 28,
-    mass: 0.35,
+    stiffness: 135,
+    damping: 30,
+    mass: 0.45,
   });
 
-  const rotateX = useTransform(smooth, [0, 1], [-12, 0]);
-  const scale = useTransform(smooth, [0, 1], [0.968, 1]);
-  const y = useTransform(smooth, [0, 1], [24, 0]);
-  const castShadowOpacity = useTransform(smooth, [0, 0.75, 1], [0.5, 0.14, 0]);
+  // 垂在桌沿下方 (-16deg) → 绕圆润桌沿慢慢转动展平到桌面 (0deg)
+  const rotateX = useTransform(smooth, [0, 0.55, 1], [-16, -5, 0]);
+  const scale = useTransform(smooth, [0, 1], [0.986, 1]);
+  const drapeShadowOpacity = useTransform(smooth, [0, 0.65, 1], [0.42, 0.14, 0]);
+  const crestHighlightOpacity = useTransform(smooth, [0, 0.5, 1], [0.22, 0.12, 0]);
 
   return (
     <div
       ref={sheetRef}
-      className={cn(
-        "relative z-20 w-full px-2 pb-4 pt-3 sm:px-5 sm:pb-6 sm:pt-4 md:px-7 md:pb-8",
-        className,
-      )}
-      style={{ perspective: "1800px", perspectiveOrigin: "50% 0%" }}
+      className={cn("relative z-20 w-full", className)}
+      style={{ perspective: "2400px", perspectiveOrigin: "50% 0%" }}
     >
       <motion.div
         style={
@@ -126,21 +131,27 @@ export function BroadsheetEmergingSheet({ children, className }: BroadsheetEmerg
             ? {
                 rotateX,
                 scale,
-                y,
                 transformOrigin: "50% 0%",
                 transformStyle: "preserve-3d",
               }
             : undefined
         }
-        className="broadsheet-paper relative mx-auto max-w-[1440px] border border-subtle bg-canvas shadow-[0_32px_90px_-24px_rgba(0,0,0,0.52)] will-change-transform"
+        className="relative bg-canvas will-change-transform"
       >
-        {/* 顶部受头版折纸遮挡的过渡阴影 */}
+        {/* 模拟报纸绕过圆润桌沿时的柔和高光脊线 + 垂落阴影（无锐利硬线） */}
         {motionEnabled && (
-          <motion.div
-            aria-hidden
-            style={{ opacity: castShadowOpacity }}
-            className="pointer-events-none absolute inset-x-0 top-0 z-30 h-24 bg-gradient-to-b from-black/45 via-black/10 to-transparent"
-          />
+          <>
+            <motion.div
+              aria-hidden
+              style={{ opacity: crestHighlightOpacity }}
+              className="pointer-events-none absolute inset-x-0 top-0 z-30 h-10 bg-gradient-to-b from-white/25 to-transparent"
+            />
+            <motion.div
+              aria-hidden
+              style={{ opacity: drapeShadowOpacity }}
+              className="pointer-events-none absolute inset-x-0 top-0 z-20 h-36 bg-gradient-to-b from-black/32 via-black/10 to-transparent"
+            />
+          </>
         )}
 
         {children}

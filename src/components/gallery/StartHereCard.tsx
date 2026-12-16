@@ -25,16 +25,11 @@ export function StartHereCard({
     <motion.article
       layout="position"
       onPointerMove={handleGlowPointerMove}
-      whileHover={{ y: -4 }}
-      transition={{ duration: 0.45, ease: EASE }}
-      className="glow-card group relative flex flex-col justify-between gap-4 overflow-hidden rounded-[20px] bg-ink p-4 text-canvas shadow-card sm:min-h-[300px] sm:gap-5 sm:p-7"
+      whileHover={{ y: -3 }}
+      transition={{ duration: 0.42, ease: EASE }}
+      className="glow-card group relative flex flex-col justify-between gap-4 overflow-hidden rounded-[6px] border border-ink/20 bg-ink p-4 text-canvas shadow-card sm:min-h-[300px] sm:gap-5 sm:p-7"
     >
       <GlowBorder variant="inverted" />
-      {/* 极淡的陶土红角标晕染 */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-12 -top-12 size-40 rounded-full bg-accent/20 blur-2xl transition-opacity duration-500 group-hover:opacity-90"
-      />
 
       {/* 顶部标识行 */}
       <div className="relative flex items-center justify-between gap-2 whitespace-nowrap">
