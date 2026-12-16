@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import {
+  Columns2,
   Dices,
   Feather,
   Film,
@@ -23,6 +24,7 @@ import { DiscourseVaultGate } from "@/components/common/DiscourseVaultGate";
 import { KineticFooterWordmark } from "@/components/common/KineticFooterWordmark";
 import { GuestCommunityPanel } from "@/components/community/GuestCommunityPanel";
 import { EntryCard } from "@/components/gallery/EntryCard";
+import { GalleryZoomDial, type GalleryDensity } from "@/components/gallery/GalleryZoomDial";
 import { PhotoLightbox } from "@/components/gallery/PhotoLightbox";
 import { StartHereCard } from "@/components/gallery/StartHereCard";
 import { GraphPanel } from "@/components/graph/GraphPanel";
@@ -33,6 +35,7 @@ import { useGlobalMusic } from "@/components/providers/GlobalMusicProvider";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { Edition } from "./Edition";
 import { COLLECTION_MAP, COLLECTIONS, isContentCollection, resolveEntryCollection } from "@/lib/collections";
+import { useColumnCount } from "@/lib/hooks";
 import { formatDate } from "@/lib/motion";
 import type {
   Entry,
@@ -63,45 +66,38 @@ interface MasonryGalleryProps {
   onEntryDeleted?: (entryId: string) => void;
 }
 
-type SpreadVariant = "banner" | "float-left" | "float-right";
+type ArticleLayoutMode = "top-hero" | "float-left" | "float-right";
 
 type BroadsheetBlock =
   | { kind: "start-here"; key: string }
-  | { kind: "feature-spread"; key: string; entry: Entry; issueNumber?: number; variant: SpreadVariant }
-  | { kind: "text-column"; key: string; entry: Entry; issueNumber?: number }
+  | { kind: "essay-article"; key: string; entry: Entry; issueNumber?: number; mode: ArticleLayoutMode }
   | { kind: "briefs-column"; key: string; items: Entry[] }
   | { kind: "plate-entry"; key: string; entry: Entry; issueNumber?: number }
   | { kind: "weread-book"; key: string; book: WeReadShelfBook; readTimeSeconds?: number }
   | { kind: "music-track"; key: string; track: FavoriteTrack };
 
-/** 参差游走的报刊横向大版带（每条版带采用不同栏宽切分，竖向分隔线像真报纸一样错位弯折，绝不死板切方块） */
-type BroadsheetBand =
-  | {
-      kind: "split-7-5";
-      key: string;
-      primary: BroadsheetBlock;
-      rail: BroadsheetBlock[];
-    }
-  | {
-      kind: "split-4-8";
-      key: string;
-      rail: BroadsheetBlock[];
-      primary: BroadsheetBlock;
-    }
-  | {
-      kind: "split-5-7";
-      key: string;
-      rail: BroadsheetBlock[];
-      primary: BroadsheetBlock;
-    }
-  | {
-      kind: "trio-4-4-4";
-      key: string;
-      cols: BroadsheetBlock[];
-    };
+const DENSITY_OPTIONS: GalleryDensity[] = [2, 3, 4, 5, 6];
+
+/** 参差感不对称栏宽比例：打破死板均分方块，同时每一栏内部连续紧贴排布，绝无行间空洞 */
+function getNewspaperColumnTemplate(colCount: number): string {
+  switch (colCount) {
+    case 1:
+      return "minmax(0, 1fr)";
+    case 2:
+      return "minmax(0, 1.12fr) minmax(0, 1fr)";
+    case 3:
+      return "minmax(0, 1.18fr) minmax(0, 0.96fr) minmax(0, 1.12fr)";
+    case 4:
+      return "minmax(0, 1.12fr) minmax(0, 1.2fr) minmax(0, 0.94fr) minmax(0, 1.06fr)";
+    case 5:
+      return "minmax(0, 1.08fr) minmax(0, 1.18fr) minmax(0, 0.94fr) minmax(0, 1.12fr) minmax(0, 0.96fr)";
+    default:
+      return `repeat(${colCount}, minmax(0, 1fr))`;
+  }
+}
 
 /** 提取可直接印在报面上的多段文章正文（去除 Markdown 标记，优先长正文） */
-function extractBroadsheetParagraphs(entry: Entry, maxLen = 1050): string[] {
+function extractBroadsheetParagraphs(entry: Entry, maxLen = 880): string[] {
   const contentClean = (entry.content?.trim() || "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
@@ -121,24 +117,51 @@ function extractBroadsheetParagraphs(entry: Entry, maxLen = 1050): string[] {
     .filter(Boolean);
 }
 
+/** 估算每个报刊块的渲染高度，用于最短栏贪心装箱算法，保证所有栏底部自然齐平无残缺留白 */
+function estimateBlockWeight(block: BroadsheetBlock, colCount: number): number {
+  const widthFactor = colCount <= 2 ? 0.65 : colCount === 3 ? 0.85 : colCount === 4 ? 1 : 1.25;
+  switch (block.kind) {
+    case "start-here":
+      return 290;
+    case "essay-article": {
+      const textLen = Math.min(880, (block.entry.content || block.entry.excerpt || "").length);
+      const imgH = block.entry.cover_url ? (colCount <= 3 ? 260 : 210) : 0;
+      const textH = (textLen / 18) * 18 * widthFactor;
+      return 90 + imgH + textH;
+    }
+    case "briefs-column":
+      return 80 + block.items.length * 115 * widthFactor;
+    case "weread-book":
+      return 320;
+    case "music-track":
+      return 270;
+    case "plate-entry":
+      return block.entry.cover_url ? 330 : 210;
+  }
+}
+
 /**
- * 参差多变的大图图文专题：
- * - banner: 超宽整栏原比例大图 + 下方双栏/三栏密集 The Fold 报刊正文，绝无图下黑洞！
- * - float-left / float-right: 放大原比例照片（占宽 58%）+ 正文沿图片侧边与底部弯折环绕流淌，自然贴合零留白！
- * 点击照片或文字直接进入全文阅读。
+ * 连续紧贴报刊文章块（零空洞、原图放大、支持 L 型文字环绕或通栏大图）：
+ * - 在 2~3 栏宽栏模式下，支持 float-left / float-right 大图环绕或 top-hero 整栏大图 + 双栏正文；
+ * - 在 4~6 栏高密度模式下，图片以 100% 整栏宽自然比例大图置于正文上方，绝不刻意缩小也不留图下空洞！
  */
-function BroadsheetFeatureSpread({
+function BroadsheetArticleBlock({
   entry,
   issueNumber,
-  variant,
+  mode,
+  colCount,
   onSelect,
 }: {
   entry: Entry;
   issueNumber?: number;
-  variant: SpreadVariant;
+  mode: ArticleLayoutMode;
+  colCount: number;
   onSelect: (entry: Entry) => void;
 }) {
-  const paragraphs = extractBroadsheetParagraphs(entry, 1080);
+  const maxLen = colCount <= 2 ? 1050 : colCount === 3 ? 880 : colCount === 4 ? 720 : 560;
+  const paragraphs = extractBroadsheetParagraphs(entry, maxLen);
+  const canFloat = colCount <= 3 && Boolean(entry.cover_url) && mode !== "top-hero";
+  const useTwoColBody = colCount === 2 && !canFloat && paragraphs.join("").length > 260;
 
   return (
     <article
@@ -152,28 +175,42 @@ function BroadsheetFeatureSpread({
           onSelect(entry);
         }
       }}
-      className="group cursor-pointer text-left outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
+      className="group cursor-pointer py-3.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-1 font-mono text-[9px] uppercase tracking-[0.2em]">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.18em]">
         <span className="font-semibold text-[var(--ink-kicker)]">
           {COLLECTION_MAP[resolveEntryCollection(entry)].title}
           {issueNumber ? ` · NO.${String(issueNumber).padStart(2, "0")}` : ""}
         </span>
         <span className="text-[var(--ink-meta)]">
           {formatDate(entry.created_at)}
-          {entry.type === "essay" ? ` · ${entry.reading_minutes} MIN` : ""}
+          {entry.type === "essay" ? ` · ${entry.reading_minutes}M` : ""}
         </span>
       </div>
 
-      {/* The Fold 风格大字号衬线标题 */}
-      <h3 className="font-serif text-[clamp(1.45rem,2.4vw,2.2rem)] font-bold leading-[1.15] tracking-[-0.015em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)] [text-wrap:balance]">
+      {/* The Fold 风格大号高对比衬线标题 */}
+      <h3
+        className={cn(
+          "font-serif font-bold leading-[1.18] tracking-[-0.015em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)] [text-wrap:balance]",
+          colCount <= 2
+            ? "text-[clamp(1.45rem,2.3vw,2.1rem)]"
+            : colCount === 3
+              ? "text-[clamp(1.25rem,1.8vw,1.7rem)]"
+              : "text-[17px]",
+        )}
+      >
         {entry.title}
       </h3>
 
-      {variant === "banner" ? (
-        <div className="mt-3">
+      {canFloat ? (
+        <div className="mt-2.5 flow-root">
           {entry.cover_url && (
-            <figure className="mb-3 overflow-hidden border border-[var(--ink-rule)]">
+            <figure
+              className={cn(
+                "mb-2 overflow-hidden border border-[var(--ink-rule)] sm:w-[56%]",
+                mode === "float-left" ? "sm:float-left sm:mr-3.5" : "sm:float-right sm:ml-3.5",
+              )}
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={entry.cover_url}
@@ -184,14 +221,13 @@ function BroadsheetFeatureSpread({
             </figure>
           )}
           {paragraphs.length > 0 && (
-            <div className="space-y-1.5 text-justify font-serif text-[12px] leading-[1.68] text-[var(--ink-body)] sm:columns-2 sm:gap-5 sm:[column-rule:1px_solid_var(--ink-rule)]">
+            <div className="space-y-1.5 text-justify font-serif text-[12px] leading-[1.66] text-[var(--ink-body)]">
               {paragraphs.map((p, idx) => (
                 <p
                   key={idx}
                   className={cn(
-                    "break-inside-avoid-column",
                     idx === 0 &&
-                      "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
+                      "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
                   )}
                 >
                   {p}
@@ -201,15 +237,9 @@ function BroadsheetFeatureSpread({
           )}
         </div>
       ) : (
-        /* L 型弯折环绕排版：照片放大至 58% 原比例呈现，密集正文沿照片旁侧与下方自然流淌，零空白 */
-        <div className="mt-3 flow-root">
+        <div className="mt-2.5">
           {entry.cover_url && (
-            <figure
-              className={cn(
-                "mb-2.5 overflow-hidden border border-[var(--ink-rule)] sm:mb-2 sm:w-[58%]",
-                variant === "float-left" ? "sm:float-left sm:mr-4" : "sm:float-right sm:ml-4",
-              )}
-            >
+            <figure className="mb-2.5 overflow-hidden border border-[var(--ink-rule)]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={entry.cover_url}
@@ -219,15 +249,19 @@ function BroadsheetFeatureSpread({
               />
             </figure>
           )}
-
           {paragraphs.length > 0 && (
-            <div className="space-y-1.5 text-justify font-serif text-[12px] leading-[1.68] text-[var(--ink-body)]">
+            <div
+              className={cn(
+                "space-y-1.5 text-justify font-serif text-[11.5px] leading-[1.65] text-[var(--ink-body)] sm:text-[12px]",
+                useTwoColBody && "sm:columns-2 sm:gap-5 sm:[column-rule:1px_solid_var(--ink-rule)]",
+              )}
+            >
               {paragraphs.map((p, idx) => (
                 <p
                   key={idx}
                   className={cn(
                     idx === 0 &&
-                      "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
+                      "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[1.95rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
                   )}
                 >
                   {p}
@@ -239,7 +273,7 @@ function BroadsheetFeatureSpread({
       )}
 
       {entry.tags.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 border-t border-[var(--ink-rule)] pt-1.5 font-mono text-[9px] tracking-[0.12em] text-[var(--ink-meta)]">
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 font-mono text-[8.5px] tracking-[0.1em] text-[var(--ink-meta)]">
           {entry.tags.slice(0, 3).map((t) => (
             <span key={t}>#{t}</span>
           ))}
@@ -249,89 +283,7 @@ function BroadsheetFeatureSpread({
   );
 }
 
-/**
- * 纯报刊单栏正文（直接印在报纸底面上，绝非卡片盒子）：
- * The Fold 精致小号衬线正文 + 大标题 + 首字下沉，点击直接阅读全文。
- */
-function BroadsheetTextColumn({
-  entry,
-  issueNumber,
-  wide = false,
-  onSelect,
-}: {
-  entry: Entry;
-  issueNumber?: number;
-  wide?: boolean;
-  onSelect: (entry: Entry) => void;
-}) {
-  const paragraphs = extractBroadsheetParagraphs(entry, wide ? 1050 : 720);
-
-  return (
-    <article
-      role="button"
-      tabIndex={0}
-      aria-label={`阅读：${entry.title}`}
-      onClick={() => onSelect(entry)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect(entry);
-        }
-      }}
-      className="group cursor-pointer text-left outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
-    >
-      <div className="flex items-center justify-between gap-2 font-mono text-[8.5px] uppercase tracking-[0.18em]">
-        <span className="font-semibold text-[var(--ink-kicker)]">
-          {COLLECTION_MAP[resolveEntryCollection(entry)].title}
-          {issueNumber ? ` · NO.${String(issueNumber).padStart(2, "0")}` : ""}
-        </span>
-        <span className="text-[var(--ink-meta)]">{formatDate(entry.created_at)}</span>
-      </div>
-
-      <h3
-        className={cn(
-          "mt-1 font-serif font-bold leading-[1.2] tracking-[-0.01em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]",
-          wide ? "text-[clamp(1.35rem,2vw,1.85rem)]" : "text-[17px]",
-        )}
-      >
-        {entry.title}
-      </h3>
-
-      {paragraphs.length > 0 && (
-        <div
-          className={cn(
-            "mt-2 space-y-1.5 text-justify font-serif text-[12px] leading-[1.66] text-[var(--ink-body)]",
-            wide && "sm:columns-2 sm:gap-5 sm:[column-rule:1px_solid_var(--ink-rule)]",
-          )}
-        >
-          {paragraphs.map((p, idx) => (
-            <p
-              key={idx}
-              className={cn(
-                idx === 0 &&
-                  "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[1.95rem] first-letter:font-bold first-letter:leading-[0.84] first-letter:text-[var(--ink-kicker)]",
-              )}
-            >
-              {p}
-            </p>
-          ))}
-        </div>
-      )}
-
-      {entry.tags.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 font-mono text-[8.5px] tracking-[0.1em] text-[var(--ink-meta)]">
-          {entry.tags.slice(0, 2).map((t) => (
-            <span key={t}>#{t}</span>
-          ))}
-        </div>
-      )}
-    </article>
-  );
-}
-
-/**
- * 报刊分类简讯栏（将多条闪念压缩进同一窄栏，细线分隔，复刻老报纸分类广告/电报质感）
- */
+/** 报刊分类简讯栏（将多条闪念紧贴堆叠，细线分隔） */
 function BroadsheetBriefsColumn({
   items,
   onSelect,
@@ -340,14 +292,14 @@ function BroadsheetBriefsColumn({
   onSelect: (entry: Entry) => void;
 }) {
   return (
-    <div className="text-left">
+    <div className="py-3 text-left">
       <div className="flex items-center justify-between border-b border-[var(--ink-rule)] pb-1 font-mono text-[8.5px] uppercase tracking-[0.2em]">
         <span className="font-semibold text-[var(--ink-kicker)]">CLASSIFIED BRIEFS</span>
         <span className="text-[var(--ink-meta)]">闪念电报</span>
       </div>
       <div className="divide-y divide-[var(--ink-rule)]">
         {items.map((item) => {
-          const text = extractBroadsheetParagraphs(item, 240).join(" ");
+          const text = extractBroadsheetParagraphs(item, 220).join(" ");
           const showBody = Boolean(text && text.trim() !== item.title.trim());
           return (
             <article
@@ -383,70 +335,6 @@ function BroadsheetBriefsColumn({
   );
 }
 
-/**
- * 将所有内容块编排成「参差游走」的报刊横向大版带：
- * 每一条版带在 12 栏网格里按 7/5 → 4/8 → 4/4/4 → 5/7 错位切分，
- * 竖线不断弯折游走，大图专题旁用 2 条竖排紧凑栏顶满，彻底消灭任何留白！
- */
-function buildMeanderingBands(blocks: BroadsheetBlock[]): BroadsheetBand[] {
-  const bands: BroadsheetBand[] = [];
-  const queue = [...blocks];
-  let bandIdx = 0;
-
-  while (queue.length > 0) {
-    const first = queue[0];
-    const isMajor = first.kind === "feature-spread";
-    const pattern = bandIdx % 4;
-
-    if (isMajor && queue.length >= 2) {
-      const primary = queue.shift()!;
-      // 给大图专题旁边配 1~2 个窄栏块叠放，高度自然贴合，不留黑洞
-      const rail: BroadsheetBlock[] = [];
-      while (rail.length < 2 && queue.length > 0 && queue[0].kind !== "feature-spread") {
-        rail.push(queue.shift()!);
-      }
-      if (rail.length === 0 && queue.length > 0) {
-        rail.push(queue.shift()!);
-      }
-
-      if (pattern === 0) {
-        bands.push({ kind: "split-7-5", key: `band-${bandIdx}-${primary.key}`, primary, rail });
-      } else if (pattern === 1) {
-        bands.push({ kind: "split-4-8", key: `band-${bandIdx}-${primary.key}`, rail, primary });
-      } else {
-        bands.push({ kind: "split-5-7", key: `band-${bandIdx}-${primary.key}`, rail, primary });
-      }
-      bandIdx += 1;
-      continue;
-    }
-
-    // 如果队列里后面紧挨着一个大图专题，先凑 1~2 个作为侧栏与之拼成 4/8 或 5/7 参差版带
-    const nextSpreadOffset = queue.findIndex((b) => b.kind === "feature-spread");
-    if (nextSpreadOffset > 0 && nextSpreadOffset <= 2) {
-      const rail = queue.splice(0, nextSpreadOffset);
-      const primary = queue.shift()!;
-      if (pattern % 2 === 0) {
-        bands.push({ kind: "split-4-8", key: `band-${bandIdx}-${primary.key}`, rail, primary });
-      } else {
-        bands.push({ kind: "split-5-7", key: `band-${bandIdx}-${primary.key}`, rail, primary });
-      }
-      bandIdx += 1;
-      continue;
-    }
-
-    // 否则取 3 个块组成 4-4-4 三栏版带（若剩余不足 3 个则自动均分铺满）
-    const cols = queue.splice(0, Math.min(3, queue.length));
-    bands.push({
-      kind: "trio-4-4-4",
-      key: `band-${bandIdx}-${cols.map((c) => c.key).join("_")}`,
-      cols,
-    });
-    bandIdx += 1;
-  }
-
-  return bands;
-}
-
 export function MasonryGallery({
   galleryRef,
   profile,
@@ -465,15 +353,21 @@ export function MasonryGallery({
 }: MasonryGalleryProps) {
   const lenis = useLenis();
   const { isAdmin } = useReaderAuth();
+  const baseColCount = useColumnCount();
   const gridRef = useRef<HTMLDivElement>(null);
+  const [density, setDensity] = useState<GalleryDensity>(3);
   const [customOrders, setCustomOrders] = useState<Record<string, string[]>>({});
   const [currentYear, setCurrentYear] = useState("2026");
 
-  // 读取持久化的访客洗牌排列顺序（Next.js 16 兼容：年份也在客户端计算）
+  // 读取持久化的列数选择与访客洗牌排列顺序（Next.js 16 兼容：年份也在客户端计算）
   useEffect(() => {
     const id = window.setTimeout(() => {
       setCurrentYear(String(new Date().getFullYear()));
       try {
+        const raw = Number(window.localStorage.getItem("marsflier:gallery-density"));
+        if (raw === 2 || raw === 3 || raw === 4 || raw === 5 || raw === 6) {
+          setDensity(raw);
+        }
         const savedOrder = window.localStorage.getItem("marsflier:gallery-card-order");
         if (savedOrder) {
           const parsed = JSON.parse(savedOrder) as unknown;
@@ -486,6 +380,15 @@ export function MasonryGallery({
       }
     }, 0);
     return () => window.clearTimeout(id);
+  }, []);
+
+  const handleDensityChange = useCallback((next: GalleryDensity) => {
+    setDensity(next);
+    try {
+      window.localStorage.setItem("marsflier:gallery-density", String(next));
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   const persistOrderForFilter = useCallback((targetFilter: string, nextKeys: string[] | null) => {
@@ -504,6 +407,16 @@ export function MasonryGallery({
       return next;
     });
   }, []);
+
+  // 响应式生效列数（桌面端严格按用户选的 2~6 列，平板最多 3 列，手机 1~2 列）
+  const colCount =
+    baseColCount >= 4
+      ? density
+      : baseColCount >= 2
+        ? Math.min(density, 3)
+        : density >= 5
+          ? 2
+          : 1;
 
   // 为每篇随笔分配固定期号（跨筛选保持稳定）
   const issueMap = useMemo(() => {
@@ -524,7 +437,6 @@ export function MasonryGallery({
       .filter((e): e is Entry => Boolean(e));
   }, [allEntries, profile.start_here.featured_slugs]);
 
-  // 把微信读书书架里的书自然混排进「全部画廊」（阅读时长仅创作者本人可见）
   const wereadReadTimeMap = useMemo(() => {
     const map = new Map<string, number>();
     if (!isAdmin) return map;
@@ -544,7 +456,6 @@ export function MasonryGallery({
     [filter, tracks],
   );
 
-  // 接入全站持久化全局黑胶播放器
   const globalMusic = useGlobalMusic();
   const playingTrackId = globalMusic.activeTrack?.id ?? null;
   const isTrackPlaying = globalMusic.isPlaying;
@@ -561,16 +472,15 @@ export function MasonryGallery({
     globalMusic.playTrack(track, tracks);
   };
 
-  // 构建高密度参差报刊版面流：大图横幅/L型图文环绕专题 + 单栏纯正文 + 压缩简讯电报栏 + 书影音/胶片版画
-  const { bands, orderedKeys } = useMemo(() => {
+  // 构建零空洞紧贴报刊分栏流（最短栏贪心装箱算法，彻底消灭任何横向/纵向留白）
+  const { packedColumns, orderedKeys } = useMemo(() => {
     const rawBlocks: BroadsheetBlock[] = [];
     if (filter === "all") {
       rawBlocks.push({ kind: "start-here", key: "start-here" });
     }
 
-    const variants: SpreadVariant[] = ["float-left", "banner", "float-right"];
-    let spreadCount = 0;
-
+    const modes: ArticleLayoutMode[] = ["float-left", "top-hero", "float-right"];
+    let articleIdx = 0;
     const thoughtBucket: Entry[] = [];
     const contentStream: BroadsheetBlock[] = [];
 
@@ -590,24 +500,15 @@ export function MasonryGallery({
       }
 
       if (entry.type === "essay") {
-        if (entry.cover_url) {
-          const variant = variants[spreadCount % variants.length];
-          spreadCount += 1;
-          contentStream.push({
-            kind: "feature-spread",
-            key: `spread-${entry.id}`,
-            entry,
-            issueNumber: issue,
-            variant,
-          });
-        } else {
-          contentStream.push({
-            kind: "text-column",
-            key: `text-${entry.id}`,
-            entry,
-            issueNumber: issue,
-          });
-        }
+        const mode = modes[articleIdx % modes.length];
+        articleIdx += 1;
+        contentStream.push({
+          kind: "essay-article",
+          key: `essay-${entry.id}`,
+          entry,
+          issueNumber: issue,
+          mode,
+        });
         continue;
       }
 
@@ -658,7 +559,7 @@ export function MasonryGallery({
       rawBlocks.push(curatedExtras[eIdx++]);
     }
 
-    // 应用洗牌重排顺序（整张报纸所有大图专题、单栏正文、简讯栏与版画全部重新排版）
+    // 应用洗牌重排顺序
     const savedKeys = customOrders[filter];
     let ordered = rawBlocks;
     if (savedKeys && savedKeys.length > 0) {
@@ -677,11 +578,27 @@ export function MasonryGallery({
       ordered = arranged;
     }
 
+    // 最短栏贪心装箱：每个元素永远放进当前最矮的那一栏，保证 0 空隙且各栏底部自然齐平
+    const cols: BroadsheetBlock[][] = Array.from({ length: colCount }, () => []);
+    const heights: number[] = Array.from({ length: colCount }, () => 0);
+
+    for (const block of ordered) {
+      let shortestIdx = 0;
+      for (let i = 1; i < colCount; i++) {
+        if (heights[i] < heights[shortestIdx]) {
+          shortestIdx = i;
+        }
+      }
+      cols[shortestIdx].push(block);
+      heights[shortestIdx] += estimateBlockWeight(block, colCount);
+    }
+
     return {
-      bands: buildMeanderingBands(ordered),
+      packedColumns: cols,
       orderedKeys: ordered.map((b) => b.key),
     };
   }, [
+    colCount,
     customOrders,
     entries,
     filter,
@@ -692,33 +609,28 @@ export function MasonryGallery({
   ]);
 
   const hasCustomOrder = Boolean(customOrders[filter]?.length);
+  const isBroadsheetGridView = filter === "all" || isContentCollection(filter);
 
-  const renderBlock = (block: BroadsheetBlock, isPrimarySlot = false) => {
+  const renderBlock = (block: BroadsheetBlock) => {
     switch (block.kind) {
       case "start-here":
         return (
-          <StartHereCard
-            title={profile.start_here.title}
-            intro={profile.start_here.intro}
-            featuredEntries={featuredEntries}
-            onSelectEntry={onSelectEntry}
-          />
+          <div className="py-3">
+            <StartHereCard
+              title={profile.start_here.title}
+              intro={profile.start_here.intro}
+              featuredEntries={featuredEntries}
+              onSelectEntry={onSelectEntry}
+            />
+          </div>
         );
-      case "feature-spread":
+      case "essay-article":
         return (
-          <BroadsheetFeatureSpread
+          <BroadsheetArticleBlock
             entry={block.entry}
             issueNumber={block.issueNumber}
-            variant={block.variant}
-            onSelect={onSelectEntry}
-          />
-        );
-      case "text-column":
-        return (
-          <BroadsheetTextColumn
-            entry={block.entry}
-            issueNumber={block.issueNumber}
-            wide={isPrimarySlot}
+            mode={block.mode}
+            colCount={colCount}
             onSelect={onSelectEntry}
           />
         );
@@ -728,43 +640,49 @@ export function MasonryGallery({
         );
       case "weread-book":
         return (
-          <BookCard
-            book={block.book}
-            readTimeSeconds={block.readTimeSeconds}
-            showSourceBadge
-            onOpenNotes={setActiveWeReadBook}
-          />
+          <div className="py-3">
+            <BookCard
+              book={block.book}
+              readTimeSeconds={block.readTimeSeconds}
+              showSourceBadge
+              onOpenNotes={setActiveWeReadBook}
+            />
+          </div>
         );
       case "music-track":
         return (
-          <MusicTrackCard
-            track={block.track}
-            isCurrent={playingTrackId === block.track.id}
-            isPlaying={isTrackPlaying}
-            onSelect={handleSelectInlineTrack}
-          />
+          <div className="py-3">
+            <MusicTrackCard
+              track={block.track}
+              isCurrent={playingTrackId === block.track.id}
+              isPlaying={isTrackPlaying}
+              onSelect={handleSelectInlineTrack}
+            />
+          </div>
         );
       case "plate-entry":
         return (
-          <EntryCard
-            entry={block.entry}
-            issueNumber={block.issueNumber}
-            onSelect={(selected) => {
-              if (filter === "photo" && selected.type === "photo") {
-                const idx = photoEntries.findIndex((p) => p.id === selected.id);
-                if (idx >= 0) {
-                  setLightboxIndex(idx);
-                  return;
+          <div className="py-3">
+            <EntryCard
+              entry={block.entry}
+              issueNumber={block.issueNumber}
+              onSelect={(selected) => {
+                if (filter === "photo" && selected.type === "photo") {
+                  const idx = photoEntries.findIndex((p) => p.id === selected.id);
+                  if (idx >= 0) {
+                    setLightboxIndex(idx);
+                    return;
+                  }
                 }
-              }
-              onSelectEntry(selected);
-            }}
-          />
+                onSelectEntry(selected);
+              }}
+            />
+          </div>
         );
     }
   };
 
-  // 洗牌重排整张报纸：大图专题、单栏正文、简讯电报与版画全部重新排版
+  // 洗牌重排整张报纸：所有图文文章、简讯电报与版画全部重新装箱排版
   const handleShuffleCards = () => {
     if (orderedKeys.length <= 1) return;
     const keys = [...orderedKeys];
@@ -788,7 +706,7 @@ export function MasonryGallery({
       className="relative z-20 min-h-screen w-full max-w-[100dvw] overflow-x-clip border-t border-[var(--ink-rule)] bg-canvas"
     >
       <div className="mx-auto max-w-[1520px] px-3 pb-24 pt-6 sm:px-5 md:px-7 md:pb-20 md:pt-8">
-        {/* 顶栏：报刊分版眉标 + 重新排版洗牌 + ⌘K 搜索 */}
+        {/* 顶栏：报刊分版眉标 + 列数调节（2~6列）+ 重新排版洗牌 + ⌘K 搜索 */}
         <header className="mb-5 flex flex-col gap-3 border-b-2 border-[var(--ink-headline)]/80 pb-3.5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           {(() => {
             const custom = profile.section_banners?.[filter];
@@ -844,12 +762,58 @@ export function MasonryGallery({
           })()}
 
           <div className="min-w-0 max-w-full flex flex-wrap items-center justify-end gap-2 sm:ml-auto">
-            {(filter === "all" || isContentCollection(filter)) && orderedKeys.length > 1 && (
+            {/* 桌面端直接可见的一行栏数选择器（2~6 栏自由切换，同时联动右侧精密转盘） */}
+            {isBroadsheetGridView && (
+              <>
+                <div
+                  role="group"
+                  aria-label="每栏列数选择"
+                  className="hidden items-center overflow-hidden rounded-[3px] border border-[var(--ink-rule)] bg-card md:inline-flex"
+                >
+                  <span className="border-r border-[var(--ink-rule)] px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-meta)]">
+                    COLS
+                  </span>
+                  {DENSITY_OPTIONS.map((n) => {
+                    const active = density === n;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => handleDensityChange(n)}
+                        aria-pressed={active}
+                        title={`切换为每行 ${n} 栏报刊排布`}
+                        className={cn(
+                          "px-2 py-1 font-mono text-[11px] transition-colors",
+                          active
+                            ? "bg-[var(--ink-headline)] font-semibold text-canvas"
+                            : "text-[var(--ink-meta)] hover:text-[var(--ink-headline)]",
+                        )}
+                      >
+                        {n}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 移动端 1 列 / 2 列切换 */}
+                <button
+                  type="button"
+                  onClick={() => handleDensityChange(colCount >= 2 ? 3 : 5)}
+                  title={colCount >= 2 ? "切换为单栏阅读" : "切换为双栏密集排布"}
+                  className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--ink-rule)] bg-card px-2.5 py-1.5 text-[12px] text-[var(--ink-headline)] md:hidden"
+                >
+                  <Columns2 className="size-3.5 text-[var(--ink-kicker)]" strokeWidth={1.7} />
+                  <span>{colCount >= 2 ? "2栏" : "1栏"}</span>
+                </button>
+              </>
+            )}
+
+            {isBroadsheetGridView && orderedKeys.length > 1 && (
               <>
                 <button
                   type="button"
                   onClick={handleShuffleCards}
-                  title="将整张报纸的大图专题、单栏正文、简讯电报与版画全部随机重新排版"
+                  title="将整张报纸的文章、简讯电报与版画全部随机重新排版"
                   className="group inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--ink-rule)] bg-card px-3 py-1.5 text-[12px] text-[var(--ink-headline)] transition-colors hover:border-[var(--ink-headline)]"
                 >
                   <Dices className="size-3.5 text-[var(--ink-kicker)] transition-transform duration-300 group-hover:rotate-12" strokeWidth={1.7} />
@@ -1012,7 +976,7 @@ export function MasonryGallery({
           />
         )}
 
-        {/* 音乐 / 藏书 / 参差游走的报刊大版带（7/5 → 4/8 → 4/4/4 → 5/7 错位分隔线，大图环绕零留白） */}
+        {/* 音乐 / 藏书 / 零空洞紧贴多栏报刊（不对称栏宽 + 最短栏贪心装箱，每栏内 0 空隙） */}
         <div ref={gridRef}>
           {filter === "music" ? (
             <MusicPanel tracks={tracks} onOpenReaderPass={onOpenReaderPass} />
@@ -1095,104 +1059,33 @@ export function MasonryGallery({
               </div>
             </div>
           ) : (
-            <div className="divide-y divide-[var(--ink-rule)] border-t-2 border-[var(--ink-headline)]/80 border-b border-[var(--ink-rule)]">
-              {bands.map((band) => {
-                if (band.kind === "split-7-5") {
-                  return (
-                    <motion.div
-                      key={band.key}
-                      layout="position"
-                      transition={{ type: "spring", stiffness: 300, damping: 28 }}
-                      className="grid grid-cols-1 gap-5 py-5 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]"
-                    >
-                      <div className="min-w-0 lg:col-span-7 lg:pr-5">
-                        {renderBlock(band.primary, true)}
-                      </div>
-                      <div className="flex min-w-0 flex-col divide-y divide-[var(--ink-rule)] border-t border-[var(--ink-rule)] pt-4 lg:col-span-5 lg:border-t-0 lg:pl-5 lg:pt-0">
-                        {band.rail.map((item, i) => (
-                          <div key={item.key} className={cn(i === 0 ? "pb-4" : "pt-4")}>
-                            {renderBlock(item)}
-                          </div>
-                        ))}
-                      </div>
-                    </motion.div>
-                  );
-                }
-
-                if (band.kind === "split-4-8") {
-                  return (
-                    <motion.div
-                      key={band.key}
-                      layout="position"
-                      transition={{ type: "spring", stiffness: 300, damping: 28 }}
-                      className="grid grid-cols-1 gap-5 py-5 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]"
-                    >
-                      <div className="flex min-w-0 flex-col divide-y divide-[var(--ink-rule)] lg:col-span-4 lg:pr-5">
-                        {band.rail.map((item, i) => (
-                          <div key={item.key} className={cn(i === 0 ? "pb-4" : "pt-4")}>
-                            {renderBlock(item)}
-                          </div>
-                        ))}
-                      </div>
-                      <div className="min-w-0 border-t border-[var(--ink-rule)] pt-4 lg:col-span-8 lg:border-t-0 lg:pl-5 lg:pt-0">
-                        {renderBlock(band.primary, true)}
-                      </div>
-                    </motion.div>
-                  );
-                }
-
-                if (band.kind === "split-5-7") {
-                  return (
-                    <motion.div
-                      key={band.key}
-                      layout="position"
-                      transition={{ type: "spring", stiffness: 300, damping: 28 }}
-                      className="grid grid-cols-1 gap-5 py-5 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]"
-                    >
-                      <div className="flex min-w-0 flex-col divide-y divide-[var(--ink-rule)] lg:col-span-5 lg:pr-5">
-                        {band.rail.map((item, i) => (
-                          <div key={item.key} className={cn(i === 0 ? "pb-4" : "pt-4")}>
-                            {renderBlock(item)}
-                          </div>
-                        ))}
-                      </div>
-                      <div className="min-w-0 border-t border-[var(--ink-rule)] pt-4 lg:col-span-7 lg:border-t-0 lg:pl-5 lg:pt-0">
-                        {renderBlock(band.primary, true)}
-                      </div>
-                    </motion.div>
-                  );
-                }
-
-                // trio-4-4-4（自动按 1 / 2 / 3 栏均分铺满，绝不留空列）
-                const spanCls =
-                  band.cols.length === 1
-                    ? "lg:col-span-12"
-                    : band.cols.length === 2
-                      ? "lg:col-span-6"
-                      : "lg:col-span-4";
+            <div
+              className="grid items-start border-t-2 border-[var(--ink-headline)]/80 border-b border-[var(--ink-rule)]"
+              style={{ gridTemplateColumns: getNewspaperColumnTemplate(colCount) }}
+            >
+              {packedColumns.map((colBlocks, colIdx) => {
+                const isFirst = colIdx === 0;
+                const isLast = colIdx === packedColumns.length - 1;
                 return (
-                  <motion.div
-                    key={band.key}
-                    layout="position"
-                    transition={{ type: "spring", stiffness: 300, damping: 28 }}
-                    className="grid grid-cols-1 gap-5 py-5 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]"
+                  <div
+                    key={`np-col-${colCount}-${colIdx}`}
+                    className={cn(
+                      "flex min-w-0 flex-col divide-y divide-[var(--ink-rule)]",
+                      colCount > 1 && !isLast && "border-r border-[var(--ink-rule)] pr-3.5 sm:pr-4",
+                      colCount > 1 && !isFirst && "pl-3.5 sm:pl-4",
+                    )}
                   >
-                    {band.cols.map((col, idx) => (
-                      <div
-                        key={col.key}
-                        className={cn(
-                          "min-w-0",
-                          spanCls,
-                          idx > 0 && "border-t border-[var(--ink-rule)] pt-4 lg:border-t-0 lg:pt-0",
-                          band.cols.length > 1 && idx === 0 && "lg:pr-5",
-                          band.cols.length > 1 && idx > 0 && idx < band.cols.length - 1 && "lg:px-5",
-                          band.cols.length > 1 && idx === band.cols.length - 1 && "lg:pl-5",
-                        )}
+                    {colBlocks.map((block) => (
+                      <motion.div
+                        key={block.key}
+                        layout="position"
+                        transition={{ type: "spring", stiffness: 320, damping: 28, mass: 0.78 }}
+                        className="min-w-0"
                       >
-                        {renderBlock(col, band.cols.length <= 2)}
-                      </div>
+                        {renderBlock(block)}
+                      </motion.div>
                     ))}
-                  </motion.div>
+                  </div>
                 );
               })}
             </div>
@@ -1206,6 +1099,14 @@ export function MasonryGallery({
           onJumpSection={onFilterChange}
         />
       </div>
+
+      {/* 恢复桌面端右侧精密列数缩放转盘（2×~6×） */}
+      <GalleryZoomDial
+        galleryRef={galleryRef}
+        density={density}
+        onChange={handleDensityChange}
+        enabled={isBroadsheetGridView}
+      />
 
       <BookNotesModal book={activeWeReadBook} onClose={() => setActiveWeReadBook(null)} />
       <PhotoLightbox

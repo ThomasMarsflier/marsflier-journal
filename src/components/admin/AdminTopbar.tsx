@@ -23,7 +23,7 @@ const NAV_ITEMS = [
   { href: "/admin/music", label: "私藏音乐", icon: Music2, exact: true },
   { href: "/admin/interactions", label: "互动与订阅", icon: MessageSquareHeart, exact: true },
   { href: "/admin/users", label: "访客名册", icon: Users, exact: true },
-  { href: "/admin/profile", label: "扉页设置", icon: UserRound, exact: true },
+  { href: "/admin/profile", label: "报刊与头版", icon: UserRound, exact: true },
 ];
 
 export function AdminTopbar({ userEmail }: { userEmail?: string | null }) {
@@ -83,7 +83,7 @@ export function AdminTopbar({ userEmail }: { userEmail?: string | null }) {
             target="_blank"
             className="inline-flex items-center gap-1 rounded-full border border-subtle bg-card px-3 py-1.5 text-[12px] text-muted transition-colors hover:border-accent/40 hover:text-ink"
           >
-            <span className="hidden sm:inline">前台画廊</span>
+            <span className="hidden sm:inline">前台报刊</span>
             <ArrowUpRight className="size-3.5" strokeWidth={1.6} />
           </Link>
 

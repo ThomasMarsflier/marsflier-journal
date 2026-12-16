@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronDown,
   Film,
   Loader2,
   Plus,
@@ -85,7 +86,7 @@ export function ProfileSettingsForm({
   >(initialProfile?.start_here_config?.section_banners ?? {});
   const [activeBannerTab, setActiveBannerTab] = useState<GalleryFilter>("all");
   const [dailyFigureHeading, setDailyFigureHeading] = useState(
-    initialProfile?.start_here_config?.daily_figure_heading ?? "Daily Luminaire.",
+    initialProfile?.start_here_config?.daily_figure_heading ?? "Portrait in Focus",
   );
   const [dailyLuminaires, setDailyLuminaires] = useState<DailyLuminaireItem[]>(
     initialProfile?.start_here_config?.daily_luminaires ?? [],
@@ -311,7 +312,7 @@ export function ProfileSettingsForm({
         return;
       }
 
-      flash("ok", "个人扉页已保存，前台首页已触发秒级更新");
+      flash("ok", "报刊与头版配置已保存，前台首页已触发秒级更新");
     });
   };
 
@@ -321,11 +322,14 @@ export function ProfileSettingsForm({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono text-[10.5px] uppercase tracking-[0.28em] text-muted">
-            Colophon & Start Here · Live Config
+            Broadsheet Masthead & Front Page · Live Config
           </p>
           <h1 className="mt-1.5 font-serif text-3xl font-bold tracking-wide">
-            个人扉页设置<span className="text-accent">.</span>
+            报刊与头版设置<span className="text-accent">.</span>
           </h1>
+          <p className="mt-1 text-[13px] text-muted">
+            配置报头大字、头版编者按、右栏「每日人物」专栏以及各版面眉标；前台版面将实时同步更新。
+          </p>
         </div>
 
         <button
@@ -343,15 +347,18 @@ export function ProfileSettingsForm({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* 左栏：署名、简介、实时状态、社交外链 */}
-        <div className="space-y-6 lg:col-span-7">
+        {/* 左栏：报头与头版编者按文案、侧栏头像、社交外链、Now / Uses / Links */}
+        <div className="space-y-6 lg:col-span-6">
           <section className="space-y-4 rounded-[22px] border border-subtle bg-card p-6 shadow-card">
-            <h2 className="font-serif text-lg font-semibold">扉页主文案</h2>
+            <div className="flex items-baseline justify-between">
+              <h2 className="font-serif text-lg font-semibold">报头与头版编者按文案</h2>
+              <span className="font-mono text-[10.5px] text-muted">PAGE A1 · MASTHEAD</span>
+            </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="mb-1.5 block font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted">
-                  个人署名
+                  报头大字署名（Masthead）
                 </label>
                 <input
                   type="text"
@@ -363,7 +370,7 @@ export function ProfileSettingsForm({
 
               <div>
                 <label className="mb-1.5 block font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted">
-                  左上角印章
+                  报头印章 / 刊徽
                 </label>
                 <input
                   type="text"
@@ -376,7 +383,7 @@ export function ProfileSettingsForm({
 
               <div>
                 <label className="mb-1.5 block font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted">
-                  城市 / 坐标
+                  出版地 / 坐标
                 </label>
                 <input
                   type="text"
@@ -389,7 +396,7 @@ export function ProfileSettingsForm({
 
             <div>
               <label className="mb-1.5 block font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted">
-                Slogan · 扉页金句
+                报头副刊口号（Slogan · 展示于报头大字下方）
               </label>
               <input
                 type="text"
@@ -401,7 +408,7 @@ export function ProfileSettingsForm({
 
             <div>
               <label className="mb-1.5 block font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted">
-                三行自述（按回车分行）
+                头版左栏编者按（Colophon · 按回车分行）
               </label>
               <textarea
                 rows={4}
@@ -414,11 +421,11 @@ export function ProfileSettingsForm({
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted">
-                  右上角呼吸灯状态（建议用 · 分隔状态与详情）
+                  报头实时状态栏（建议用 · 分隔状态与详情）
                 </label>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-canvas px-2.5 py-0.5 text-[11.5px] text-muted">
                   <span className="size-1.5 rounded-full bg-emerald-500" />
-                  实时预览
+                  实时状态
                 </span>
               </div>
               <input
@@ -429,38 +436,10 @@ export function ProfileSettingsForm({
                 className="w-full rounded-[12px] border border-subtle bg-canvas px-3.5 py-2.5 text-[14px] focus:border-accent/50 focus:outline-none"
               />
             </div>
-          </section>
 
-          {/* 社交外链 JSON */}
-          <section className="space-y-3 rounded-[22px] border border-subtle bg-card p-6 shadow-card">
-            <div className="flex items-baseline justify-between">
-              <h2 className="font-serif text-lg font-semibold">社交外链 JSON</h2>
-              <span className="font-mono text-[10.5px] text-muted">
-                {`[{"label": "...", "url": "..."}]`}
-              </span>
-            </div>
-            <textarea
-              rows={7}
-              value={socialJson}
-              onChange={(e) => setSocialJson(e.target.value)}
-              spellCheck={false}
-              className="w-full rounded-[14px] border border-subtle bg-canvas p-4 font-mono text-[12.5px] leading-6 text-ink focus:border-accent/50 focus:outline-none"
-            />
-          </section>
-        </div>
-
-        {/* 右栏：头像/肖像上传 + Start Here 精选配置 */}
-        <div className="space-y-6 lg:col-span-5">
-          {/* 全站视觉图片管理（头像 / 肖像 / 首页底图 / 画廊看板图） */}
-          <section className="space-y-5 rounded-[22px] border border-subtle bg-card p-6 shadow-card">
-            <div className="flex items-baseline justify-between">
-              <h2 className="font-serif text-lg font-semibold">全站视觉图片</h2>
-              <span className="font-mono text-[10.5px] text-muted">留空即使用默认高清图</span>
-            </div>
-
-            {/* 1. 圆形头像 */}
-            <div className="flex items-center gap-4">
-              <div className="size-16 shrink-0 overflow-hidden rounded-full border border-subtle bg-canvas">
+            {/* 侧栏与作者头像 */}
+            <div className="flex items-center gap-4 border-t border-subtle pt-4">
+              <div className="size-14 shrink-0 overflow-hidden rounded-full border border-subtle bg-canvas">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={avatarUrl || "/images/hero-portrait.jpg"}
@@ -492,7 +471,7 @@ export function ProfileSettingsForm({
                     ) : (
                       <Upload className="size-3.5" strokeWidth={1.6} />
                     )}
-                    <span>上传侧栏头像</span>
+                    <span>上传作者头像</span>
                   </button>
                   {avatarUrl && (
                     <button
@@ -510,878 +489,34 @@ export function ProfileSettingsForm({
                   type="url"
                   value={avatarUrl}
                   onChange={(e) => setAvatarUrl(e.target.value)}
-                  placeholder="或粘贴头像 URL"
+                  placeholder="或粘贴头像 URL（用于侧栏与文章署名）"
                   className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
                 />
               </div>
             </div>
+          </section>
 
-            {/* 2. 3:4 主视觉肖像 */}
-            <div className="flex items-start gap-4 border-t border-subtle pt-5">
-              <div className="aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-[12px] border border-subtle bg-canvas">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={portraitUrl || "/images/hero-portrait.jpg"}
-                  alt="肖像预览"
-                  className="size-full object-cover"
-                />
-              </div>
-              <div className="min-w-0 flex-1 space-y-2">
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={portraitInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleUpload("portrait", f);
-                      e.target.value = "";
-                    }}
-                  />
-                  <button
-                    type="button"
-                    disabled={uploadingField === "portrait"}
-                    onClick={() => portraitInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-canvas px-3.5 py-1.5 text-[12px] text-ink hover:border-accent/50"
-                  >
-                    {uploadingField === "portrait" ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <Upload className="size-3.5" strokeWidth={1.6} />
-                    )}
-                    <span>上传 3:4 扉页肖像</span>
-                  </button>
-                  {portraitUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setPortraitUrl("")}
-                      title="恢复默认"
-                      className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-accent"
-                    >
-                      <RotateCcw className="size-3" />
-                      <span>默认</span>
-                    </button>
-                  )}
-                </div>
-                <input
-                  type="url"
-                  value={portraitUrl}
-                  onChange={(e) => setPortraitUrl(e.target.value)}
-                  placeholder="或粘贴 3:4 肖像 URL"
-                  className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
-                />
-              </div>
+          {/* 社交外链 JSON */}
+          <section className="space-y-3 rounded-[22px] border border-subtle bg-card p-6 shadow-card">
+            <div className="flex items-baseline justify-between">
+              <h2 className="font-serif text-lg font-semibold">社交外链 JSON</h2>
+              <span className="font-mono text-[10.5px] text-muted">
+                {`[{"label": "...", "url": "..."}]`}
+              </span>
             </div>
-
-            {/* 3. 第 1 屏全幅暗夜底图 */}
-            <div className="space-y-2.5 border-t border-subtle pt-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-                  第 1 屏全幅暗夜背景底图（16:9）
-                </span>
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={heroBackdropInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleUpload("hero_backdrop", f);
-                      e.target.value = "";
-                    }}
-                  />
-                  <button
-                    type="button"
-                    disabled={uploadingField === "hero_backdrop"}
-                    onClick={() => heroBackdropInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 rounded-full border border-subtle bg-canvas px-3 py-1 text-[11.5px] text-ink hover:border-accent/50"
-                  >
-                    {uploadingField === "hero_backdrop" ? (
-                      <Loader2 className="size-3 animate-spin" />
-                    ) : (
-                      <Upload className="size-3" strokeWidth={1.6} />
-                    )}
-                    <span>更换底图</span>
-                  </button>
-                  {heroBackdropUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setHeroBackdropUrl("")}
-                      className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-accent"
-                    >
-                      <RotateCcw className="size-3" />
-                      <span>默认</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="aspect-[16/7] w-full overflow-hidden rounded-[12px] border border-subtle bg-[#07070A]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={heroBackdropUrl || "/images/hero-obsidian.jpg"}
-                  alt="首页全幅底图预览"
-                  className="size-full object-cover"
-                />
-              </div>
-              <input
-                type="url"
-                value={heroBackdropUrl}
-                onChange={(e) => setHeroBackdropUrl(e.target.value)}
-                placeholder="或粘贴首页背景底图 URL"
-                className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
-              />
-            </div>
-
-            {/* 4. 第 2 屏画廊顶部宽幅高清看板 */}
-            <div className="space-y-2.5 border-t border-subtle pt-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-                  第 2 屏画廊视觉看板图（宽幅）
-                </span>
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={galleryBannerInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleUpload("gallery_banner", f);
-                      e.target.value = "";
-                    }}
-                  />
-                  <button
-                    type="button"
-                    disabled={uploadingField === "gallery_banner"}
-                    onClick={() => galleryBannerInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 rounded-full border border-subtle bg-canvas px-3 py-1 text-[11.5px] text-ink hover:border-accent/50"
-                  >
-                    {uploadingField === "gallery_banner" ? (
-                      <Loader2 className="size-3 animate-spin" />
-                    ) : (
-                      <Upload className="size-3" strokeWidth={1.6} />
-                    )}
-                    <span>更换看板图</span>
-                  </button>
-                  {galleryBannerUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setGalleryBannerUrl("")}
-                      className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-accent"
-                    >
-                      <RotateCcw className="size-3" />
-                      <span>默认</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="aspect-[24/8] w-full overflow-hidden rounded-[12px] border border-subtle bg-[#07070A]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={galleryBannerUrl || "/images/gallery-banner.jpg"}
-                  alt="画廊看板预览"
-                  className="size-full object-cover"
-                />
-              </div>
-              <input
-                type="url"
-                value={galleryBannerUrl}
-                onChange={(e) => setGalleryBannerUrl(e.target.value)}
-                placeholder="或粘贴画廊看板图 URL"
-                className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
-              />
-              <div className="grid gap-2 pt-1">
-                <input
-                  type="text"
-                  value={galleryBannerTitle}
-                  onChange={(e) => setGalleryBannerTitle(e.target.value)}
-                  placeholder="画廊看板主标题"
-                  className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 font-serif text-[13px] focus:border-accent/50 focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={galleryBannerSubtitle}
-                  onChange={(e) => setGalleryBannerSubtitle(e.target.value)}
-                  placeholder="画廊看板副标题"
-                  className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 text-[12.5px] text-muted focus:border-accent/50 focus:outline-none"
-                />
-              </div>
-
-              {/* 各分区独立顶部标题与横幅看板（全部 / 随笔 / 闪念 / 影像 / 书影音 / 音乐 / 书架） */}
-              <div className="mt-4 space-y-3 rounded-[14px] border border-subtle bg-canvas/55 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-muted">
-                    各分区顶部标题与专属横幅（留空使用默认文案与图片）
-                  </span>
-                  <input
-                    ref={sectionBannerInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      const targetKey = activeBannerUploadRef.current;
-                      if (f && targetKey) {
-                        void handleUpload(`section_banner:${targetKey}`, f);
-                      }
-                      e.target.value = "";
-                    }}
-                  />
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {(
-                    [
-                      ["all", "LIBRARY"],
-                      ["essay", "ESSAYS"],
-                      ["thought", "FRAGMENTS"],
-                      ["photo", "FRAMES"],
-                      ["media", "MEDIA"],
-                      ["figures", "LUMINAIRES"],
-                      ["politics", "DISCOURSE"],
-                      ["prompts", "VIBE PROMPTS"],
-                      ["tech", "ENGINEERING"],
-                      ["study", "STUDY NOTES"],
-                      ["music", "VINYL"],
-                      ["bookshelf", "EX LIBRIS"],
-                      ["archive", "CHRONICLE"],
-                      ["now", "NOW"],
-                      ["graph", "CONSTELLATION"],
-                      ["annual", "ANNUAL"],
-                    ] as const
-                  ).map(([k, label]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => setActiveBannerTab(k)}
-                      className={cn(
-                        "rounded-full px-2.5 py-1 text-[11px] transition-colors",
-                        activeBannerTab === k
-                          ? "bg-accent text-[#171412]"
-                          : "border border-subtle bg-card text-muted hover:text-ink",
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                {(() => {
-                  const current = sectionBanners[activeBannerTab] ?? {};
-                  const fieldKey: UploadField = `section_banner:${activeBannerTab}`;
-                  return (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11.5px] text-muted">当前编辑分区</span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={uploadingField === fieldKey}
-                            onClick={() => {
-                              activeBannerUploadRef.current = activeBannerTab;
-                              sectionBannerInputRef.current?.click();
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full border border-subtle bg-card px-2.5 py-1 text-[11px] text-ink hover:border-accent/50"
-                          >
-                            {uploadingField === fieldKey ? (
-                              <Loader2 className="size-3 animate-spin" />
-                            ) : (
-                              <Upload className="size-3" strokeWidth={1.6} />
-                            )}
-                            <span>上传横幅图</span>
-                          </button>
-                          {(current.heading ||
-                            current.eyebrow ||
-                            current.image_url ||
-                            current.title ||
-                            current.subtitle) && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSectionBanners((prev) => {
-                                  const next = { ...prev };
-                                  delete next[activeBannerTab];
-                                  return next;
-                                })
-                              }
-                              className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-accent"
-                            >
-                              <RotateCcw className="size-3" />
-                              <span>重置</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* 页面顶部小字眉标 + 大标题 */}
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <input
-                          type="text"
-                          value={current.eyebrow ?? ""}
-                          onChange={(e) =>
-                            setSectionBanners((prev) => ({
-                              ...prev,
-                              [activeBannerTab]: {
-                                ...(prev[activeBannerTab] ?? {}),
-                                eyebrow: e.target.value,
-                              },
-                            }))
-                          }
-                          placeholder="顶部英文眉标小字（如 CURATED ARCHIVE · 00 CARDS）"
-                          className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={current.heading ?? ""}
-                          onChange={(e) =>
-                            setSectionBanners((prev) => ({
-                              ...prev,
-                              [activeBannerTab]: {
-                                ...(prev[activeBannerTab] ?? {}),
-                                heading: e.target.value,
-                              },
-                            }))
-                          }
-                          placeholder="页面顶部大标题（如 Library / 书影音 / 随笔）"
-                          className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 font-serif text-[13px] font-semibold focus:border-accent/50 focus:outline-none"
-                        />
-                      </div>
-
-                      {current.image_url && (
-                        <div className="aspect-[24/8] w-full overflow-hidden rounded-[10px] border border-subtle bg-[#07070A]">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={current.image_url}
-                            alt=""
-                            className="size-full object-cover"
-                          />
-                        </div>
-                      )}
-
-                      <input
-                        type="url"
-                        value={current.image_url ?? ""}
-                        onChange={(e) =>
-                          setSectionBanners((prev) => ({
-                            ...prev,
-                            [activeBannerTab]: {
-                              ...(prev[activeBannerTab] ?? {}),
-                              image_url: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder="粘贴该分区横幅背景图 URL（留空则继承全站底图）"
-                        className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={current.title ?? ""}
-                        onChange={(e) =>
-                          setSectionBanners((prev) => ({
-                            ...prev,
-                            [activeBannerTab]: {
-                              ...(prev[activeBannerTab] ?? {}),
-                              title: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder="该分区横幅主标题（留空使用默认文案）"
-                        className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 font-serif text-[13px] focus:border-accent/50 focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={current.subtitle ?? ""}
-                        onChange={(e) =>
-                          setSectionBanners((prev) => ({
-                            ...prev,
-                            [activeBannerTab]: {
-                              ...(prev[activeBannerTab] ?? {}),
-                              subtitle: e.target.value,
-                            },
-                          }))
-                        }
-                        placeholder="该分区横幅副标题（留空使用默认文案）"
-                        className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 text-[12px] text-muted focus:border-accent/50 focus:outline-none"
-                      />
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-
-            {/* 5. 第 2 屏门厅悬停切换视频（默认背景 + 各分区专属自动循环视频） */}
-            <div className="space-y-3.5 border-t border-subtle pt-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-                  <Film className="size-3.5 text-accent" strokeWidth={1.6} />
-                  第 2 屏门厅花体标语与悬停视频（MP4 / WebM 自动循环）
-                </span>
-              </div>
-
-              {/* 第 1 屏与第 2 屏之间「Daily Luminaire」完全独立的自定义人物管理 */}
-              <div className="space-y-3.5 rounded-[14px] border border-subtle bg-canvas/60 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h4 className="text-[13px] font-semibold text-ink">
-                      Daily Luminaire · 独立全屏每日人物展映（不默认读取画廊名人）
-                    </h4>
-                    <p className="mt-0.5 text-[11px] text-muted">
-                      完全自由上传照片与文案；横图自动全屏铺满，竖屏照片自动启用 3D 立体旋转舞台。每 10 秒轮播，支持触控板左右切换。
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDailyLuminaires((prev) => [
-                        ...prev,
-                        {
-                          id: `lum-${Date.now()}`,
-                          name: "",
-                          photo_url: "",
-                          subtitle: "",
-                          intro: "",
-                          danmaku: [],
-                        },
-                      ])
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-[12px] font-medium text-[#11100E] transition-all hover:brightness-110"
-                  >
-                    <Plus className="size-3.5" strokeWidth={2} />
-                    <span>添加人物</span>
-                  </button>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-[12px] font-medium text-ink">
-                    顶部英文大标题（默认 Daily Luminaire.）
-                  </label>
-                  <input
-                    type="text"
-                    value={dailyFigureHeading}
-                    onChange={(e) => setDailyFigureHeading(e.target.value)}
-                    placeholder="Daily Luminaire."
-                    className="w-full rounded-[10px] border border-subtle bg-card px-3 py-2 text-[14px] focus:border-accent/50 focus:outline-none"
-                  />
-                </div>
-
-                {/* 隐藏文件选择器，供所有每日人物卡片共用 */}
-                <input
-                  ref={luminaireInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    const targetId = activeLuminaireUploadIdRef.current;
-                    if (f && targetId) {
-                      void handleUpload(`luminaire:${targetId}`, f);
-                    }
-                    e.target.value = "";
-                  }}
-                />
-
-                {dailyLuminaires.length === 0 ? (
-                  <div className="rounded-[12px] border border-dashed border-subtle bg-card/50 px-4 py-6 text-center text-[12px] text-muted">
-                    尚未添加任何每日人物。点击右上角「添加人物」自由上传照片、名字、简介与弹幕；未添加时前台不会默认展示画廊名人。
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {dailyLuminaires.map((item, idx) => {
-                      const isUploadingThis = uploadingField === `luminaire:${item.id}`;
-                      return (
-                        <div
-                          key={item.id}
-                          className="rounded-[12px] border border-subtle bg-card/85 p-3.5 shadow-sm"
-                        >
-                          <div className="mb-3 flex items-center justify-between gap-2">
-                            <span className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-accent">
-                              #{String(idx + 1).padStart(2, "0")} · {item.name || "未命名人物"}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                disabled={idx === 0}
-                                onClick={() =>
-                                  setDailyLuminaires((prev) => {
-                                    const next = [...prev];
-                                    [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
-                                    return next;
-                                  })
-                                }
-                                title="上移"
-                                className="grid size-7 place-items-center rounded-full border border-subtle text-muted hover:text-ink disabled:opacity-30"
-                              >
-                                <ArrowUp className="size-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={idx === dailyLuminaires.length - 1}
-                                onClick={() =>
-                                  setDailyLuminaires((prev) => {
-                                    const next = [...prev];
-                                    [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
-                                    return next;
-                                  })
-                                }
-                                title="下移"
-                                className="grid size-7 place-items-center rounded-full border border-subtle text-muted hover:text-ink disabled:opacity-30"
-                              >
-                                <ArrowDown className="size-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDailyLuminaires((prev) =>
-                                    prev.filter((x) => x.id !== item.id),
-                                  )
-                                }
-                                title="删除此人物"
-                                className="grid size-7 place-items-center rounded-full border border-subtle text-muted hover:border-red-400/50 hover:text-red-500"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="grid gap-3 sm:grid-cols-[136px_1fr]">
-                            {/* 照片预览与上传 */}
-                            <div className="space-y-2">
-                              <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[10px] border border-subtle bg-canvas/80">
-                                {item.photo_url ? (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img
-                                    src={item.photo_url}
-                                    alt={item.name || "预览"}
-                                    className="size-full object-cover"
-                                  />
-                                ) : (
-                                  <div className="grid size-full place-items-center px-2 text-center text-[11px] text-muted">
-                                    横图全屏 / 竖图 3D 立体旋转
-                                  </div>
-                                )}
-                              </div>
-                              <button
-                                type="button"
-                                disabled={isUploadingThis}
-                                onClick={() => {
-                                  activeLuminaireUploadIdRef.current = item.id;
-                                  luminaireInputRef.current?.click();
-                                }}
-                                className="flex w-full items-center justify-center gap-1.5 rounded-[8px] border border-subtle bg-canvas px-2.5 py-1.5 text-[11.5px] font-medium text-ink transition-colors hover:border-accent/50"
-                              >
-                                {isUploadingThis ? (
-                                  <Loader2 className="size-3.5 animate-spin" />
-                                ) : (
-                                  <Upload className="size-3.5" />
-                                )}
-                                <span>{isUploadingThis ? "上传中…" : "上传照片"}</span>
-                              </button>
-                            </div>
-
-                            {/* 文案表单 */}
-                            <div className="space-y-2.5">
-                              <div className="grid gap-2 sm:grid-cols-2">
-                                <input
-                                  type="text"
-                                  value={item.name}
-                                  onChange={(e) =>
-                                    setDailyLuminaires((prev) =>
-                                      prev.map((x) =>
-                                        x.id === item.id ? { ...x, name: e.target.value } : x,
-                                      ),
-                                    )
-                                  }
-                                  placeholder="人物姓名（中文自动行楷 / 英文自动花体）"
-                                  className="w-full rounded-[8px] border border-subtle bg-canvas px-3 py-1.5 text-[13px] focus:border-accent/50 focus:outline-none"
-                                />
-                                <input
-                                  type="text"
-                                  value={item.subtitle ?? ""}
-                                  onChange={(e) =>
-                                    setDailyLuminaires((prev) =>
-                                      prev.map((x) =>
-                                        x.id === item.id
-                                          ? { ...x, subtitle: e.target.value }
-                                          : x,
-                                      ),
-                                    )
-                                  }
-                                  placeholder="身份/年份（可选，如 Actor · 1979）"
-                                  className="w-full rounded-[8px] border border-subtle bg-canvas px-3 py-1.5 text-[13px] focus:border-accent/50 focus:outline-none"
-                                />
-                              </div>
-
-                              <input
-                                type="url"
-                                value={item.photo_url}
-                                onChange={(e) =>
-                                  setDailyLuminaires((prev) =>
-                                    prev.map((x) =>
-                                      x.id === item.id
-                                        ? { ...x, photo_url: e.target.value }
-                                        : x,
-                                    ),
-                                  )
-                                }
-                                placeholder="或直接粘贴照片 URL"
-                                className="w-full rounded-[8px] border border-subtle bg-canvas px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
-                              />
-
-                              <textarea
-                                rows={2}
-                                value={item.intro}
-                                onChange={(e) =>
-                                  setDailyLuminaires((prev) =>
-                                    prev.map((x) =>
-                                      x.id === item.id ? { ...x, intro: e.target.value } : x,
-                                    ),
-                                  )
-                                }
-                                placeholder="底部无边框文字介绍（自动随照片背景调整对比度）"
-                                className="w-full rounded-[8px] border border-subtle bg-canvas px-3 py-1.5 text-[12.5px] leading-relaxed focus:border-accent/50 focus:outline-none"
-                              />
-
-                              <div className="grid gap-2 sm:grid-cols-2">
-                                <textarea
-                                  rows={2}
-                                  value={(item.danmaku ?? []).join("\n")}
-                                  onChange={(e) =>
-                                    setDailyLuminaires((prev) =>
-                                      prev.map((x) =>
-                                        x.id === item.id
-                                          ? { ...x, danmaku: e.target.value.split("\n") }
-                                          : x,
-                                      ),
-                                    )
-                                  }
-                                  placeholder={"自定义上浮弹幕（每行一条，可选）"}
-                                  className="w-full rounded-[8px] border border-subtle bg-canvas px-3 py-1.5 text-[12px] leading-relaxed focus:border-accent/50 focus:outline-none"
-                                />
-                                <div className="space-y-1">
-                                  <select
-                                    value={item.link_slug ?? ""}
-                                    onChange={(e) =>
-                                      setDailyLuminaires((prev) =>
-                                        prev.map((x) =>
-                                          x.id === item.id
-                                            ? { ...x, link_slug: e.target.value || undefined }
-                                            : x,
-                                        ),
-                                      )
-                                    }
-                                    className="w-full rounded-[8px] border border-subtle bg-canvas px-2.5 py-1.5 text-[12px] focus:border-accent/50 focus:outline-none"
-                                  >
-                                    <option value="">不关联站内文章（纯展映）</option>
-                                    {publishedEntries.map((entry) => (
-                                      <option key={entry.id} value={entry.slug}>
-                                        关联文章：{entry.title || entry.slug}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  <p className="text-[10.5px] text-muted">
-                                    若关联了站内文章，点击 Read Story 将直接打开该篇阅读。
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* 第 2 屏上方花体英文标语（可根据视频明暗自动适配字色） */}
-              <div className="space-y-1.5 rounded-[14px] border border-subtle bg-canvas/60 p-3.5">
-                <label className="block text-[12px] font-medium text-ink">
-                  第 2 屏上方花体英文标语（自动随背景视频明暗变色）
-                </label>
-                <input
-                  type="text"
-                  value={portalHeadline}
-                  onChange={(e) => setPortalHeadline(e.target.value)}
-                  placeholder="Embrace your own life"
-                  className="w-full rounded-[10px] border border-subtle bg-card px-3 py-2 text-[14px] focus:border-accent/50 focus:outline-none"
-                />
-              </div>
-
-              {/* 共享隐藏文件选择器，用于各分区视频上传 */}
-              <input
-                ref={sectionVideoInputRef}
-                type="file"
-                accept="video/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  const targetKey = activeSectionUploadRef.current;
-                  if (f && targetKey) {
-                    void handleUpload(`section_video:${targetKey}`, f);
-                  }
-                  e.target.value = "";
-                }}
-              />
-
-              {/* 默认背景视频 */}
-              <div className="space-y-2 rounded-[14px] border border-subtle bg-canvas/60 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-medium text-ink">
-                    默认背景视频（未悬停或分区未单独配置时播放）
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <input
-                      ref={portalVideoInputRef}
-                      type="file"
-                      accept="video/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) void handleUpload("portal_video", f);
-                        e.target.value = "";
-                      }}
-                    />
-                    <button
-                      type="button"
-                      disabled={uploadingField === "portal_video"}
-                      onClick={() => portalVideoInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 rounded-full border border-subtle bg-card px-2.5 py-1 text-[11px] text-ink hover:border-accent/50"
-                    >
-                      {uploadingField === "portal_video" ? (
-                        <Loader2 className="size-3 animate-spin" />
-                      ) : (
-                        <Upload className="size-3" strokeWidth={1.6} />
-                      )}
-                      <span>上传</span>
-                    </button>
-                    {portalVideoUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setPortalVideoUrl("")}
-                        className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-accent"
-                      >
-                        <RotateCcw className="size-3" />
-                        <span>清除</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-                {portalVideoUrl && (
-                  <div className="aspect-video w-full overflow-hidden rounded-[10px] border border-subtle bg-black">
-                    <video
-                      src={portalVideoUrl}
-                      muted
-                      loop
-                      autoPlay
-                      playsInline
-                      className="size-full object-cover"
-                    />
-                  </div>
-                )}
-                <input
-                  type="url"
-                  value={portalVideoUrl}
-                  onChange={(e) => setPortalVideoUrl(e.target.value)}
-                  placeholder="上传或粘贴默认循环视频 URL（留空则展示静态底图）"
-                  className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
-                />
-              </div>
-
-              {/* 各界面悬停专属视频 */}
-              <div className="grid gap-2.5">
-                {(
-                  [
-                    { key: "all", label: "全部" },
-                    { key: "essay", label: "随笔" },
-                    { key: "thought", label: "闪念" },
-                    { key: "photo", label: "影像" },
-                    { key: "media", label: "书影音" },
-                    { key: "music", label: "音乐" },
-                    { key: "bookshelf", label: "书架" },
-                  ] as const
-                ).map(({ key, label }) => {
-                  const val = portalSectionVideos[key] ?? "";
-                  const fieldKey: UploadField = `section_video:${key}`;
-                  return (
-                    <div
-                      key={key}
-                      className="space-y-2 rounded-[14px] border border-subtle bg-canvas/50 p-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[12px] font-medium text-ink">
-                          悬停「{label}」视频
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={uploadingField === fieldKey}
-                            onClick={() => {
-                              activeSectionUploadRef.current = key;
-                              sectionVideoInputRef.current?.click();
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full border border-subtle bg-card px-2.5 py-1 text-[11px] text-ink hover:border-accent/50"
-                          >
-                            {uploadingField === fieldKey ? (
-                              <Loader2 className="size-3 animate-spin" />
-                            ) : (
-                              <Upload className="size-3" strokeWidth={1.6} />
-                            )}
-                            <span>上传</span>
-                          </button>
-                          {val && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPortalSectionVideos((prev) => {
-                                  const next = { ...prev };
-                                  delete next[key];
-                                  return next;
-                                })
-                              }
-                              className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-accent"
-                            >
-                              <RotateCcw className="size-3" />
-                              <span>清除</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      {val && (
-                        <div className="aspect-video w-full overflow-hidden rounded-[10px] border border-subtle bg-black">
-                          <video
-                            src={val}
-                            muted
-                            loop
-                            autoPlay
-                            playsInline
-                            className="size-full object-cover"
-                          />
-                        </div>
-                      )}
-                      <input
-                        type="url"
-                        value={val}
-                        onChange={(e) =>
-                          setPortalSectionVideos((prev) => ({
-                            ...prev,
-                            [key]: e.target.value,
-                          }))
-                        }
-                        placeholder={`悬停「${label}」图标时自动循环播放的视频 URL`}
-                        className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <textarea
+              rows={6}
+              value={socialJson}
+              onChange={(e) => setSocialJson(e.target.value)}
+              spellCheck={false}
+              className="w-full rounded-[14px] border border-subtle bg-canvas p-4 font-mono text-[12.5px] leading-6 text-ink focus:border-accent/50 focus:outline-none"
+            />
           </section>
 
           {/* Start Here 精选配置 */}
           <section className="space-y-4 rounded-[22px] border border-subtle bg-card p-6 shadow-card">
             <div className="flex items-baseline justify-between">
-              <h2 className="font-serif text-lg font-semibold">Start Here 置顶导览卡</h2>
+              <h2 className="font-serif text-lg font-semibold">Start Here 导览推荐</h2>
               <span className="font-mono text-[11px] text-accent">
                 已选 {featuredSlugs.length} / 3 篇
               </span>
@@ -1413,7 +548,7 @@ export function ProfileSettingsForm({
                   暂无已发布文章。先在写作台发布内容后，即可在此勾选推荐。
                 </p>
               ) : (
-                <ul className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
+                <ul className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
                   {publishedEntries.map((item) => {
                     const order = featuredSlugs.indexOf(item.slug);
                     const selected = order !== -1;
@@ -1466,7 +601,7 @@ export function ProfileSettingsForm({
                 rows={3}
                 value={nowText}
                 onChange={(e) => setNowText(e.target.value)}
-                placeholder={"长期写作 | 持续打磨 Marsflier 数字花园\n深度阅读 | 每天安静读完一章好书"}
+                placeholder={"长期写作 | 持续打磨 Marsflier 数字报刊\n深度阅读 | 每天安静读完一章好书"}
                 className="w-full resize-none rounded-[12px] border border-subtle bg-canvas px-3.5 py-2 text-[12.5px] leading-relaxed focus:border-accent/50 focus:outline-none"
               />
             </div>
@@ -1497,6 +632,768 @@ export function ProfileSettingsForm({
               />
             </div>
           </section>
+        </div>
+
+        {/* 右栏：头版「每日人物」专栏 + 各版面眉标与大标题 + 旧版素材归档 */}
+        <div className="space-y-6 lg:col-span-6">
+          {/* 1. 头版右栏「Portrait in Focus · 每日人物」专栏（独立顶层配置卡） */}
+          <section className="space-y-4 rounded-[22px] border border-accent/30 bg-card p-6 shadow-card">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-accent">
+                  PAGE A1 RIGHT COLUMN · PORTRAIT IN FOCUS
+                </p>
+                <h2 className="mt-1 font-serif text-lg font-semibold text-ink">
+                  头版「每日人物」专栏
+                </h2>
+                <p className="mt-1 text-[12px] leading-relaxed text-muted">
+                  展示在头版右侧纪念/人物专栏。照片完整保持原始比例（不裁剪、不加黑边），姓名自动渲染行楷/花体，多位人物支持点击切换。
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setDailyLuminaires((prev) => [
+                    ...prev,
+                    {
+                      id: `lum-${Date.now()}`,
+                      name: "",
+                      photo_url: "",
+                      subtitle: "",
+                      intro: "",
+                      danmaku: [],
+                    },
+                  ])
+                }
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-[12px] font-medium text-[#11100E] transition-all hover:brightness-110"
+              >
+                <Plus className="size-3.5" strokeWidth={2} />
+                <span>添加人物</span>
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block font-mono text-[10.5px] uppercase tracking-[0.18em] text-muted">
+                专栏眉标（显示在头版右栏顶部，如 Portrait in Focus）
+              </label>
+              <input
+                type="text"
+                value={dailyFigureHeading}
+                onChange={(e) => setDailyFigureHeading(e.target.value)}
+                placeholder="Portrait in Focus"
+                className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-2 text-[14px] focus:border-accent/50 focus:outline-none"
+              />
+            </div>
+
+            {/* 隐藏文件选择器，供所有每日人物卡片共用 */}
+            <input
+              ref={luminaireInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                const targetId = activeLuminaireUploadIdRef.current;
+                if (f && targetId) {
+                  void handleUpload(`luminaire:${targetId}`, f);
+                }
+                e.target.value = "";
+              }}
+            />
+
+            {dailyLuminaires.length === 0 ? (
+              <div className="rounded-[12px] border border-dashed border-subtle bg-canvas/50 px-4 py-6 text-center text-[12px] text-muted">
+                尚未添加任何头版人物。点击右上角「添加人物」上传原比例照片、姓名与简介；未添加时头版右栏将自动用精选文章补齐。
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {dailyLuminaires.map((item, idx) => {
+                  const isUploadingThis = uploadingField === `luminaire:${item.id}`;
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-[14px] border border-subtle bg-canvas/70 p-3.5 shadow-sm"
+                    >
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-accent">
+                          #{String(idx + 1).padStart(2, "0")} · {item.name || "未命名人物"}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() =>
+                              setDailyLuminaires((prev) => {
+                                const next = [...prev];
+                                [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                return next;
+                              })
+                            }
+                            title="上移"
+                            className="grid size-7 place-items-center rounded-full border border-subtle text-muted hover:text-ink disabled:opacity-30"
+                          >
+                            <ArrowUp className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === dailyLuminaires.length - 1}
+                            onClick={() =>
+                              setDailyLuminaires((prev) => {
+                                const next = [...prev];
+                                [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                                return next;
+                              })
+                            }
+                            title="下移"
+                            className="grid size-7 place-items-center rounded-full border border-subtle text-muted hover:text-ink disabled:opacity-30"
+                          >
+                            <ArrowDown className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDailyLuminaires((prev) =>
+                                prev.filter((x) => x.id !== item.id),
+                              )
+                            }
+                            title="删除此人物"
+                            className="grid size-7 place-items-center rounded-full border border-subtle text-muted hover:border-red-400/50 hover:text-red-500"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-[130px_1fr]">
+                        {/* 照片预览与上传（完整原比例展示） */}
+                        <div className="space-y-2">
+                          <div className="relative overflow-hidden rounded-[10px] border border-subtle bg-card/80">
+                            {item.photo_url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={item.photo_url}
+                                alt={item.name || "预览"}
+                                className="block h-auto w-full"
+                              />
+                            ) : (
+                              <div className="grid aspect-[3/4] place-items-center px-2 text-center text-[11px] text-muted">
+                                原比例完整展示（不裁剪）
+                              </div>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isUploadingThis}
+                            onClick={() => {
+                              activeLuminaireUploadIdRef.current = item.id;
+                              luminaireInputRef.current?.click();
+                            }}
+                            className="flex w-full items-center justify-center gap-1.5 rounded-[8px] border border-subtle bg-card px-2.5 py-1.5 text-[11.5px] font-medium text-ink transition-colors hover:border-accent/50"
+                          >
+                            {isUploadingThis ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <Upload className="size-3.5" />
+                            )}
+                            <span>{isUploadingThis ? "上传中…" : "上传照片"}</span>
+                          </button>
+                        </div>
+
+                        {/* 文案表单 */}
+                        <div className="space-y-2.5">
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            <input
+                              type="text"
+                              value={item.name}
+                              onChange={(e) =>
+                                setDailyLuminaires((prev) =>
+                                  prev.map((x) =>
+                                    x.id === item.id ? { ...x, name: e.target.value } : x,
+                                  ),
+                                )
+                              }
+                              placeholder="人物姓名（中文行楷 / 英文花体）"
+                              className="w-full rounded-[8px] border border-subtle bg-card px-3 py-1.5 text-[13px] focus:border-accent/50 focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={item.subtitle ?? ""}
+                              onChange={(e) =>
+                                setDailyLuminaires((prev) =>
+                                  prev.map((x) =>
+                                    x.id === item.id
+                                      ? { ...x, subtitle: e.target.value }
+                                      : x,
+                                  ),
+                                )
+                              }
+                              placeholder="身份 / 年份（如 华人厨师 / 1930–2026）"
+                              className="w-full rounded-[8px] border border-subtle bg-card px-3 py-1.5 text-[13px] focus:border-accent/50 focus:outline-none"
+                            />
+                          </div>
+
+                          <input
+                            type="url"
+                            value={item.photo_url}
+                            onChange={(e) =>
+                              setDailyLuminaires((prev) =>
+                                prev.map((x) =>
+                                  x.id === item.id
+                                    ? { ...x, photo_url: e.target.value }
+                                    : x,
+                                ),
+                              )
+                            }
+                            placeholder="或直接粘贴照片 URL"
+                            className="w-full rounded-[8px] border border-subtle bg-card px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
+                          />
+
+                          <textarea
+                            rows={3}
+                            value={item.intro}
+                            onChange={(e) =>
+                              setDailyLuminaires((prev) =>
+                                prev.map((x) =>
+                                  x.id === item.id ? { ...x, intro: e.target.value } : x,
+                                ),
+                              )
+                            }
+                            placeholder="人物简介 / 纪念文字（印在照片下方，支持多句正文）"
+                            className="w-full rounded-[8px] border border-subtle bg-card px-3 py-1.5 text-[12.5px] leading-relaxed focus:border-accent/50 focus:outline-none"
+                          />
+
+                          <div className="space-y-1">
+                            <select
+                              value={item.link_slug ?? ""}
+                              onChange={(e) =>
+                                setDailyLuminaires((prev) =>
+                                  prev.map((x) =>
+                                    x.id === item.id
+                                      ? { ...x, link_slug: e.target.value || undefined }
+                                      : x,
+                                  ),
+                                )
+                              }
+                              className="w-full rounded-[8px] border border-subtle bg-card px-2.5 py-1.5 text-[12px] focus:border-accent/50 focus:outline-none"
+                            >
+                              <option value="">不关联站内文章（纯头版人物专栏）</option>
+                              {publishedEntries.map((entry) => (
+                                <option key={entry.id} value={entry.slug}>
+                                  关联文章：{entry.title || entry.slug}
+                                </option>
+                              ))}
+                            </select>
+                            <p className="text-[10.5px] text-muted">
+                              关联后，点击头版人物照片或标题可直接进入对应文章阅读。
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* 2. 各版面眉标与大标题（Section Banners） */}
+          <section className="space-y-4 rounded-[22px] border border-subtle bg-card p-6 shadow-card">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h2 className="font-serif text-lg font-semibold">各版面眉标与大标题</h2>
+                <p className="mt-0.5 text-[12px] text-muted">
+                  自定义切换到不同栏目（随笔 / 闪念 / 胶片 / 藏书 / 黑胶等）时顶部显示的版面眉标与标题。
+                </p>
+              </div>
+              <input
+                ref={sectionBannerInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  const targetKey = activeBannerUploadRef.current;
+                  if (f && targetKey) {
+                    void handleUpload(`section_banner:${targetKey}`, f);
+                  }
+                  e.target.value = "";
+                }}
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ["all", "LIBRARY"],
+                  ["essay", "ESSAYS"],
+                  ["thought", "FRAGMENTS"],
+                  ["photo", "FRAMES"],
+                  ["media", "MEDIA"],
+                  ["figures", "LUMINAIRES"],
+                  ["politics", "DISCOURSE"],
+                  ["prompts", "VIBE PROMPTS"],
+                  ["tech", "ENGINEERING"],
+                  ["study", "STUDY NOTES"],
+                  ["music", "VINYL"],
+                  ["bookshelf", "EX LIBRIS"],
+                  ["archive", "CHRONICLE"],
+                  ["now", "NOW"],
+                  ["graph", "CONSTELLATION"],
+                  ["annual", "ANNUAL"],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setActiveBannerTab(k)}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-[11px] transition-colors",
+                    activeBannerTab === k
+                      ? "bg-accent text-[#171412]"
+                      : "border border-subtle bg-canvas text-muted hover:text-ink",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {(() => {
+              const current = sectionBanners[activeBannerTab] ?? {};
+              const fieldKey: UploadField = `section_banner:${activeBannerTab}`;
+              return (
+                <div className="space-y-2.5 rounded-[14px] border border-subtle bg-canvas/55 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
+                      当前编辑版面：{activeBannerTab}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={uploadingField === fieldKey}
+                        onClick={() => {
+                          activeBannerUploadRef.current = activeBannerTab;
+                          sectionBannerInputRef.current?.click();
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-subtle bg-card px-2.5 py-1 text-[11px] text-ink hover:border-accent/50"
+                      >
+                        {uploadingField === fieldKey ? (
+                          <Loader2 className="size-3 animate-spin" />
+                        ) : (
+                          <Upload className="size-3" strokeWidth={1.6} />
+                        )}
+                        <span>上传横幅图</span>
+                      </button>
+                      {(current.heading ||
+                        current.eyebrow ||
+                        current.image_url ||
+                        current.title ||
+                        current.subtitle) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSectionBanners((prev) => {
+                              const next = { ...prev };
+                              delete next[activeBannerTab];
+                              return next;
+                            })
+                          }
+                          className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-accent"
+                        >
+                          <RotateCcw className="size-3" />
+                          <span>重置</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      value={current.eyebrow ?? ""}
+                      onChange={(e) =>
+                        setSectionBanners((prev) => ({
+                          ...prev,
+                          [activeBannerTab]: {
+                            ...(prev[activeBannerTab] ?? {}),
+                            eyebrow: e.target.value,
+                          },
+                        }))
+                      }
+                      placeholder="版面英文眉标（如 SECTION B · ESSAYS）"
+                      className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={current.heading ?? ""}
+                      onChange={(e) =>
+                        setSectionBanners((prev) => ({
+                          ...prev,
+                          [activeBannerTab]: {
+                            ...(prev[activeBannerTab] ?? {}),
+                            heading: e.target.value,
+                          },
+                        }))
+                      }
+                      placeholder="版面大标题（如 随笔 / 闪念 / 藏书）"
+                      className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 font-serif text-[13px] font-semibold focus:border-accent/50 focus:outline-none"
+                    />
+                  </div>
+
+                  {current.image_url && (
+                    <div className="aspect-[24/8] w-full overflow-hidden rounded-[10px] border border-subtle bg-[#07070A]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={current.image_url}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    </div>
+                  )}
+
+                  <input
+                    type="url"
+                    value={current.image_url ?? ""}
+                    onChange={(e) =>
+                      setSectionBanners((prev) => ({
+                        ...prev,
+                        [activeBannerTab]: {
+                          ...(prev[activeBannerTab] ?? {}),
+                          image_url: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder="可选：版面横幅图 URL（留空即使用纯排印报刊眉标）"
+                    className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={current.title ?? ""}
+                    onChange={(e) =>
+                      setSectionBanners((prev) => ({
+                        ...prev,
+                        [activeBannerTab]: {
+                          ...(prev[activeBannerTab] ?? {}),
+                          title: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder="版面副刊导语标题（留空使用默认文案）"
+                    className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 font-serif text-[13px] focus:border-accent/50 focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={current.subtitle ?? ""}
+                    onChange={(e) =>
+                      setSectionBanners((prev) => ({
+                        ...prev,
+                        [activeBannerTab]: {
+                          ...(prev[activeBannerTab] ?? {}),
+                          subtitle: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder="版面副刊简介（留空使用默认文案）"
+                    className="w-full rounded-[10px] border border-subtle bg-card px-3 py-1.5 text-[12px] text-muted focus:border-accent/50 focus:outline-none"
+                  />
+                </div>
+              );
+            })()}
+          </section>
+
+          {/* 3. 旧版背景与悬停视频归档（默认折叠，保留数据库字段不丢失） */}
+          <details className="group rounded-[22px] border border-subtle bg-card/70 shadow-card">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-6 py-4">
+              <div>
+                <h2 className="font-serif text-[15px] font-semibold text-muted group-open:text-ink">
+                  旧版背景图与悬停视频归档
+                </h2>
+                <p className="mt-0.5 text-[11.5px] text-muted">
+                  当前已切换为纯报刊头版与通栏排版，以下旧版全屏底图、3:4 扉页肖像和门厅视频暂未展示，但数据完整保留。
+                </p>
+              </div>
+              <ChevronDown className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+            </summary>
+
+            <div className="space-y-5 border-t border-subtle px-6 py-5">
+              {/* 3:4 主视觉肖像 */}
+              <div className="flex items-start gap-4">
+                <div className="aspect-[3/4] w-16 shrink-0 overflow-hidden rounded-[10px] border border-subtle bg-canvas">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={portraitUrl || "/images/hero-portrait.jpg"}
+                    alt="肖像预览"
+                    className="size-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={portraitInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void handleUpload("portrait", f);
+                        e.target.value = "";
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingField === "portrait"}
+                      onClick={() => portraitInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-canvas px-3 py-1 text-[11.5px] text-ink hover:border-accent/50"
+                    >
+                      {uploadingField === "portrait" ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : (
+                        <Upload className="size-3" strokeWidth={1.6} />
+                      )}
+                      <span>上传 3:4 扉页肖像</span>
+                    </button>
+                    {portraitUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPortraitUrl("")}
+                        className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-accent"
+                      >
+                        <RotateCcw className="size-3" />
+                        <span>默认</span>
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="url"
+                    value={portraitUrl}
+                    onChange={(e) => setPortraitUrl(e.target.value)}
+                    placeholder="或粘贴 3:4 肖像 URL"
+                    className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* 旧版全幅暗夜底图 */}
+              <div className="space-y-2 border-t border-subtle pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">
+                    旧版全幅背景底图（16:9）
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={heroBackdropInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void handleUpload("hero_backdrop", f);
+                        e.target.value = "";
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingField === "hero_backdrop"}
+                      onClick={() => heroBackdropInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 rounded-full border border-subtle bg-canvas px-2.5 py-1 text-[11px] text-ink hover:border-accent/50"
+                    >
+                      {uploadingField === "hero_backdrop" ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : (
+                        <Upload className="size-3" strokeWidth={1.6} />
+                      )}
+                      <span>更换</span>
+                    </button>
+                    {heroBackdropUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setHeroBackdropUrl("")}
+                        className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-accent"
+                      >
+                        <RotateCcw className="size-3" />
+                        <span>默认</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <input
+                  type="url"
+                  value={heroBackdropUrl}
+                  onChange={(e) => setHeroBackdropUrl(e.target.value)}
+                  placeholder="首页背景底图 URL"
+                  className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
+                />
+              </div>
+
+              {/* 旧版画廊看板图与标题 */}
+              <div className="space-y-2 border-t border-subtle pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">
+                    旧版画廊看板图与标语
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={galleryBannerInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void handleUpload("gallery_banner", f);
+                        e.target.value = "";
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingField === "gallery_banner"}
+                      onClick={() => galleryBannerInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 rounded-full border border-subtle bg-canvas px-2.5 py-1 text-[11px] text-ink hover:border-accent/50"
+                    >
+                      {uploadingField === "gallery_banner" ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : (
+                        <Upload className="size-3" strokeWidth={1.6} />
+                      )}
+                      <span>更换</span>
+                    </button>
+                    {galleryBannerUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setGalleryBannerUrl("")}
+                        className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-accent"
+                      >
+                        <RotateCcw className="size-3" />
+                        <span>默认</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <input
+                  type="url"
+                  value={galleryBannerUrl}
+                  onChange={(e) => setGalleryBannerUrl(e.target.value)}
+                  placeholder="画廊看板图 URL"
+                  className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={galleryBannerTitle}
+                  onChange={(e) => setGalleryBannerTitle(e.target.value)}
+                  placeholder="画廊看板主标题"
+                  className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 font-serif text-[13px] focus:border-accent/50 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={galleryBannerSubtitle}
+                  onChange={(e) => setGalleryBannerSubtitle(e.target.value)}
+                  placeholder="画廊看板副标题"
+                  className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 text-[12px] text-muted focus:border-accent/50 focus:outline-none"
+                />
+              </div>
+
+              {/* 旧版门厅标语与悬停视频 */}
+              <div className="space-y-3 border-t border-subtle pt-4">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">
+                  <Film className="size-3.5 text-accent" strokeWidth={1.6} />
+                  旧版门厅标语与悬停视频
+                </span>
+                <input
+                  type="text"
+                  value={portalHeadline}
+                  onChange={(e) => setPortalHeadline(e.target.value)}
+                  placeholder="Embrace your own life"
+                  className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 text-[13px] focus:border-accent/50 focus:outline-none"
+                />
+                <input
+                  ref={portalVideoInputRef}
+                  type="file"
+                  accept="video/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleUpload("portal_video", f);
+                    e.target.value = "";
+                  }}
+                />
+                <input
+                  ref={sectionVideoInputRef}
+                  type="file"
+                  accept="video/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    const targetKey = activeSectionUploadRef.current;
+                    if (f && targetKey) {
+                      void handleUpload(`section_video:${targetKey}`, f);
+                    }
+                    e.target.value = "";
+                  }}
+                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="url"
+                    value={portalVideoUrl}
+                    onChange={(e) => setPortalVideoUrl(e.target.value)}
+                    placeholder="默认循环视频 URL"
+                    className="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-1.5 font-mono text-[11.5px] focus:border-accent/50 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingField === "portal_video"}
+                    onClick={() => portalVideoInputRef.current?.click()}
+                    className="shrink-0 rounded-full border border-subtle bg-canvas px-3 py-1.5 text-[11px] text-ink hover:border-accent/50"
+                  >
+                    上传
+                  </button>
+                </div>
+
+                <div className="grid gap-2">
+                  {(
+                    [
+                      { key: "all", label: "全部" },
+                      { key: "essay", label: "随笔" },
+                      { key: "thought", label: "闪念" },
+                      { key: "photo", label: "影像" },
+                      { key: "media", label: "书影音" },
+                      { key: "music", label: "音乐" },
+                      { key: "bookshelf", label: "书架" },
+                    ] as const
+                  ).map(({ key, label }) => {
+                    const val = portalSectionVideos[key] ?? "";
+                    const fieldKey: UploadField = `section_video:${key}`;
+                    return (
+                      <div key={key} className="flex items-center gap-2">
+                        <span className="w-14 shrink-0 text-[11.5px] text-muted">{label}</span>
+                        <input
+                          type="url"
+                          value={val}
+                          onChange={(e) =>
+                            setPortalSectionVideos((prev) => ({
+                              ...prev,
+                              [key]: e.target.value,
+                            }))
+                          }
+                          placeholder={`悬停「${label}」视频 URL`}
+                          className="w-full rounded-[8px] border border-subtle bg-canvas px-2.5 py-1 font-mono text-[11px] focus:border-accent/50 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={uploadingField === fieldKey}
+                          onClick={() => {
+                            activeSectionUploadRef.current = key;
+                            sectionVideoInputRef.current?.click();
+                          }}
+                          className="shrink-0 rounded-full border border-subtle bg-canvas px-2.5 py-1 text-[11px] text-ink hover:border-accent/50"
+                        >
+                          上传
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
       </div>
 

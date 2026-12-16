@@ -76,7 +76,7 @@ function formatBroadsheetDate(): string {
 }
 
 /** 从 Markdown 正文或摘要中提取多段干净的报刊印刷正文（保留自然分段，优先长正文） */
-function extractPrintParagraphs(entry: Entry, maxLen = 1150): string[] {
+function extractPrintParagraphs(entry: Entry, maxLen = 780): string[] {
   const contentClean = (entry.content?.trim() || "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
@@ -97,7 +97,7 @@ function extractPrintParagraphs(entry: Entry, maxLen = 1150): string[] {
     .filter(Boolean);
 }
 
-function extractPrintText(entry: Entry, maxLen = 280): string {
+function extractPrintText(entry: Entry, maxLen = 220): string {
   return extractPrintParagraphs(entry, maxLen).join(" ");
 }
 
@@ -139,7 +139,7 @@ export function BroadsheetFrontPage({
     [entries],
   );
 
-  // 中栏下方次头条（2 篇双栏并排：优先挑选有实质长正文的文章，绝不让单句短闪念撑出空洞）
+  // 中栏下方次头条（2 篇双栏并排：优先挑选有实质长正文的文章，两边高度一致不留黑洞）
   const secondaryEntries = useMemo(() => {
     const candidates = entries.filter((e) => e.id !== leadEntry?.id);
     const rich = candidates.filter((e) => e.type === "essay" && hasSubstantialBody(e));
@@ -147,15 +147,15 @@ export function BroadsheetFrontPage({
     return [...rich, ...fallback, ...candidates].slice(0, 2);
   }, [entries, leadEntry]);
 
-  // 左栏简讯与闪念电报（密集堆叠 7 条，绝不在栏中留白）
+  // 左栏简讯与闪念电报（精准配比 6 条，与中栏、右栏自然齐平）
   const leftBriefs = useMemo(() => {
     const used = new Set([leadEntry?.id, ...secondaryEntries.map((e) => e.id)]);
     const thoughts = entries.filter((e) => !used.has(e.id) && e.type === "thought");
     const others = entries.filter((e) => !used.has(e.id) && e.type !== "thought");
-    return [...thoughts, ...others].slice(0, 7);
+    return [...thoughts, ...others].slice(0, 6);
   }, [entries, leadEntry, secondaryEntries]);
 
-  // 右栏「每日人物」下方补白专栏（堆叠 3 篇实质文章/记录，彻底填满右下角空白）
+  // 右栏「每日人物」下方补白专栏（精准配比 2 篇实质文章，彻底顶满右栏底部）
   const rightExtraEntries = useMemo(() => {
     const used = new Set([
       leadEntry?.id,
@@ -165,13 +165,12 @@ export function BroadsheetFrontPage({
     const pool = entries.filter((e) => !used.has(e.id));
     const essays = pool.filter((e) => e.type === "essay");
     const rest = pool.filter((e) => e.type !== "essay");
-    const picked = [...essays, ...rest].slice(0, 3);
-    // 如果总文章数较少，从全部条目里补充（排除头条）以保证右栏不空
+    const picked = [...essays, ...rest].slice(0, 2);
     if (picked.length < 2) {
       const backup = entries.filter(
         (e) => e.id !== leadEntry?.id && !picked.some((p) => p.id === e.id) && hasSubstantialBody(e),
       );
-      return [...picked, ...backup].slice(0, 3);
+      return [...picked, ...backup].slice(0, 2);
     }
     return picked;
   }, [entries, leadEntry, secondaryEntries, leftBriefs]);
@@ -213,7 +212,7 @@ export function BroadsheetFrontPage({
   };
 
   const leadParagraphs = useMemo(
-    () => (leadEntry ? extractPrintParagraphs(leadEntry, 1150) : []),
+    () => (leadEntry ? extractPrintParagraphs(leadEntry, 780) : []),
     [leadEntry],
   );
 
@@ -328,12 +327,12 @@ export function BroadsheetFrontPage({
         </nav>
       </header>
 
-      {/* 4. 高密度三栏复古报刊头版：取消 justify-between 防止人为撕开大块空白，三栏全部以文字顶满 */}
-      <div className="mx-auto grid w-full grid-cols-1 gap-5 px-3 py-4 sm:px-5 sm:py-4 md:px-7 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]">
-        {/* 左栏（3 列）：密集简讯 / 闪念电报栏 + 编者按 + 订阅 */}
+      {/* 4. 三栏等高配比的高密度复古报刊头版：三栏字数与行数严格平衡，消除任何一栏底部空洞 */}
+      <div className="mx-auto grid w-full grid-cols-1 gap-5 px-3 py-4 sm:px-5 md:px-7 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]">
+        {/* 左栏（3 列）：6 条紧凑简讯 + 编者按 + 订阅 */}
         <aside
           aria-label="头版简讯与编者按"
-          className="order-2 flex flex-col gap-3.5 lg:order-1 lg:col-span-3 lg:pr-4"
+          className="order-2 flex flex-col gap-3 lg:order-1 lg:col-span-3 lg:pr-4"
         >
           <div>
             <div className="flex items-center justify-between border-b-2 border-[var(--ink-headline)]/75 pb-1 font-mono text-[9px] uppercase tracking-[0.22em]">
@@ -344,7 +343,7 @@ export function BroadsheetFrontPage({
             {leftBriefs.length > 0 ? (
               <div className="divide-y divide-[var(--ink-rule)]">
                 {leftBriefs.map((item) => {
-                  const snippet = extractPrintText(item, 195);
+                  const snippet = extractPrintText(item, 150);
                   const showBody = Boolean(snippet && snippet.trim() !== item.title.trim());
                   return (
                     <article
@@ -370,11 +369,11 @@ export function BroadsheetFrontPage({
                         </span>
                         <span className="text-[var(--ink-meta)]">{formatDate(item.created_at)}</span>
                       </div>
-                      <h3 className="mt-0.5 font-serif text-[13.5px] font-bold leading-[1.3] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
+                      <h3 className="mt-0.5 line-clamp-2 font-serif text-[13px] font-bold leading-[1.3] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
                         {item.title}
                       </h3>
                       {showBody && (
-                        <p className="mt-1 line-clamp-4 text-justify font-serif text-[11.5px] leading-[1.58] text-[var(--ink-body)]">
+                        <p className="mt-1 line-clamp-3 text-justify font-serif text-[11.5px] leading-[1.56] text-[var(--ink-body)]">
                           {snippet}
                         </p>
                       )}
@@ -389,12 +388,12 @@ export function BroadsheetFrontPage({
             )}
           </div>
 
-          {/* 报刊编者按 + 订阅与快捷入口（紧接简讯之后，绝不留出中间空白带） */}
+          {/* 报刊编者按 + 订阅与快捷入口 */}
           <div className="border-t-2 border-[var(--ink-headline)]/75 pt-2.5">
             <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-kicker)]">
               COLOPHON · 编者按
             </p>
-            <p className="mt-1.5 text-justify font-serif text-[11.5px] leading-[1.64] text-[var(--ink-body)]">
+            <p className="mt-1.5 text-justify font-serif text-[11.5px] leading-[1.62] text-[var(--ink-body)]">
               {profile.bio.join(" ")}
             </p>
 
@@ -427,8 +426,8 @@ export function BroadsheetFrontPage({
           </div>
         </aside>
 
-        {/* 中栏（5 列）：头版主头条（大幅原图自然比例配图浮于 The Fold 精细字号正文旁）+ 双栏次头条 */}
-        <div className="order-1 flex flex-col gap-4 lg:order-2 lg:col-span-5 lg:px-5">
+        {/* 中栏（5 列）：头版主头条（大幅原图自然比例配图浮于精致紧凑正文旁）+ 双栏次头条 */}
+        <div className="order-1 flex flex-col gap-3.5 lg:order-2 lg:col-span-5 lg:px-5">
           {leadEntry ? (
             <article className="border-b border-[var(--ink-rule)] pb-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-1 font-mono text-[9px] uppercase tracking-[0.2em]">
@@ -457,14 +456,14 @@ export function BroadsheetFrontPage({
                 }}
                 className="group cursor-pointer"
               >
-                <h2 className="mt-2 font-serif text-[clamp(1.85rem,3.1vw,2.65rem)] font-bold leading-[1.12] tracking-[-0.015em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)] [text-wrap:balance]">
+                <h2 className="mt-2 font-serif text-[clamp(1.8rem,3vw,2.55rem)] font-bold leading-[1.12] tracking-[-0.015em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)] [text-wrap:balance]">
                   {leadEntry.title}
                 </h2>
 
                 {/* 大图自然比例浮排 + 精致紧凑正文弯折环绕 */}
                 <div className="mt-3 flow-root">
                   {leadEntry.cover_url && (
-                    <figure className="mb-2.5 overflow-hidden border border-[var(--ink-rule)] sm:float-left sm:mb-2 sm:mr-4 sm:w-[55%]">
+                    <figure className="mb-2.5 overflow-hidden border border-[var(--ink-rule)] sm:float-left sm:mb-2 sm:mr-4 sm:w-[56%]">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={leadEntry.cover_url}
@@ -475,13 +474,13 @@ export function BroadsheetFrontPage({
                   )}
 
                   {leadParagraphs.length > 0 && (
-                    <div className="space-y-1.5 text-justify font-serif text-[12px] leading-[1.68] text-[var(--ink-body)]">
+                    <div className="space-y-1.5 text-justify font-serif text-[12px] leading-[1.66] text-[var(--ink-body)]">
                       {leadParagraphs.map((para, i) => (
                         <p
                           key={i}
                           className={cn(
                             i === 0 &&
-                              "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.2rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
+                              "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
                           )}
                         >
                           {para}
@@ -508,11 +507,11 @@ export function BroadsheetFrontPage({
             </div>
           )}
 
-          {/* 次头条双栏密集正文区（精选有长正文的作品，绝无标题下空洞） */}
+          {/* 次头条双栏密集正文区（双栏等量正文，绝不留空） */}
           {secondaryEntries.length > 0 && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-[var(--ink-rule)]">
               {secondaryEntries.map((item, idx) => {
-                const body = extractPrintText(item, 380);
+                const body = extractPrintText(item, 280);
                 const showBody = Boolean(body && body.trim() !== item.title.trim());
                 return (
                   <article
@@ -540,11 +539,11 @@ export function BroadsheetFrontPage({
                       </span>
                       <span className="text-[var(--ink-meta)]">{formatDate(item.created_at)}</span>
                     </div>
-                    <h3 className="mt-1 font-serif text-[16px] font-bold leading-[1.24] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
+                    <h3 className="mt-1 line-clamp-2 font-serif text-[15.5px] font-bold leading-[1.24] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
                       {item.title}
                     </h3>
                     {showBody && (
-                      <p className="mt-1.5 text-justify font-serif text-[11.5px] leading-[1.64] text-[var(--ink-body)]">
+                      <p className="mt-1.5 line-clamp-6 text-justify font-serif text-[11.5px] leading-[1.62] text-[var(--ink-body)]">
                         {body}
                       </p>
                     )}
@@ -555,7 +554,7 @@ export function BroadsheetFrontPage({
           )}
         </div>
 
-        {/* 右栏（4 列）：原图真实比例大图「每日人物」专栏 + 多条实质长文补白（彻底顶满右下角） */}
+        {/* 右栏（4 列）：原图真实比例大图「每日人物」专栏 + 2 篇实质专栏补白 */}
         <aside
           aria-label="每日人物专栏"
           className="order-3 flex flex-col border-t border-[var(--ink-rule)] pt-4 lg:col-span-4 lg:border-t-0 lg:pl-4 lg:pt-0"
@@ -602,7 +601,7 @@ export function BroadsheetFrontPage({
             )}
           </div>
 
-          <div className="mt-2.5 flex flex-col gap-3.5">
+          <div className="mt-2.5 flex flex-col gap-3">
             {currentLuminaire ? (
               <AnimatePresence mode="wait">
                 <motion.article
@@ -613,7 +612,6 @@ export function BroadsheetFrontPage({
                   transition={{ duration: 0.35, ease: EASE }}
                   className="group flex flex-col"
                 >
-                  {/* 按原图真实比例铺满整栏宽度，不缩小不压扁不补黑边 */}
                   <div
                     role={linkedLuminaireEntry ? "button" : undefined}
                     tabIndex={linkedLuminaireEntry ? 0 : undefined}
@@ -649,8 +647,8 @@ export function BroadsheetFrontPage({
                         className={cn(
                           "leading-none text-[var(--ink-headline)]",
                           hasChineseChars(currentLuminaire.name)
-                            ? "font-xingkai text-[clamp(1.9rem,3vw,2.5rem)] font-bold tracking-[0.04em]"
-                            : "font-serif text-[clamp(1.7rem,2.6vw,2.2rem)] font-bold tracking-[-0.01em]",
+                            ? "font-xingkai text-[clamp(1.85rem,2.9vw,2.4rem)] font-bold tracking-[0.04em]"
+                            : "font-serif text-[clamp(1.65rem,2.5vw,2.15rem)] font-bold tracking-[-0.01em]",
                         )}
                       >
                         {currentLuminaire.name}
@@ -662,7 +660,7 @@ export function BroadsheetFrontPage({
                       )}
                     </div>
 
-                    <p className="mt-2 text-justify font-serif text-[12px] leading-[1.66] text-[var(--ink-body)]">
+                    <p className="mt-2 text-justify font-serif text-[12px] leading-[1.64] text-[var(--ink-body)]">
                       {currentLuminaire.intro}
                     </p>
 
@@ -682,8 +680,8 @@ export function BroadsheetFrontPage({
                         }}
                         className="mt-2 cursor-pointer border-t border-dashed border-[var(--ink-rule)] pt-2 transition-colors hover:text-[var(--ink-headline)]"
                       >
-                        <p className="text-justify font-serif text-[11.5px] leading-[1.62] text-[var(--ink-meta)]">
-                          {extractPrintText(linkedLuminaireEntry, 360)}
+                        <p className="line-clamp-4 text-justify font-serif text-[11.5px] leading-[1.6] text-[var(--ink-meta)]">
+                          {extractPrintText(linkedLuminaireEntry, 260)}
                         </p>
                       </div>
                     )}
@@ -709,18 +707,18 @@ export function BroadsheetFrontPage({
                       EDITOR&apos;S PORTRAIT
                     </span>
                   </div>
-                  <p className="mt-2 text-justify font-serif text-[12px] leading-[1.66] text-[var(--ink-body)]">
+                  <p className="mt-2 text-justify font-serif text-[12px] leading-[1.64] text-[var(--ink-body)]">
                     在这里留下一位值得铭记的人物肖像与生平注脚。
                   </p>
                 </div>
               </div>
             )}
 
-            {/* 右栏下方增补多篇报刊专栏：彻底顶满右栏底部空白 */}
+            {/* 右栏下方增补报刊专栏：精准补足高度，与左/中两栏齐平 */}
             {rightExtraEntries.length > 0 && (
               <div className="divide-y divide-[var(--ink-rule)] border-t-2 border-[var(--ink-headline)]/75">
                 {rightExtraEntries.map((item) => {
-                  const text = extractPrintText(item, 320);
+                  const text = extractPrintText(item, 240);
                   const showBody = Boolean(text && text.trim() !== item.title.trim());
                   return (
                     <article
@@ -738,7 +736,7 @@ export function BroadsheetFrontPage({
                           onSelectEntry?.(item);
                         }
                       }}
-                      className="group cursor-pointer py-2.5 text-left"
+                      className="group cursor-pointer py-2 text-left"
                     >
                       <div className="flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.16em]">
                         <span className="font-semibold text-[var(--ink-kicker)]">
@@ -748,11 +746,11 @@ export function BroadsheetFrontPage({
                           {formatDate(item.created_at)}
                         </span>
                       </div>
-                      <h4 className="mt-1 font-serif text-[15px] font-bold leading-[1.25] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
+                      <h4 className="mt-0.5 line-clamp-2 font-serif text-[14.5px] font-bold leading-[1.26] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
                         {item.title}
                       </h4>
                       {showBody && (
-                        <p className="mt-1 text-justify font-serif text-[11.5px] leading-[1.6] text-[var(--ink-body)]">
+                        <p className="mt-1 line-clamp-4 text-justify font-serif text-[11.5px] leading-[1.58] text-[var(--ink-body)]">
                           {text}
                         </p>
                       )}

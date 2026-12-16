@@ -534,7 +534,7 @@ export function MarkdownEditor({
     setPhotoShotAt("");
     setLastLocalSavedAt(null);
     router.replace(`/admin/editor?collection=${collection}`);
-    flash("ok", "已保存上一篇，正在新建下一张卡片");
+    flash("ok", "已保存上一篇，正在新建下一篇稿件");
   };
 
   const handleSave = (overrideStatus?: EntryStatus, afterSave?: "next" | "new") => {
@@ -590,7 +590,7 @@ export function MarkdownEditor({
           setEntryId(res.data.id);
           router.replace(`/admin/editor/${res.data.id}`);
         }
-        flash("ok", res.data.status === "published" ? "已发布并同步到前台画廊" : res.data.status === "hidden" ? "已保存，仅自己可见" : "草稿已保存");
+        flash("ok", res.data.status === "published" ? "已发布并同步到前台报刊" : res.data.status === "hidden" ? "已保存，仅自己可见" : "草稿已保存");
       }
     });
   };
@@ -1006,7 +1006,7 @@ export function MarkdownEditor({
             type="button"
             disabled={isSaving}
             onClick={() => handleSave(undefined, "new")}
-            title="保存当前作品并立刻新建下一张同集锦卡片"
+            title="保存当前作品并立刻新建下一篇同版面稿件"
             className="inline-flex items-center gap-1 rounded-full border border-accent/45 bg-accent/12 px-3.5 py-2 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent hover:text-[#171412] disabled:opacity-60"
           >
             <span>保存并新建</span>
@@ -1104,10 +1104,10 @@ export function MarkdownEditor({
           </div>
         </div>
 
-        {/* 封面尺寸比例（全部 7 种常见比例） */}
+        {/* 封面尺寸比例（前台报刊按照片原始比例完整展示，此处仅用于无图占位与详情预览） */}
         <div className="lg:col-span-12">
           <label className="mb-1.5 block font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted">
-            COVER RATIO · 封面尺寸比例
+            COVER RATIO · 封面参考比例（前台报刊按照片原比例无裁剪呈现）
           </label>
           <div className="flex flex-wrap gap-1.5">
             {ASPECT_OPTIONS.map((opt) => (
@@ -1566,9 +1566,9 @@ export function MarkdownEditor({
         <div className="space-y-4 lg:col-span-8">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-serif text-base font-semibold tracking-wide">封面与无图排版</h2>
+              <h2 className="font-serif text-base font-semibold tracking-wide">报刊配图与无图排版</h2>
               <p className="mt-0.5 text-xs text-muted">
-                拖拽或点击上传图片到 Supabase Storage <code className="font-mono">media</code> 桶；不传图则自动渲染精装杂志封面。
+                上传图片到 Supabase Storage <code className="font-mono">media</code> 桶，前台报刊将完整按原图比例混排展示（不强行裁切）；不传图则直接以纯文字报刊专栏排印。
               </p>
             </div>
             {coverUrl && (
