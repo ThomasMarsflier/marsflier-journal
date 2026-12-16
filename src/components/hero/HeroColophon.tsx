@@ -14,9 +14,9 @@ import {
   Sun,
 } from "lucide-react";
 import { useLenis } from "lenis/react";
-import { useCallback, useMemo, useState, type RefObject } from "react";
-import { BrandEmblem } from "@/components/common/BrandEmblem";
+import { useCallback, useState, type RefObject } from "react";
 import { SubscribeInline } from "@/components/common/SubscribeInline";
+import { BroadsheetFrontPage } from "@/components/hero/BroadsheetFrontPage";
 import { HeroIntroCurtain } from "@/components/hero/HeroIntroCurtain";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import {
@@ -24,7 +24,6 @@ import {
   LIGHT_PALETTES,
   useTheme,
 } from "@/components/providers/ThemeProvider";
-import { OrbitHero, type OrbitCardItem } from "@/components/ui/orbit-cards-hero";
 import type { Entry, GalleryFilter, Profile, SocialLink } from "@/lib/types";
 
 interface HeroColophonProps {
@@ -37,8 +36,10 @@ interface HeroColophonProps {
   onOpenReaderPass: () => void;
   /** 直达访客主页与创作广场 */
   onEnterCommunity: () => void;
-  /** 顶部胶囊导航快捷直达某个画廊分区 */
+  /** 头版导航快捷直达某个画廊分区 */
   onJumpSection?: (filter: GalleryFilter) => void;
+  /** 点击头版头条文章或每日人物关联小传时直接展开阅读 */
+  onSelectEntry?: (entry: Entry) => void;
 }
 
 function GithubIcon({ className }: { className?: string }) {
@@ -70,24 +71,15 @@ const SOCIAL_ICON: Record<
   at: (p) => <AtSign strokeWidth={1.5} {...p} />,
 };
 
-const ORBIT_COLLECTIONS: OrbitCardItem[] = [
-  { kicker: "01 · ESSAYS", scriptWord: "Essays" },
-  { kicker: "02 · NOTES", scriptWord: "Fragments" },
-  { kicker: "03 · FILM", scriptWord: "Frames" },
-  { kicker: "04 · SHELF", scriptWord: "Library" },
-  { kicker: "05 · AUDIO", scriptWord: "Vinyl" },
-  { kicker: "06 · SPACE", scriptWord: "Studio" },
-  { kicker: "07 · MOOD", scriptWord: "Nocturne" },
-  { kicker: "08 · MIND", scriptWord: "Solitude" },
-];
-
 export function HeroColophon({
   profile,
+  entries,
   stats,
   galleryRef,
   onOpenReaderPass,
   onEnterCommunity,
   onJumpSection,
+  onSelectEntry,
 }: HeroColophonProps) {
   const [, setIntroDone] = useState(false);
   const handleIntroFinish = useCallback(() => setIntroDone(true), []);
@@ -98,7 +90,7 @@ export function HeroColophon({
     const el = galleryRef.current;
     if (!el) return;
     if (lenis) {
-      lenis.scrollTo(el, { duration: 1.5, easing: (t) => 1 - Math.pow(1 - t, 4) });
+      lenis.scrollTo(el, { duration: 1.4, easing: (t) => 1 - Math.pow(1 - t, 4) });
     } else {
       el.scrollIntoView({ behavior: "smooth" });
     }
@@ -119,86 +111,18 @@ export function HeroColophon({
     [theme, palette, lightPalette, setPalette, setLightPalette],
   );
 
-  const subtitle = useMemo(() => {
-    if (profile.bio.length >= 2) {
-      return `${profile.bio[0]}\n${profile.bio[1]}`;
-    }
-    return profile.bio[0] || "在安静的文字、光影与旋律里，记录不必迎合算法的慢生活。";
-  }, [profile.bio]);
-
-  const navItems = useMemo(
-    () => [
-      {
-        label: "探索画廊",
-        active: true,
-        onClick: () => (onJumpSection ? onJumpSection("all") : scrollToPortal()),
-      },
-      {
-        label: "光影胶片",
-        onClick: () => (onJumpSection ? onJumpSection("photo") : scrollToPortal()),
-      },
-      {
-        label: "私藏黑胶",
-        onClick: () => (onJumpSection ? onJumpSection("music") : scrollToPortal()),
-      },
-      {
-        label: "访客广场",
-        onClick: onEnterCommunity,
-      },
-    ],
-    [onJumpSection, onEnterCommunity, scrollToPortal],
-  );
-
   return (
     <>
       <HeroIntroCurtain name={profile.name} onFinish={handleIntroFinish} />
 
-      <OrbitHero
-        brand={profile.name}
-        eyebrow="NO.01 — PERSONAL DIGITAL GARDEN — 2026"
-        titleLine1={profile.name}
-        titleLine2={profile.slogan}
-        subtitle={subtitle}
-        primaryCta="探索记忆星空"
-        onPrimaryCta={() => onJumpSection?.("graph")}
-        secondaryCta="推开数字门厅"
-        onSecondaryCta={scrollToPortal}
-        headImageUrl="/images/orbit-head.webp"
-        headImageAlt={`${profile.name} 艺术人像`}
-        orbitCards={ORBIT_COLLECTIONS}
-        navItems={navItems}
-        leftCardStatus={profile.status.label}
-        leftCardTitle="数字花园脉搏"
-        leftCardSubtitle="持续生长的随笔、书架与黑胶"
-        leftCardStats={stats}
-        rightCardTitle="访客创作广场"
-        rightCardSubtitle={"定制你的主页与歌单，\n分享属于你的作品。"}
-        rightCardAvatar={profile.avatar_url}
-        onRightCardClick={onEnterCommunity}
-        badgeText="MARSFLIER DIGITAL GARDEN • SLOW READING •"
-        bottomRightTitle="Less noise."
-        bottomRightSubtitle="More clarity."
-        onScrollDown={scrollToPortal}
-        ringSeconds={50}
-        brandSlot={
-          <div className="flex items-center gap-3">
-            <BrandEmblem className="size-10 shrink-0 transition-transform duration-700 hover:rotate-6 sm:size-11" />
-            <div className="leading-tight">
-              <div
-                style={{
-                  fontFamily:
-                    'var(--font-script), "Snell Roundhand", "Apple Chancery", cursive',
-                }}
-                className="font-script text-[22px] leading-none tracking-[0.03em] text-ink"
-              >
-                {profile.name}
-              </div>
-              <div className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.26em] text-muted">
-                Digital Garden
-              </div>
-            </div>
-          </div>
-        }
+      <BroadsheetFrontPage
+        profile={profile}
+        entries={entries}
+        stats={stats}
+        onScrollToPortal={scrollToPortal}
+        onEnterCommunity={onEnterCommunity}
+        onJumpSection={onJumpSection}
+        onSelectEntry={onSelectEntry}
         rightHeaderSlot={
           <>
             <HeroReaderPassButton onClick={onOpenReaderPass} />
@@ -208,21 +132,21 @@ export function HeroColophon({
               onClick={cyclePalette}
               aria-label="切换当前配色方案"
               title="切换配色方案（支持 6 套主题）"
-              className="grid size-9 shrink-0 place-items-center rounded-full border border-subtle bg-glass text-muted backdrop-blur-xl transition-colors hover:border-accent/50 hover:text-ink"
+              className="grid size-8 shrink-0 place-items-center rounded-full border border-subtle bg-card text-muted transition-colors hover:border-ink/40 hover:text-ink"
             >
-              <Palette className="size-4" strokeWidth={1.6} />
+              <Palette className="size-3.5" strokeWidth={1.6} />
             </button>
             <button
               type="button"
               onClick={(e) => toggleTheme(e)}
               aria-label={theme === "dark" ? "切换到浅色主题" : "切换到暗夜主题"}
               title={theme === "dark" ? "切换到浅色主题" : "切换到暗夜主题"}
-              className="grid size-9 shrink-0 place-items-center rounded-full border border-subtle bg-glass text-muted backdrop-blur-xl transition-colors hover:border-accent/50 hover:text-ink"
+              className="grid size-8 shrink-0 place-items-center rounded-full border border-subtle bg-card text-muted transition-colors hover:border-ink/40 hover:text-ink"
             >
               {theme === "dark" ? (
-                <Sun className="size-4" strokeWidth={1.6} />
+                <Sun className="size-3.5" strokeWidth={1.6} />
               ) : (
-                <Moon className="size-4" strokeWidth={1.6} />
+                <Moon className="size-3.5" strokeWidth={1.6} />
               )}
             </button>
           </>
@@ -239,9 +163,9 @@ export function HeroColophon({
                       aria-label={s.label}
                       target={s.href.startsWith("http") ? "_blank" : undefined}
                       rel="noreferrer"
-                      className="liquid-glass-surface liquid-glass-btn grid size-9 place-items-center rounded-full text-muted transition-colors hover:text-ink"
+                      className="grid size-8 place-items-center border border-subtle bg-transparent text-muted transition-colors hover:border-ink hover:text-ink"
                     >
-                      <Icon className="size-4" />
+                      <Icon className="size-3.5" />
                     </a>
                   </li>
                 );
@@ -267,44 +191,35 @@ function HeroReaderPassButton({ onClick }: { onClick: () => void }) {
       whileTap={{ scale: 0.97 }}
       aria-label={user ? `打开 ${displayName} 的访客空间` : "访客登录与通行证"}
       title={user ? `${displayName} · 点击查看收藏与足迹` : "用邮箱登录或注册访客通行证"}
-      className="liquid-glass-surface liquid-glass-btn group relative flex items-center gap-2 rounded-full border border-accent/35 py-1.5 pl-1.5 pr-3 text-ink transition-all hover:border-accent/70 sm:pr-3.5"
+      className="group relative flex items-center gap-2 rounded-full border border-subtle bg-card py-1 pl-1.5 pr-3 text-ink transition-colors hover:border-ink/45"
     >
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-r from-accent/[0.08] via-transparent to-accent/[0.06] opacity-70 transition-opacity group-hover:opacity-100"
-      />
-
       {user ? (
         <>
-          <span className="relative grid size-6 shrink-0 place-items-center rounded-full border border-accent/50 bg-accent/18 font-serif text-[11px] font-bold text-accent">
+          <span className="relative grid size-5 shrink-0 place-items-center rounded-full border border-accent/50 bg-accent/15 font-serif text-[10.5px] font-bold text-accent">
             {initial}
-            <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-canvas bg-emerald-500" />
+            <span className="absolute -bottom-0.5 -right-0.5 size-1.5 rounded-full border border-canvas bg-emerald-500" />
           </span>
-          <span className="relative max-w-[80px] truncate text-[12px] font-medium tracking-wide sm:max-w-[104px] sm:text-[12.5px]">
+          <span className="max-w-[76px] truncate text-[11.5px] font-medium tracking-wide sm:max-w-[96px]">
             {displayName}
           </span>
           {bookmarks.length > 0 ? (
-            <span className="relative inline-flex items-center gap-0.5 rounded-full border border-accent/30 bg-accent/12 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-accent">
+            <span className="inline-flex items-center gap-0.5 font-mono text-[9.5px] tabular-nums text-accent">
               <Bookmark className="size-2.5 fill-accent/40" />
               {bookmarks.length}
             </span>
           ) : (
-            <span className="relative hidden font-mono text-[9px] uppercase tracking-[0.2em] text-accent/90 sm:inline">
-              {isAdmin ? "CREATOR" : "PASS"}
+            <span className="hidden font-mono text-[9px] uppercase tracking-[0.18em] text-muted sm:inline">
+              {isAdmin ? "EDITOR" : "PASS"}
             </span>
           )}
         </>
       ) : (
         <>
-          <span className="relative grid size-6 shrink-0 place-items-center rounded-full border border-accent/40 bg-accent/14 text-accent transition-transform duration-300 group-hover:rotate-12 group-hover:bg-accent group-hover:text-[#171412]">
-            <KeyRound className="size-3" strokeWidth={1.9} />
+          <span className="grid size-5 shrink-0 place-items-center rounded-full border border-subtle text-muted transition-colors group-hover:border-ink group-hover:bg-ink group-hover:text-canvas">
+            <KeyRound className="size-2.5" strokeWidth={1.9} />
           </span>
-          <span className="relative text-[12px] font-medium tracking-wide sm:text-[12.5px]">
+          <span className="text-[11.5px] font-medium tracking-wide">
             {loading ? "访客" : "访客登录"}
-          </span>
-          <span className="relative hidden h-3 w-px bg-[var(--border-subtle)] sm:inline-block" />
-          <span className="relative hidden font-mono text-[9.5px] uppercase tracking-[0.22em] text-accent sm:inline">
-            PASS
           </span>
         </>
       )}

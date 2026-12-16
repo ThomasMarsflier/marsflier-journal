@@ -6,6 +6,10 @@ import { LayoutGroup } from "framer-motion";
 import { useLenis } from "lenis/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AskGardenDrawer } from "@/components/common/AskGardenDrawer";
+import {
+  BroadsheetEmergingSheet,
+  BroadsheetFrontFold,
+} from "@/components/common/BroadsheetFold";
 import { CommandSearch } from "@/components/common/CommandSearch";
 import { EditorialStatusDock } from "@/components/common/EditorialStatusDock";
 import {
@@ -276,48 +280,53 @@ export function JournalShell({
 
   return (
     <LayoutGroup>
-      <main>
-        <HeroColophon
-          profile={profile}
-          entries={entries}
-          stats={stats}
-          galleryRef={accordionRef}
-          onOpenReaderPass={() => setReaderOpen(true)}
-          onEnterCommunity={() => navigateWithPress("community", true)}
-          onJumpSection={(targetFilter) => navigateWithPress(targetFilter, true)}
-        />
+      <main className="broadsheet-desk min-h-screen">
+        <BroadsheetFrontFold>
+          <HeroColophon
+            profile={profile}
+            entries={entries}
+            stats={stats}
+            galleryRef={accordionRef}
+            onOpenReaderPass={() => setReaderOpen(true)}
+            onEnterCommunity={() => navigateWithPress("community", true)}
+            onJumpSection={(targetFilter) => navigateWithPress(targetFilter, true)}
+            onSelectEntry={openEntry}
+          />
+        </BroadsheetFrontFold>
 
-        <PortalAccordionStrip
-          sectionRef={accordionRef}
-          entries={entries}
-          tracks={tracks}
-          weread={weread}
-          onEnterSection={(target) => navigateWithPress(target, true)}
-        />
+        <BroadsheetEmergingSheet>
+          <PortalAccordionStrip
+            sectionRef={accordionRef}
+            entries={entries}
+            tracks={tracks}
+            weread={weread}
+            onEnterSection={(target) => navigateWithPress(target, true)}
+          />
 
-        <MasonryGallery
-          galleryRef={galleryRef}
-          profile={profile}
-          entries={filteredEntries}
-          allEntries={entries}
-          tracks={tracks}
-          weread={weread}
-          filter={filter}
-          onFilterChange={(next) => {
-            if (next !== filter) {
-              navigateWithPress(next, false);
-            }
-          }}
-          onSelectEntry={openEntry}
-          onOpenSearch={() => setSearchOpen(true)}
-          onOpenAskGarden={() => setAskOpen(true)}
-          onOpenReaderPass={() => setReaderOpen(true)}
-          discourseUnlocked={canViewDiscourse}
-          onDiscourseUnlocked={() => setDiscourseUnlocked(true)}
-          onEntryDeleted={(deletedId) => {
-            setEntries((prev) => prev.filter((item) => item.id !== deletedId));
-          }}
-        />
+          <MasonryGallery
+            galleryRef={galleryRef}
+            profile={profile}
+            entries={filteredEntries}
+            allEntries={entries}
+            tracks={tracks}
+            weread={weread}
+            filter={filter}
+            onFilterChange={(next) => {
+              if (next !== filter) {
+                navigateWithPress(next, false);
+              }
+            }}
+            onSelectEntry={openEntry}
+            onOpenSearch={() => setSearchOpen(true)}
+            onOpenAskGarden={() => setAskOpen(true)}
+            onOpenReaderPass={() => setReaderOpen(true)}
+            discourseUnlocked={canViewDiscourse}
+            onDiscourseUnlocked={() => setDiscourseUnlocked(true)}
+            onEntryDeleted={(deletedId) => {
+              setEntries((prev) => prev.filter((item) => item.id !== deletedId));
+            }}
+          />
+        </BroadsheetEmergingSheet>
       </main>
 
       <MobileNavigation
