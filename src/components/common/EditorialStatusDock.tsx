@@ -33,6 +33,7 @@ export function EditorialStatusDock({
   const { motionEnabled, soundEnabled, toggleMotion, toggleSound, playSound } = useSensory();
   const [progress, setProgress] = useState(0);
   const [activeSection, setActiveSection] = useState<DockSection>(SECTIONS[0]);
+  const [belowFold, setBelowFold] = useState(false);
 
   useEffect(() => {
     let raf = 0;
@@ -44,6 +45,12 @@ export function EditorialStatusDock({
       const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
       const pct = Math.min(100, Math.max(0, Math.round((scrollTop / maxScroll) * 100)));
       setProgress(pct);
+
+      const foldEl = document.getElementById("broadsheet-fold-crease");
+      if (foldEl) {
+        const foldRect = foldEl.getBoundingClientRect();
+        setBelowFold(foldRect.top < window.innerHeight * 0.48);
+      }
 
       const probeY = window.innerHeight * 0.42;
       let current = SECTIONS[0];
@@ -77,9 +84,29 @@ export function EditorialStatusDock({
     const el = document.getElementById(sec.id);
     if (!el) return;
     if (lenis) {
-      lenis.scrollTo(el, { duration: 1.1, easing: (t) => 1 - Math.pow(1 - t, 4) });
+      lenis.scrollTo(el, { duration: 1.35, easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) });
     } else {
       el.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
+  const toggleFold = () => {
+    playSound("drawer");
+    const foldEl = document.getElementById("broadsheet-fold-crease");
+    if (belowFold) {
+      if (lenis) {
+        lenis.scrollTo(0, { duration: 1.45, easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
+    if (!foldEl) return;
+    const targetY = foldEl.getBoundingClientRect().top + window.scrollY - 24;
+    if (lenis) {
+      lenis.scrollTo(targetY, { duration: 1.45, easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) });
+    } else {
+      window.scrollTo({ top: targetY, behavior: "smooth" });
     }
   };
 
@@ -123,8 +150,20 @@ export function EditorialStatusDock({
           </span>
         </div>
 
-        {/* 中间：极简章节快跳 */}
-        <nav aria-label="章节快速跳转" className="hidden items-center gap-1 md:flex">
+        {/* 中间：The Fold 折页状态切换 + 极简章节快跳 */}
+        <nav aria-label="章节快速跳转" className="hidden items-center gap-1.5 md:flex">
+          <button
+            type="button"
+            onClick={toggleFold}
+            title={belowFold ? "点击折回上半版头版" : "点击展开下半版画廊"}
+            className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--ink-rule)] bg-card/80 px-2.5 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-headline)] transition-colors hover:border-[var(--ink-kicker)] hover:text-[var(--ink-kicker)]"
+          >
+            <span className="inline-block size-1.5 rounded-full bg-[var(--ink-kicker)]" />
+            <span>{belowFold ? "Below the fold ↑" : "Above the fold ↓"}</span>
+          </button>
+
+          <span className="opacity-25">|</span>
+
           {SECTIONS.map((sec) => {
             const active = activeSection.id === sec.id;
             return (
