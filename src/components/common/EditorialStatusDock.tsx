@@ -1,6 +1,6 @@
 "use client";
 
-import { Moon, Sparkles, Sun, Volume2, VolumeX } from "lucide-react";
+import { Moon, Search, Sparkles, Sun, Volume2, VolumeX } from "lucide-react";
 import { useLenis } from "lenis/react";
 import { useEffect, useState } from "react";
 import { useSensory } from "@/components/providers/SensoryProvider";
@@ -15,17 +15,19 @@ interface DockSection {
 
 const SECTIONS: DockSection[] = [
   { id: "colophon", code: "01", label: "扉页" },
-  { id: "daily-luminaire", code: "02", label: "今日精选" },
-  { id: "portal", code: "03", label: "数字门厅" },
-  { id: "accordion-portal", code: "04", label: "栏目索引" },
-  { id: "gallery", code: "05", label: "作品画廊" },
+  { id: "accordion-portal", code: "02", label: "栏目索引" },
+  { id: "gallery", code: "03", label: "作品画廊" },
 ];
 
 /**
- * 参考 The Fold 报刊底部控制坞：
- * 纤薄、克制的常驻刊物状态条，实时显示当前章节、阅读百分比、动效开关、微音效开关与昼夜版切换。
+ * 全站唯一常驻的纤薄刊物底部状态坞（The Fold 极简风格）：
+ * 取代原本重叠的左侧悬浮栏与右侧转盘，集中承载章节定位、阅读进度、⌘K 搜索、Motion/Sound 开关与昼夜版切换。
  */
-export function EditorialStatusDock() {
+export function EditorialStatusDock({
+  onOpenSearch,
+}: {
+  onOpenSearch?: () => void;
+}) {
   const lenis = useLenis();
   const { theme, toggleTheme } = useTheme();
   const { motionEnabled, soundEnabled, toggleMotion, toggleSound, playSound } = useSensory();
@@ -75,7 +77,7 @@ export function EditorialStatusDock() {
     const el = document.getElementById(sec.id);
     if (!el) return;
     if (lenis) {
-      lenis.scrollTo(el, { duration: 1.25, easing: (t) => 1 - Math.pow(1 - t, 4) });
+      lenis.scrollTo(el, { duration: 1.1, easing: (t) => 1 - Math.pow(1 - t, 4) });
     } else {
       el.scrollIntoView({ behavior: "smooth" });
     }
@@ -84,12 +86,12 @@ export function EditorialStatusDock() {
   return (
     <aside
       aria-label="刊物底部状态坞"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-subtle bg-glass/90 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-subtle bg-canvas/92 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
     >
-      {/* 顶部 1.5px 实时进度细线 */}
-      <div aria-hidden className="h-[1.5px] w-full bg-subtle/60">
+      {/* 顶部 1px 实时阅读进度细线 */}
+      <div aria-hidden className="h-[1px] w-full bg-subtle/60">
         <div
-          className="h-full bg-accent transition-[width] duration-150 ease-out"
+          className="h-full bg-ink transition-[width] duration-150 ease-out"
           style={{ width: `${progress}%` }}
         />
       </div>
@@ -102,11 +104,10 @@ export function EditorialStatusDock() {
             onClick={() => jumpTo(SECTIONS[0])}
             className="hidden shrink-0 items-center gap-1.5 font-semibold uppercase tracking-[0.2em] text-ink hover:text-accent sm:inline-flex"
           >
-            <span className="size-1.5 rounded-full bg-accent" />
             <span>MARSFLIER</span>
           </button>
 
-          <span className="hidden opacity-30 sm:inline">|</span>
+          <span className="hidden opacity-30 sm:inline">/</span>
 
           <div className="flex items-center gap-1.5 truncate">
             <span className="text-accent">{activeSection.code}</span>
@@ -118,12 +119,12 @@ export function EditorialStatusDock() {
           <span className="opacity-30">·</span>
 
           <span className="shrink-0 tabular-nums text-[10px]">
-            {String(progress).padStart(2, "0")}% READ
+            {String(progress).padStart(2, "0")}%
           </span>
         </div>
 
-        {/* 中间：极简章节圆点快跳（仅大屏显示） */}
-        <nav aria-label="章节快速跳转" className="hidden items-center gap-1.5 lg:flex">
+        {/* 中间：极简章节快跳 */}
+        <nav aria-label="章节快速跳转" className="hidden items-center gap-1 md:flex">
           {SECTIONS.map((sec) => {
             const active = activeSection.id === sec.id;
             return (
@@ -133,10 +134,10 @@ export function EditorialStatusDock() {
                 onClick={() => jumpTo(sec)}
                 onMouseEnter={() => playSound("hover")}
                 className={cn(
-                  "rounded-full px-2 py-0.5 text-[10px] transition-colors",
+                  "rounded-full px-2.5 py-0.5 text-[10px] transition-colors",
                   active
                     ? "bg-ink text-canvas"
-                    : "text-muted hover:bg-subtle/60 hover:text-ink",
+                    : "text-muted hover:text-ink",
                 )}
               >
                 {sec.label}
@@ -145,8 +146,23 @@ export function EditorialStatusDock() {
           })}
         </nav>
 
-        {/* 右侧：Motion 开关 + Sound 开关 + 昼夜版切换 */}
+        {/* 右侧：⌘K 搜索 + Motion + Sound + 昼夜版切换 */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          {onOpenSearch && (
+            <button
+              type="button"
+              onClick={() => {
+                playSound("click");
+                onOpenSearch();
+              }}
+              title="全站搜索 (⌘K)"
+              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] text-muted transition-colors hover:text-ink"
+            >
+              <Search className="size-3" />
+              <span className="hidden sm:inline">⌘K</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={toggleMotion}
@@ -169,17 +185,12 @@ export function EditorialStatusDock() {
             type="button"
             onClick={toggleSound}
             title={soundEnabled ? "关闭微弱纸页音效" : "开启微弱纸页与快门音效"}
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] uppercase transition-colors",
-              soundEnabled
-                ? "text-ink hover:bg-subtle/60"
-                : "text-muted hover:bg-subtle/60 hover:text-ink",
-            )}
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] uppercase text-ink transition-colors hover:bg-subtle/60"
           >
             {soundEnabled ? (
               <Volume2 className="size-3 text-accent" />
             ) : (
-              <VolumeX className="size-3 opacity-70" />
+              <VolumeX className="size-3 opacity-60" />
             )}
             <span className="hidden sm:inline">Sound</span>
             <span className={soundEnabled ? "text-accent" : "opacity-60"}>
@@ -196,17 +207,17 @@ export function EditorialStatusDock() {
               toggleTheme(e);
             }}
             title={theme === "dark" ? "切换到日间暖纸版" : "切换到暗夜炭墨版"}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] uppercase text-ink transition-colors hover:bg-subtle/60 hover:text-accent"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] uppercase text-ink transition-colors hover:text-accent"
           >
             {theme === "dark" ? (
               <>
                 <Sun className="size-3 text-accent" />
-                <span className="hidden sm:inline">DAY EDITION</span>
+                <span className="hidden sm:inline">DAY</span>
               </>
             ) : (
               <>
                 <Moon className="size-3 text-accent" />
-                <span className="hidden sm:inline">NIGHT EDITION</span>
+                <span className="hidden sm:inline">NIGHT</span>
               </>
             )}
           </button>

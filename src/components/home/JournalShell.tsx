@@ -3,22 +3,24 @@
 import { MobileNavigation } from "./MobileNavigation";
 import { isPublicEntry } from "@/lib/entry-access";
 import { LayoutGroup } from "framer-motion";
+import { useLenis } from "lenis/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AskGardenDrawer } from "@/components/common/AskGardenDrawer";
 import { CommandSearch } from "@/components/common/CommandSearch";
 import { EditorialStatusDock } from "@/components/common/EditorialStatusDock";
+import {
+  PressTransitionOverlay,
+  type PressTransitionState,
+} from "@/components/common/PressTransitionOverlay";
 import { QuickMemoModal } from "@/components/common/QuickMemoModal";
 import { ReaderPassDrawer } from "@/components/common/ReaderPassDrawer";
-import { FloatingSidebar } from "@/components/gallery/FloatingSidebar";
 import { MasonryGallery } from "@/components/gallery/MasonryGallery";
 import { ReadingModal } from "@/components/gallery/ReadingModal";
 import { HeroColophon } from "@/components/hero/HeroColophon";
-import { DailyLuminaireShowcase } from "@/components/portal/DailyLuminaireShowcase";
-import { FilmReelInterlude } from "@/components/portal/FilmReelInterlude";
-import { InterludePortal } from "@/components/portal/InterludePortal";
 import { PortalAccordionStrip } from "@/components/portal/PortalAccordionStrip";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
-import { isContentCollection, resolveEntryCollection } from "@/lib/collections";
+import { useSensory } from "@/components/providers/SensoryProvider";
+import { COLLECTION_MAP, isContentCollection, resolveEntryCollection } from "@/lib/collections";
 import type { Entry, FavoriteTrack, GalleryFilter, Profile, WeReadOverview } from "@/lib/types";
 
 interface JournalShellProps {
@@ -29,6 +31,26 @@ interface JournalShellProps {
   stats: { label: string; value: number }[];
 }
 
+const FILTER_PRESS_META: Record<GalleryFilter, { en: string; zh: string }> = {
+  all: { en: "LIBRARY", zh: "全部典藏" },
+  essay: { en: "ESSAYS", zh: "长文随笔" },
+  thought: { en: "FRAGMENTS", zh: "闪念手记" },
+  photo: { en: "FRAMES", zh: "光影胶片" },
+  media: { en: "MEDIA", zh: "书影音志" },
+  figures: { en: "LUMINAIRES", zh: "人物小传" },
+  politics: { en: "DISCOURSE", zh: "政见专栏" },
+  prompts: { en: "VIBE PROMPTS", zh: "提示词库" },
+  tech: { en: "ENGINEERING", zh: "工程与代码" },
+  study: { en: "STUDY NOTES", zh: "学科笔记" },
+  music: { en: "VINYL", zh: "私藏黑胶" },
+  bookshelf: { en: "EX LIBRIS", zh: "私家藏书" },
+  archive: { en: "CHRONICLE", zh: "编年史归档" },
+  now: { en: "NOW", zh: "当下近况" },
+  graph: { en: "CONSTELLATION", zh: "知识图谱" },
+  annual: { en: "ANNUAL", zh: "年度专刊" },
+  community: { en: "VISITOR SPACE", zh: "访客广场" },
+};
+
 export function JournalShell({
   profile,
   entries: initialEntries,
@@ -36,14 +58,18 @@ export function JournalShell({
   weread,
   stats,
 }: JournalShellProps) {
-  const dailyRef = useRef<HTMLElement>(null);
-  const portalRef = useRef<HTMLElement>(null);
+  const accordionRef = useRef<HTMLElement>(null);
   const galleryRef = useRef<HTMLElement>(null);
   const pushedHistoryRef = useRef(false);
+  const pressTimersRef = useRef<number[]>([]);
+  const pressSeqRef = useRef(0);
 
+  const lenis = useLenis();
   const { user, isAdmin, recordRead } = useReaderAuth();
+  const { motionEnabled, playSound } = useSensory();
   const [entries, setEntries] = useState<Entry[]>(initialEntries);
   const [filter, setFilter] = useState<GalleryFilter>("all");
+  const [pressState, setPressState] = useState<PressTransitionState | null>(null);
   const [activeEntry, setActiveEntry] = useState<Entry | null>(null);
   const [pendingEntry, setPendingEntry] = useState<Entry | null>(null);
   const returnSearchRef = useRef(false);
@@ -52,6 +78,63 @@ export function JournalShell({
   const [askOpen, setAskOpen] = useState(false);
   const [readerOpen, setReaderOpen] = useState(false);
   const [discourseUnlocked, setDiscourseUnlocked] = useState(false);
+
+  const clearPressTimers = useCallback(() => {
+    for (const id of pressTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    pressTimersRef.current = [];
+  }, []);
+
+  useEffect(() => clearPressTimers, [clearPressTimers]);
+
+  // 黑色报刊印刷机切页引擎：遮罩推入 → 峰值无感切换板块与定位 → 利落掀起
+  const navigateWithPress = useCallback(
+    (target: GalleryFilter, scrollToGallery: boolean) => {
+      const jumpNow = () => {
+        setFilter(target);
+        if (scrollToGallery && galleryRef.current) {
+          if (lenis) {
+            lenis.scrollTo(galleryRef.current, { immediate: true });
+          } else {
+            galleryRef.current.scrollIntoView({ behavior: "instant" as ScrollBehavior });
+          }
+        }
+      };
+
+      if (!motionEnabled) {
+        jumpNow();
+        return;
+      }
+
+      clearPressTimers();
+      playSound("drawer");
+
+      const meta =
+        FILTER_PRESS_META[target] ??
+        (isContentCollection(target)
+          ? { en: COLLECTION_MAP[target].title, zh: COLLECTION_MAP[target].zhHint }
+          : { en: "LIBRARY", zh: "全部典藏" });
+
+      const id = ++pressSeqRef.current;
+      setPressState({ id, enLabel: meta.en, zhLabel: meta.zh, phase: "in" });
+
+      const midTimer = window.setTimeout(() => {
+        jumpNow();
+      }, 240);
+
+      const liftTimer = window.setTimeout(() => {
+        setPressState((prev) => (prev && prev.id === id ? { ...prev, phase: "out" } : prev));
+      }, 310);
+
+      const doneTimer = window.setTimeout(() => {
+        setPressState((prev) => (prev && prev.id === id ? null : prev));
+      }, 680);
+
+      pressTimersRef.current = [midTimer, liftTimer, doneTimer];
+    },
+    [clearPressTimers, lenis, motionEnabled, playSound],
+  );
 
   // 检查当前浏览器是否已通过政见专栏密码验证（创作者自动解锁）
   useEffect(() => {
@@ -87,7 +170,6 @@ export function JournalShell({
     if (isContentCollection(filter)) {
       return entries.filter((item) => resolveEntryCollection(item) === filter);
     }
-    // 政见专栏未解锁时，不在「全部 LIBRARY」中暴露政见卡片
     return entries.filter(
       (item) => canViewDiscourse || resolveEntryCollection(item) !== "politics",
     );
@@ -111,10 +193,7 @@ export function JournalShell({
   const openEntry = useCallback(
     (entry: Entry) => {
       if (resolveEntryCollection(entry) === "politics" && !canViewDiscourse) {
-        setFilter("politics");
-        window.requestAnimationFrame(() => {
-          galleryRef.current?.scrollIntoView({ behavior: "smooth" });
-        });
+        navigateWithPress("politics", true);
         return;
       }
       if (!user && !isPublicEntry(entry)) {
@@ -124,7 +203,7 @@ export function JournalShell({
       }
       revealEntry(entry);
     },
-    [user, canViewDiscourse, revealEntry],
+    [user, canViewDiscourse, navigateWithPress, revealEntry],
   );
 
   // 未登录用户点击文章后，一旦完成登录立刻无缝打开刚才想看的文章
@@ -141,7 +220,10 @@ export function JournalShell({
 
   const closeEntry = useCallback(() => {
     setActiveEntry(null);
-    if (returnSearchRef.current) { setSearchOpen(true); returnSearchRef.current = false; }
+    if (returnSearchRef.current) {
+      setSearchOpen(true);
+      returnSearchRef.current = false;
+    }
     if (pushedHistoryRef.current) {
       pushedHistoryRef.current = false;
       window.history.back();
@@ -199,53 +281,18 @@ export function JournalShell({
           profile={profile}
           entries={entries}
           stats={stats}
-          galleryRef={dailyRef}
+          galleryRef={accordionRef}
           onOpenReaderPass={() => setReaderOpen(true)}
-          onEnterCommunity={() => {
-            setFilter("community");
-            window.requestAnimationFrame(() => {
-              galleryRef.current?.scrollIntoView({ behavior: "smooth" });
-            });
-          }}
-          onJumpSection={(targetFilter) => {
-            setFilter(targetFilter);
-            window.requestAnimationFrame(() => {
-              galleryRef.current?.scrollIntoView({ behavior: "smooth" });
-            });
-          }}
-        />
-
-        <DailyLuminaireShowcase
-          sectionRef={dailyRef}
-          nextSectionRef={portalRef}
-          entries={entries}
-          profile={profile}
-          onSelectEntry={openEntry}
-        />
-
-        <InterludePortal
-          portalRef={portalRef}
-          galleryRef={galleryRef}
-          profile={profile}
-          onEnterSection={setFilter}
+          onEnterCommunity={() => navigateWithPress("community", true)}
+          onJumpSection={(targetFilter) => navigateWithPress(targetFilter, true)}
         />
 
         <PortalAccordionStrip
+          sectionRef={accordionRef}
           entries={entries}
           tracks={tracks}
           weread={weread}
-          onEnterSection={(target) => {
-            setFilter(target);
-            window.requestAnimationFrame(() => {
-              galleryRef.current?.scrollIntoView({ behavior: "smooth" });
-            });
-          }}
-        />
-
-        <FilmReelInterlude
-          entries={entries}
-          profile={profile}
-          onSelectEntry={openEntry}
+          onEnterSection={(target) => navigateWithPress(target, true)}
         />
 
         <MasonryGallery
@@ -256,7 +303,11 @@ export function JournalShell({
           tracks={tracks}
           weread={weread}
           filter={filter}
-          onFilterChange={setFilter}
+          onFilterChange={(next) => {
+            if (next !== filter) {
+              navigateWithPress(next, false);
+            }
+          }}
           onSelectEntry={openEntry}
           onOpenSearch={() => setSearchOpen(true)}
           onOpenAskGarden={() => setAskOpen(true)}
@@ -269,20 +320,10 @@ export function JournalShell({
         />
       </main>
 
-      <MobileNavigation onSection={(next) => {
-        setFilter(next);
-        requestAnimationFrame(() => galleryRef.current?.scrollIntoView({ behavior: "smooth" }));
-      }} onSearch={() => setSearchOpen(true)} onAccount={() => setReaderOpen(true)} />
-      <FloatingSidebar
-        avatarUrl={profile.avatar_url}
-        name={profile.name}
-        filter={filter}
-        onFilterChange={setFilter}
-        onOpenSearch={() => setSearchOpen(true)}
-        onOpenQuickMemo={isAdmin ? () => setMemoOpen(true) : undefined}
-        onOpenAskGarden={() => setAskOpen(true)}
-        onOpenReaderPass={() => setReaderOpen(true)}
-        galleryRef={galleryRef}
+      <MobileNavigation
+        onSection={(next) => navigateWithPress(next, true)}
+        onSearch={() => setSearchOpen(true)}
+        onAccount={() => setReaderOpen(true)}
       />
 
       <ReadingModal
@@ -327,12 +368,12 @@ export function JournalShell({
         onClose={() => {
           setReaderOpen(false);
           setPendingEntry(null);
-          if (returnSearchRef.current) { setSearchOpen(true); returnSearchRef.current = false; }
         }}
         onSelectEntry={openEntry}
       />
 
-      <EditorialStatusDock />
+      <EditorialStatusDock onOpenSearch={() => setSearchOpen(true)} />
+      <PressTransitionOverlay state={pressState} />
     </LayoutGroup>
   );
 }
