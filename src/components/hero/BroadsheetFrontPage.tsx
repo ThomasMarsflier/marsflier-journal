@@ -139,7 +139,7 @@ export function BroadsheetFrontPage({
     [entries],
   );
 
-  // 中栏下方次头条（2 篇双栏并排：优先挑选有实质长正文的文章，两边高度一致不留黑洞）
+  // 中栏下方次头条（2 篇并排：优先挑选有实质长正文的文章，两边高度一致不留黑洞）
   const secondaryEntries = useMemo(() => {
     const candidates = entries.filter((e) => e.id !== leadEntry?.id);
     const rich = candidates.filter((e) => e.type === "essay" && hasSubstantialBody(e));
@@ -327,15 +327,15 @@ export function BroadsheetFrontPage({
         </nav>
       </header>
 
-      {/* 4. 三栏等高配比的高密度复古报刊头版：三栏字数与行数严格平衡，消除任何一栏底部空洞 */}
-      <div className="mx-auto grid w-full grid-cols-1 gap-5 px-3 py-4 sm:px-5 md:px-7 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-[var(--ink-rule)]">
-        {/* 左栏（3 列）：6 条紧凑简讯 + 编者按 + 订阅 */}
+      {/* 4. 灵活分区框选的高密度复古报刊头版：取消一条竖线到底，各专栏独立框选、错落有致 */}
+      <div className="mx-auto grid w-full grid-cols-1 gap-4 px-3 py-4 sm:px-5 md:px-7 lg:grid-cols-12 lg:items-start lg:gap-4">
+        {/* 左栏（3 列）：独立的「简讯电报框」+ 独立的「双线编者按框」 */}
         <aside
           aria-label="头版简讯与编者按"
-          className="order-2 flex flex-col gap-3 lg:order-1 lg:col-span-3 lg:pr-4"
+          className="order-2 flex flex-col gap-3.5 lg:order-1 lg:col-span-3"
         >
-          <div>
-            <div className="flex items-center justify-between border-b-2 border-[var(--ink-headline)]/75 pb-1 font-mono text-[9px] uppercase tracking-[0.22em]">
+          <div className="border border-[var(--ink-rule)] border-t-2 border-t-[var(--ink-headline)]/80 bg-card/20 p-3">
+            <div className="flex items-center justify-between border-b border-[var(--ink-rule)] pb-1 font-mono text-[9px] uppercase tracking-[0.22em]">
               <span className="font-semibold text-[var(--ink-kicker)]">BRIEF DISPATCHES</span>
               <span className="text-[var(--ink-meta)]">简讯 · 闪念</span>
             </div>
@@ -361,7 +361,7 @@ export function BroadsheetFrontPage({
                           onSelectEntry?.(item);
                         }
                       }}
-                      className="group cursor-pointer py-2 text-left"
+                      className="group cursor-pointer py-2 text-left last:pb-0.5"
                     >
                       <div className="flex items-center justify-between gap-1 font-mono text-[8.5px] uppercase tracking-[0.15em]">
                         <span className="font-semibold text-[var(--ink-kicker)]">
@@ -388,8 +388,8 @@ export function BroadsheetFrontPage({
             )}
           </div>
 
-          {/* 报刊编者按 + 订阅与快捷入口 */}
-          <div className="border-t-2 border-[var(--ink-headline)]/75 pt-2.5">
+          {/* 独立双线精装框：报刊编者按 + 订阅与快捷入口 */}
+          <div className="border border-[var(--ink-headline)]/35 bg-card/30 p-3.5 shadow-[inset_0_0_0_3px_var(--bg-canvas),inset_0_0_0_4px_var(--ink-rule)]">
             <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-kicker)]">
               COLOPHON · 编者按
             </p>
@@ -426,10 +426,10 @@ export function BroadsheetFrontPage({
           </div>
         </aside>
 
-        {/* 中栏（5 列）：头版主头条（大幅原图自然比例配图浮于精致紧凑正文旁）+ 双栏次头条 */}
-        <div className="order-1 flex flex-col gap-3.5 lg:order-2 lg:col-span-5 lg:px-5">
+        {/* 中栏（5 列）：开敞式头版主头条 + 下方独立错落双区次头条 */}
+        <div className="order-1 flex flex-col gap-3.5 lg:order-2 lg:col-span-5">
           {leadEntry ? (
-            <article className="border-b border-[var(--ink-rule)] pb-3.5">
+            <article className="border-t-2 border-[var(--ink-headline)]/85 border-b border-[var(--ink-rule)] pt-2 pb-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-1 font-mono text-[9px] uppercase tracking-[0.2em]">
                 <span className="font-semibold text-[var(--ink-kicker)]">
                   A1 LEAD · {COLLECTION_MAP[resolveEntryCollection(leadEntry)].title}
@@ -497,7 +497,7 @@ export function BroadsheetFrontPage({
               </div>
             </article>
           ) : (
-            <div className="border-b border-[var(--ink-rule)] pb-4">
+            <div className="border-y border-[var(--ink-rule)] py-4">
               <p className="font-mono text-[9.5px] uppercase tracking-[0.22em] text-[var(--ink-kicker)]">
                 A1 · EDITORIAL MANIFESTO
               </p>
@@ -507,9 +507,9 @@ export function BroadsheetFrontPage({
             </div>
           )}
 
-          {/* 次头条双栏密集正文区（双栏等量正文，绝不留空） */}
+          {/* 次头条独立双区：左侧天头地脚开栏，右侧微底色框选，各自成区 */}
           {secondaryEntries.length > 0 && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-[var(--ink-rule)]">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               {secondaryEntries.map((item, idx) => {
                 const body = extractPrintText(item, 280);
                 const showBody = Boolean(body && body.trim() !== item.title.trim());
@@ -525,12 +525,15 @@ export function BroadsheetFrontPage({
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
+                        playSound("click");
                         onSelectEntry?.(item);
                       }
                     }}
                     className={cn(
                       "group cursor-pointer",
-                      idx === 0 ? "sm:pr-4" : "sm:pl-4",
+                      idx === 0
+                        ? "border-t-2 border-[var(--ink-headline)]/75 border-b border-[var(--ink-rule)] py-2.5"
+                        : "border border-[var(--ink-rule)] bg-[var(--ink-headline)]/[0.03] p-3",
                     )}
                   >
                     <div className="flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.16em]">
@@ -554,212 +557,214 @@ export function BroadsheetFrontPage({
           )}
         </div>
 
-        {/* 右栏（4 列）：原图真实比例大图「每日人物」专栏 + 2 篇实质专栏补白 */}
+        {/* 右栏（4 列）：独立双线纪念框「每日人物」+ 下方独立补白专栏 */}
         <aside
           aria-label="每日人物专栏"
-          className="order-3 flex flex-col border-t border-[var(--ink-rule)] pt-4 lg:col-span-4 lg:border-t-0 lg:pl-4 lg:pt-0"
+          className="order-3 flex flex-col gap-3.5 lg:col-span-4"
         >
-          <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--ink-headline)]/75 pb-1">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-kicker)]">
-                PORTRAIT IN FOCUS · {luminaireHeading}
-              </span>
-              {isAdmin && (
-                <Link
-                  href="/admin/profile"
-                  title="在后台编辑每日人物"
-                  aria-label="在后台编辑每日人物"
-                  className="inline-flex size-5 items-center justify-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-meta)] transition-colors hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]"
-                >
-                  <PenLine className="size-3" strokeWidth={1.7} />
-                </Link>
+          <div className="border border-[var(--ink-headline)]/35 bg-card/30 p-3.5 shadow-[inset_0_0_0_3px_var(--bg-canvas),inset_0_0_0_4px_var(--ink-rule)]">
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-1.5">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-kicker)]">
+                  PORTRAIT IN FOCUS · {luminaireHeading}
+                </span>
+                {isAdmin && (
+                  <Link
+                    href="/admin/profile"
+                    title="在后台编辑每日人物"
+                    aria-label="在后台编辑每日人物"
+                    className="inline-flex size-5 items-center justify-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-meta)] transition-colors hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]"
+                  >
+                    <PenLine className="size-3" strokeWidth={1.7} />
+                  </Link>
+                )}
+              </div>
+
+              {luminaires.length > 1 && (
+                <div className="flex items-center gap-1 font-mono text-[9px] text-[var(--ink-meta)]">
+                  <span className="tabular-nums">
+                    {String(activeIndex + 1).padStart(2, "0")}/{String(luminaires.length).padStart(2, "0")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => stepLuminaire(-1)}
+                    aria-label="上一位每日人物"
+                    className="grid size-5 place-items-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-headline)] transition-colors hover:bg-[var(--ink-headline)] hover:text-canvas"
+                  >
+                    <ChevronLeft className="size-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepLuminaire(1)}
+                    aria-label="下一位每日人物"
+                    className="grid size-5 place-items-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-headline)] transition-colors hover:bg-[var(--ink-headline)] hover:text-canvas"
+                  >
+                    <ChevronRight className="size-3" />
+                  </button>
+                </div>
               )}
             </div>
 
-            {luminaires.length > 1 && (
-              <div className="flex items-center gap-1 font-mono text-[9px] text-[var(--ink-meta)]">
-                <span className="tabular-nums">
-                  {String(activeIndex + 1).padStart(2, "0")}/{String(luminaires.length).padStart(2, "0")}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => stepLuminaire(-1)}
-                  aria-label="上一位每日人物"
-                  className="grid size-5 place-items-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-headline)] transition-colors hover:bg-[var(--ink-headline)] hover:text-canvas"
-                >
-                  <ChevronLeft className="size-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => stepLuminaire(1)}
-                  aria-label="下一位每日人物"
-                  className="grid size-5 place-items-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-headline)] transition-colors hover:bg-[var(--ink-headline)] hover:text-canvas"
-                >
-                  <ChevronRight className="size-3" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="mt-2.5 flex flex-col gap-3">
-            {currentLuminaire ? (
-              <AnimatePresence mode="wait">
-                <motion.article
-                  key={currentLuminaire.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.35, ease: EASE }}
-                  className="group flex flex-col"
-                >
-                  <div
-                    role={linkedLuminaireEntry ? "button" : undefined}
-                    tabIndex={linkedLuminaireEntry ? 0 : undefined}
-                    onClick={() => {
-                      if (linkedLuminaireEntry) {
-                        playSound("click");
-                        onSelectEntry?.(linkedLuminaireEntry);
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (linkedLuminaireEntry && (e.key === "Enter" || e.key === " ")) {
-                        e.preventDefault();
-                        onSelectEntry?.(linkedLuminaireEntry);
-                      }
-                    }}
-                    className={cn(
-                      "w-full overflow-hidden border border-[var(--ink-rule)]",
-                      linkedLuminaireEntry && "cursor-pointer",
-                    )}
+            <div className="mt-2.5">
+              {currentLuminaire ? (
+                <AnimatePresence mode="wait">
+                  <motion.article
+                    key={currentLuminaire.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.35, ease: EASE }}
+                    className="group flex flex-col"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={currentLuminaire.photo_url}
-                      alt={currentLuminaire.name}
-                      decoding="async"
-                      className="block h-auto w-full grayscale contrast-[1.06] transition-[filter,transform] duration-700 ease-out group-hover:scale-[1.015] group-hover:grayscale-0 group-hover:contrast-100"
-                    />
-                  </div>
-
-                  <div className="mt-2.5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--ink-rule)] pb-1">
-                      <h3
-                        className={cn(
-                          "leading-none text-[var(--ink-headline)]",
-                          hasChineseChars(currentLuminaire.name)
-                            ? "font-xingkai text-[clamp(1.85rem,2.9vw,2.4rem)] font-bold tracking-[0.04em]"
-                            : "font-serif text-[clamp(1.65rem,2.5vw,2.15rem)] font-bold tracking-[-0.01em]",
-                        )}
-                      >
-                        {currentLuminaire.name}
-                      </h3>
-                      {currentLuminaire.subtitle?.trim() && (
-                        <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-kicker)]">
-                          {currentLuminaire.subtitle.trim()}
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="mt-2 text-justify font-serif text-[12px] leading-[1.64] text-[var(--ink-body)]">
-                      {currentLuminaire.intro}
-                    </p>
-
-                    {linkedLuminaireEntry && (
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => {
+                    <div
+                      role={linkedLuminaireEntry ? "button" : undefined}
+                      tabIndex={linkedLuminaireEntry ? 0 : undefined}
+                      onClick={() => {
+                        if (linkedLuminaireEntry) {
                           playSound("click");
                           onSelectEntry?.(linkedLuminaireEntry);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            onSelectEntry?.(linkedLuminaireEntry);
-                          }
-                        }}
-                        className="mt-2 cursor-pointer border-t border-dashed border-[var(--ink-rule)] pt-2 transition-colors hover:text-[var(--ink-headline)]"
-                      >
-                        <p className="line-clamp-4 text-justify font-serif text-[11.5px] leading-[1.6] text-[var(--ink-meta)]">
-                          {extractPrintText(linkedLuminaireEntry, 260)}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </motion.article>
-              </AnimatePresence>
-            ) : (
-              <div className="group flex flex-col">
-                <div className="w-full overflow-hidden border border-[var(--ink-rule)]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={profile.avatar_url || "/images/orbit-head.webp"}
-                    alt={profile.name}
-                    className="block h-auto w-full grayscale contrast-[1.06] transition-[filter] duration-700 group-hover:grayscale-0"
-                  />
-                </div>
-                <div className="mt-2.5">
-                  <div className="flex items-baseline justify-between border-b border-[var(--ink-rule)] pb-1">
-                    <h3 className="font-serif text-xl font-bold text-[var(--ink-headline)]">
-                      {profile.name}
-                    </h3>
-                    <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[var(--ink-kicker)]">
-                      EDITOR&apos;S PORTRAIT
-                    </span>
-                  </div>
-                  <p className="mt-2 text-justify font-serif text-[12px] leading-[1.64] text-[var(--ink-body)]">
-                    在这里留下一位值得铭记的人物肖像与生平注脚。
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* 右栏下方增补报刊专栏：精准补足高度，与左/中两栏齐平 */}
-            {rightExtraEntries.length > 0 && (
-              <div className="divide-y divide-[var(--ink-rule)] border-t-2 border-[var(--ink-headline)]/75">
-                {rightExtraEntries.map((item) => {
-                  const text = extractPrintText(item, 240);
-                  const showBody = Boolean(text && text.trim() !== item.title.trim());
-                  return (
-                    <article
-                      key={item.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => {
-                        playSound("click");
-                        onSelectEntry?.(item);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          playSound("click");
-                          onSelectEntry?.(item);
                         }
                       }}
-                      className="group cursor-pointer py-2 text-left"
-                    >
-                      <div className="flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.16em]">
-                        <span className="font-semibold text-[var(--ink-kicker)]">
-                          {COLLECTION_MAP[resolveEntryCollection(item)].title}
-                        </span>
-                        <span className="text-[var(--ink-meta)]">
-                          {formatDate(item.created_at)}
-                        </span>
-                      </div>
-                      <h4 className="mt-0.5 line-clamp-2 font-serif text-[14.5px] font-bold leading-[1.26] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
-                        {item.title}
-                      </h4>
-                      {showBody && (
-                        <p className="mt-1 line-clamp-4 text-justify font-serif text-[11.5px] leading-[1.58] text-[var(--ink-body)]">
-                          {text}
-                        </p>
+                      onKeyDown={(e) => {
+                        if (linkedLuminaireEntry && (e.key === "Enter" || e.key === " ")) {
+                          e.preventDefault();
+                          onSelectEntry?.(linkedLuminaireEntry);
+                        }
+                      }}
+                      className={cn(
+                        "w-full overflow-hidden border border-[var(--ink-rule)]",
+                        linkedLuminaireEntry && "cursor-pointer",
                       )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={currentLuminaire.photo_url}
+                        alt={currentLuminaire.name}
+                        decoding="async"
+                        className="block h-auto w-full grayscale contrast-[1.06] transition-[filter,transform] duration-700 ease-out group-hover:scale-[1.015] group-hover:grayscale-0 group-hover:contrast-100"
+                      />
+                    </div>
+
+                    <div className="mt-2.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--ink-rule)] pb-1">
+                        <h3
+                          className={cn(
+                            "leading-none text-[var(--ink-headline)]",
+                            hasChineseChars(currentLuminaire.name)
+                              ? "font-xingkai text-[clamp(1.85rem,2.9vw,2.4rem)] font-bold tracking-[0.04em]"
+                              : "font-serif text-[clamp(1.65rem,2.5vw,2.15rem)] font-bold tracking-[-0.01em]",
+                          )}
+                        >
+                          {currentLuminaire.name}
+                        </h3>
+                        {currentLuminaire.subtitle?.trim() && (
+                          <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-kicker)]">
+                            {currentLuminaire.subtitle.trim()}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="mt-2 text-justify font-serif text-[12px] leading-[1.64] text-[var(--ink-body)]">
+                        {currentLuminaire.intro}
+                      </p>
+
+                      {linkedLuminaireEntry && (
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => {
+                            playSound("click");
+                            onSelectEntry?.(linkedLuminaireEntry);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onSelectEntry?.(linkedLuminaireEntry);
+                            }
+                          }}
+                          className="mt-2 cursor-pointer border-t border-dashed border-[var(--ink-rule)] pt-2 transition-colors hover:text-[var(--ink-headline)]"
+                        >
+                          <p className="line-clamp-4 text-justify font-serif text-[11.5px] leading-[1.6] text-[var(--ink-meta)]">
+                            {extractPrintText(linkedLuminaireEntry, 260)}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </motion.article>
+                </AnimatePresence>
+              ) : (
+                <div className="group flex flex-col">
+                  <div className="w-full overflow-hidden border border-[var(--ink-rule)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={profile.avatar_url || "/images/orbit-head.webp"}
+                      alt={profile.name}
+                      className="block h-auto w-full grayscale contrast-[1.06] transition-[filter] duration-700 group-hover:grayscale-0"
+                    />
+                  </div>
+                  <div className="mt-2.5">
+                    <div className="flex items-baseline justify-between border-b border-[var(--ink-rule)] pb-1">
+                      <h3 className="font-serif text-xl font-bold text-[var(--ink-headline)]">
+                        {profile.name}
+                      </h3>
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[var(--ink-kicker)]">
+                        EDITOR&apos;S PORTRAIT
+                      </span>
+                    </div>
+                    <p className="mt-2 text-justify font-serif text-[12px] leading-[1.64] text-[var(--ink-body)]">
+                      在这里留下一位值得铭记的人物肖像与生平注脚。
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* 右栏下方独立专栏区：脱离人物框，以顶部粗线 + 细线分隔，自然补齐高度 */}
+          {rightExtraEntries.length > 0 && (
+            <div className="divide-y divide-[var(--ink-rule)] border-t-2 border-[var(--ink-headline)]/75 border-b border-[var(--ink-rule)]">
+              {rightExtraEntries.map((item) => {
+                const text = extractPrintText(item, 240);
+                const showBody = Boolean(text && text.trim() !== item.title.trim());
+                return (
+                  <article
+                    key={item.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      playSound("click");
+                      onSelectEntry?.(item);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        playSound("click");
+                        onSelectEntry?.(item);
+                      }
+                    }}
+                    className="group cursor-pointer py-2.5 text-left"
+                  >
+                    <div className="flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.16em]">
+                      <span className="font-semibold text-[var(--ink-kicker)]">
+                        {COLLECTION_MAP[resolveEntryCollection(item)].title}
+                      </span>
+                      <span className="text-[var(--ink-meta)]">
+                        {formatDate(item.created_at)}
+                      </span>
+                    </div>
+                    <h4 className="mt-0.5 line-clamp-2 font-serif text-[14.5px] font-bold leading-[1.26] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
+                      {item.title}
+                    </h4>
+                    {showBody && (
+                      <p className="mt-1 line-clamp-4 text-justify font-serif text-[11.5px] leading-[1.58] text-[var(--ink-body)]">
+                        {text}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </aside>
       </div>
 
