@@ -5,7 +5,9 @@ import {
   Dices,
   Feather,
   Film,
+  LayoutGrid,
   MessageSquareText,
+  Newspaper,
   RotateCcw,
   Search,
   Shuffle,
@@ -66,6 +68,8 @@ interface MasonryGalleryProps {
   onEntryDeleted?: (entryId: string) => void;
 }
 
+type GalleryViewMode = "broadsheet" | "cards";
+
 type BroadsheetBlock =
   | { kind: "start-here"; key: string }
   | { kind: "essay-article"; key: string; entry: Entry; issueNumber?: number }
@@ -75,6 +79,39 @@ type BroadsheetBlock =
   | { kind: "music-track"; key: string; track: FavoriteTrack };
 
 const DENSITY_OPTIONS: GalleryDensity[] = [2, 3, 4, 5, 6];
+
+/** 估算卡片模式下的视觉高度权重，用于最短列贪心均衡瀑布流 */
+function estimateCardWeight(block: BroadsheetBlock): number {
+  switch (block.kind) {
+    case "start-here":
+      return 320;
+    case "weread-book":
+      return 360;
+    case "music-track":
+      return 290;
+    case "plate-entry": {
+      const { entry } = block;
+      if (entry.type === "thought" && !entry.cover_url) {
+        return 190 + Math.min(140, (entry.excerpt?.length ?? 0) * 0.6);
+      }
+      const ratio = entry.aspect_ratio ?? (entry.type === "photo" ? entry.aspect : undefined);
+      const mediaH =
+        ratio === "16:9"
+          ? 200
+          : ratio === "4:3"
+            ? 240
+            : ratio === "1:1"
+              ? 290
+              : ratio === "9:16"
+                ? 420
+                : 350;
+      const textH = entry.type === "photo" ? 55 : entry.type === "media" ? 120 : 105;
+      return mediaH + textH;
+    }
+    default:
+      return 300;
+  }
+}
 
 /** 提取可直接印在报面上的多段文章正文（去除 Markdown 标记，优先长正文） */
 function extractBroadsheetParagraphs(entry: Entry, maxLen = 880): string[] {
@@ -444,15 +481,20 @@ export function MasonryGallery({
   const { isAdmin } = useReaderAuth();
   const baseColCount = useColumnCount();
   const gridRef = useRef<HTMLDivElement>(null);
+  const [viewMode, setViewMode] = useState<GalleryViewMode>("broadsheet");
   const [density, setDensity] = useState<GalleryDensity>(3);
   const [customOrders, setCustomOrders] = useState<Record<string, string[]>>({});
   const [currentYear, setCurrentYear] = useState("2026");
 
-  // 读取持久化的列数选择与访客洗牌排列顺序（Next.js 16 兼容：年份也在客户端计算）
+  // 读取持久化的视图模式、列数选择与访客洗牌排列顺序（Next.js 16 兼容：年份也在客户端计算）
   useEffect(() => {
     const id = window.setTimeout(() => {
       setCurrentYear(String(new Date().getFullYear()));
       try {
+        const savedMode = window.localStorage.getItem("marsflier:gallery-view-mode");
+        if (savedMode === "broadsheet" || savedMode === "cards") {
+          setViewMode(savedMode);
+        }
         const raw = Number(window.localStorage.getItem("marsflier:gallery-density"));
         if (raw === 2 || raw === 3 || raw === 4 || raw === 5 || raw === 6) {
           setDensity(raw);
@@ -469,6 +511,15 @@ export function MasonryGallery({
       }
     }, 0);
     return () => window.clearTimeout(id);
+  }, []);
+
+  const handleViewModeChange = useCallback((next: GalleryViewMode) => {
+    setViewMode(next);
+    try {
+      window.localStorage.setItem("marsflier:gallery-view-mode", next);
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   const persistOrderForFilter = useCallback((targetFilter: string, nextKeys: string[] | null) => {
@@ -542,56 +593,69 @@ export function MasonryGallery({
     globalMusic.playTrack(track, tracks);
   };
 
-  // 组装完整的报刊内容流，并自动校验哪些每行栏数可以做到“零大面积空白”
+  const orderKey = viewMode === "cards" ? `${filter}:cards` : filter;
+
+  // 组装内容流：报刊模式自动校验无留白栏数；卡片模式将全部作品以经典卡片呈现
   const { orderedBlocks, orderedKeys, allowedDensities } = useMemo(() => {
     const rawBlocks: BroadsheetBlock[] = [];
     if (filter === "all") {
       rawBlocks.push({ kind: "start-here", key: "start-here" });
     }
 
-    const thoughtBucket: Entry[] = [];
     const contentStream: BroadsheetBlock[] = [];
 
-    for (const entry of entries) {
-      const issue = issueMap.get(entry.id);
-      if (entry.type === "thought") {
-        thoughtBucket.push(entry);
-        if (thoughtBucket.length >= 3) {
-          const chunk = thoughtBucket.splice(0, 3);
-          contentStream.push({
-            kind: "briefs-column",
-            key: `briefs-${chunk.map((c) => c.id).join("-")}`,
-            items: chunk,
-          });
-        }
-        continue;
-      }
-
-      if (entry.type === "essay") {
+    if (viewMode === "cards") {
+      for (const entry of entries) {
         contentStream.push({
-          kind: "essay-article",
-          key: `essay-${entry.id}`,
+          kind: "plate-entry",
+          key: `card-${entry.id}`,
+          entry,
+          issueNumber: issueMap.get(entry.id),
+        });
+      }
+    } else {
+      const thoughtBucket: Entry[] = [];
+      for (const entry of entries) {
+        const issue = issueMap.get(entry.id);
+        if (entry.type === "thought") {
+          thoughtBucket.push(entry);
+          if (thoughtBucket.length >= 3) {
+            const chunk = thoughtBucket.splice(0, 3);
+            contentStream.push({
+              kind: "briefs-column",
+              key: `briefs-${chunk.map((c) => c.id).join("-")}`,
+              items: chunk,
+            });
+          }
+          continue;
+        }
+
+        if (entry.type === "essay") {
+          contentStream.push({
+            kind: "essay-article",
+            key: `essay-${entry.id}`,
+            entry,
+            issueNumber: issue,
+          });
+          continue;
+        }
+
+        contentStream.push({
+          kind: "plate-entry",
+          key: `plate-${entry.id}`,
           entry,
           issueNumber: issue,
         });
-        continue;
       }
 
-      contentStream.push({
-        kind: "plate-entry",
-        key: `plate-${entry.id}`,
-        entry,
-        issueNumber: issue,
-      });
-    }
-
-    if (thoughtBucket.length > 0) {
-      const chunk = thoughtBucket.splice(0, thoughtBucket.length);
-      contentStream.push({
-        kind: "briefs-column",
-        key: `briefs-${chunk.map((c) => c.id).join("-")}`,
-        items: chunk,
-      });
+      if (thoughtBucket.length > 0) {
+        const chunk = thoughtBucket.splice(0, thoughtBucket.length);
+        contentStream.push({
+          kind: "briefs-column",
+          key: `briefs-${chunk.map((c) => c.id).join("-")}`,
+          items: chunk,
+        });
+      }
     }
 
     // 微信读书书封与黑胶唱片穿插进版面流
@@ -625,7 +689,7 @@ export function MasonryGallery({
     }
 
     // 应用洗牌重排顺序
-    const savedKeys = customOrders[filter];
+    const savedKeys = customOrders[orderKey];
     let ordered = rawBlocks;
     if (savedKeys && savedKeys.length > 0) {
       const byKey = new Map(rawBlocks.map((it) => [it.key, it]));
@@ -643,10 +707,18 @@ export function MasonryGallery({
       ordered = arranged;
     }
 
+    const nextAllowed = (() => {
+      if (viewMode === "cards") {
+        const valid = DENSITY_OPTIONS.filter((n) => ordered.length >= n);
+        return valid.length > 0 ? valid : ([2] as GalleryDensity[]);
+      }
+      return computeAllowedDensities(ordered);
+    })();
+
     return {
       orderedBlocks: ordered,
       orderedKeys: ordered.map((b) => b.key),
-      allowedDensities: computeAllowedDensities(ordered),
+      allowedDensities: nextAllowed,
     };
   }, [
     customOrders,
@@ -654,6 +726,8 @@ export function MasonryGallery({
     filter,
     issueMap,
     musicTracksForAll,
+    orderKey,
+    viewMode,
     wereadBooksForAll,
     wereadReadTimeMap,
   ]);
@@ -693,7 +767,7 @@ export function MasonryGallery({
 
   // 在长报刊流中段挑选 1 篇带图随笔作为「横向通栏特稿（column-span: all）」，打破竖向单调感
   const spanFeatureKey = useMemo(() => {
-    if (colCount < 2 || orderedBlocks.length < colCount * 3 + 2) return null;
+    if (viewMode !== "broadsheet" || colCount < 2 || orderedBlocks.length < colCount * 3 + 2) return null;
     const midStart = Math.floor(orderedBlocks.length * 0.35);
     const midEnd = Math.floor(orderedBlocks.length * 0.68);
     for (let i = midStart; i <= midEnd; i++) {
@@ -703,9 +777,26 @@ export function MasonryGallery({
       }
     }
     return null;
-  }, [colCount, orderedBlocks]);
+  }, [colCount, orderedBlocks, viewMode]);
 
-  const hasCustomOrder = Boolean(customOrders[filter]?.length);
+  // 卡片模式：按估算高度贪心分配到最短列，形成均衡的经典卡片瀑布流
+  const cardColumns = useMemo<BroadsheetBlock[][]>(() => {
+    if (viewMode !== "cards") return [];
+    const count = Math.max(1, colCount);
+    const cols: BroadsheetBlock[][] = Array.from({ length: count }, () => []);
+    const heights = new Array<number>(count).fill(0);
+    for (const block of orderedBlocks) {
+      let minIdx = 0;
+      for (let i = 1; i < count; i++) {
+        if (heights[i] < heights[minIdx]) minIdx = i;
+      }
+      cols[minIdx].push(block);
+      heights[minIdx] += estimateCardWeight(block);
+    }
+    return cols;
+  }, [colCount, orderedBlocks, viewMode]);
+
+  const hasCustomOrder = Boolean(customOrders[orderKey]?.length);
   const isBroadsheetGridView = filter === "all" || isContentCollection(filter);
 
   const renderFlowBlock = (block: BroadsheetBlock) => {
@@ -793,7 +884,63 @@ export function MasonryGallery({
     }
   };
 
-  // 洗牌重排整张报纸：所有流动文章、简讯电报与版画全部重新排布并自动找平
+  // 卡片模式下单个卡片块的渲染（无额外下边距，由列容器 gap 统一控制间距）
+  const renderCardBlock = (block: BroadsheetBlock) => {
+    switch (block.kind) {
+      case "start-here":
+        return (
+          <StartHereCard
+            key={block.key}
+            title={profile.start_here.title}
+            intro={profile.start_here.intro}
+            featuredEntries={featuredEntries}
+            onSelectEntry={onSelectEntry}
+          />
+        );
+      case "weread-book":
+        return (
+          <BookCard
+            key={block.key}
+            book={block.book}
+            readTimeSeconds={block.readTimeSeconds}
+            showSourceBadge
+            onOpenNotes={setActiveWeReadBook}
+          />
+        );
+      case "music-track":
+        return (
+          <MusicTrackCard
+            key={block.key}
+            track={block.track}
+            isCurrent={playingTrackId === block.track.id}
+            isPlaying={isTrackPlaying}
+            onSelect={handleSelectInlineTrack}
+          />
+        );
+      case "plate-entry":
+        return (
+          <EntryCard
+            key={block.key}
+            entry={block.entry}
+            issueNumber={block.issueNumber}
+            onSelect={(selected) => {
+              if (filter === "photo" && selected.type === "photo") {
+                const idx = photoEntries.findIndex((p) => p.id === selected.id);
+                if (idx >= 0) {
+                  setLightboxIndex(idx);
+                  return;
+                }
+              }
+              onSelectEntry(selected);
+            }}
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
+  // 洗牌重排：报刊模式重排流动文章/简讯/版画，卡片模式重排所有卡片
   const handleShuffleCards = () => {
     if (orderedKeys.length <= 1) return;
     const keys = [...orderedKeys];
@@ -801,7 +948,7 @@ export function MasonryGallery({
       const j = Math.floor(Math.random() * (i + 1));
       [keys[i], keys[j]] = [keys[j], keys[i]];
     }
-    persistOrderForFilter(filter, keys);
+    persistOrderForFilter(orderKey, keys);
   };
 
   const scrollToTop = () => {
@@ -854,7 +1001,7 @@ export function MasonryGallery({
                           ? `Year in Review · ${currentYear} Special`
                           : filter === "community"
                             ? "Visitor Space · Independent Guest Square"
-                            : `Broadsheet Edition · ${String(entries.length + wereadBooksForAll.length + musicTracksForAll.length).padStart(2, "0")} Items`;
+                            : `${viewMode === "cards" ? "Card Gallery" : "Broadsheet Edition"} · ${String(entries.length + wereadBooksForAll.length + musicTracksForAll.length).padStart(2, "0")} Items`;
 
             const displayEyebrow = custom?.eyebrow?.trim() || defaultEyebrow;
             const displayHeading = custom?.heading?.trim() || defaultHeading;
@@ -873,9 +1020,46 @@ export function MasonryGallery({
           })()}
 
           <div className="min-w-0 max-w-full flex flex-wrap items-center justify-end gap-2 sm:ml-auto">
-            {/* 桌面端栏数选择器（仅开放无大面积空白的合法栏数，超限档位自动锁定） */}
+            {/* 显示方式切换（报刊排布 / 经典卡片瀑布流）+ 栏数选择器 */}
             {isBroadsheetGridView && (
               <>
+                <div
+                  role="group"
+                  aria-label="显示方式切换"
+                  className="inline-flex items-center overflow-hidden rounded-[3px] border border-[var(--ink-rule)] bg-card"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleViewModeChange("broadsheet")}
+                    aria-pressed={viewMode === "broadsheet"}
+                    title="报刊模式：多栏流动正文与版画混排"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] transition-colors",
+                      viewMode === "broadsheet"
+                        ? "bg-[var(--ink-headline)] font-medium text-canvas"
+                        : "text-[var(--ink-meta)] hover:text-[var(--ink-headline)]",
+                    )}
+                  >
+                    <Newspaper className="size-3.5" strokeWidth={1.7} />
+                    <span>报刊</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleViewModeChange("cards")}
+                    aria-pressed={viewMode === "cards"}
+                    title="卡片模式：经典瀑布流卡片视图"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 border-l border-[var(--ink-rule)] px-2.5 py-1.5 text-[12px] transition-colors",
+                      viewMode === "cards"
+                        ? "bg-[var(--ink-headline)] font-medium text-canvas"
+                        : "text-[var(--ink-meta)] hover:text-[var(--ink-headline)]",
+                    )}
+                  >
+                    <LayoutGrid className="size-3.5" strokeWidth={1.7} />
+                    <span>卡片</span>
+                  </button>
+                </div>
+
                 <div
                   role="group"
                   aria-label="每栏列数选择"
@@ -896,8 +1080,12 @@ export function MasonryGallery({
                         aria-pressed={active}
                         title={
                           allowed
-                            ? `切换为 ${n} 栏无留白报刊排布`
-                            : `当前内容量切到 ${n} 栏会产生空白，已锁定`
+                            ? viewMode === "cards"
+                              ? `切换为 ${n} 列卡片瀑布流`
+                              : `切换为 ${n} 栏无留白报刊排布`
+                            : viewMode === "cards"
+                              ? `当前卡片数量不足 ${n} 列，已锁定`
+                              : `当前内容量切到 ${n} 栏会产生空白，已锁定`
                         }
                         className={cn(
                           "px-2 py-1 font-mono text-[11px] transition-colors",
@@ -937,7 +1125,11 @@ export function MasonryGallery({
                 <button
                   type="button"
                   onClick={handleShuffleCards}
-                  title="将整张报纸的文章、简讯电报与版画全部随机重新排版"
+                  title={
+                    viewMode === "cards"
+                      ? "将所有卡片随机重新洗牌排列"
+                      : "将整张报纸的文章、简讯电报与版画全部随机重新排版"
+                  }
                   className="group inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--ink-rule)] bg-card px-3 py-1.5 text-[12px] text-[var(--ink-headline)] transition-colors hover:border-[var(--ink-headline)]"
                 >
                   <Dices className="size-3.5 text-[var(--ink-kicker)] transition-transform duration-300 group-hover:rotate-12" strokeWidth={1.7} />
@@ -946,8 +1138,8 @@ export function MasonryGallery({
                 {hasCustomOrder && (
                   <button
                     type="button"
-                    onClick={() => persistOrderForFilter(filter, null)}
-                    title="恢复默认报刊排版顺序"
+                    onClick={() => persistOrderForFilter(orderKey, null)}
+                    title="恢复默认排列顺序"
                     className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--ink-kicker)]/50 px-3 py-1.5 text-[12px] text-[var(--ink-kicker)] transition-colors hover:bg-[var(--ink-kicker)] hover:text-canvas"
                   >
                     <RotateCcw className="size-3" strokeWidth={1.8} />
@@ -1187,6 +1379,14 @@ export function MasonryGallery({
                   </>
                 )}
               </div>
+            </div>
+          ) : viewMode === "cards" ? (
+            <div className="flex w-full items-start gap-3.5 pt-1 sm:gap-4">
+              {cardColumns.map((col, colIdx) => (
+                <div key={colIdx} className="flex min-w-0 flex-1 flex-col gap-3.5 sm:gap-4">
+                  {col.map((block) => renderCardBlock(block))}
+                </div>
+              ))}
             </div>
           ) : (
             <div
