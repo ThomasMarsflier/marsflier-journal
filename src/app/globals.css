@@ -998,3 +998,22 @@ html[data-motion="off"] *::after {
     inset 0 4px 0 0 color-mix(in srgb, var(--text-primary) 24%, transparent);
 }
 
+/* The Fold 风格多层次报刊油墨字色系统 */
+:root,
+.light {
+  --ink-kicker: #b33a27;
+  --ink-headline: #12100e;
+  --ink-body: #2c2824;
+  --ink-meta: #6e675f;
+  --ink-rule: rgba(18, 16, 14, 0.16);
+}
+
+.dark {
+  --ink-kicker: #e07a5f;
+  --ink-headline: #f7f3eb;
+  --ink-body: #cfc8bc;
+  --ink-meta: #8e9baa;
+  --ink-rule: rgba(247, 243, 235, 0.14);
+}
+
+

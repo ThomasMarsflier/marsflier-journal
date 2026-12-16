@@ -574,10 +574,10 @@ export function MasonryGallery({
       aria-label="内容画廊"
       className="relative z-20 min-h-screen w-full max-w-[100dvw] overflow-x-clip border-t border-subtle bg-canvas"
     >
-      <div className="mx-auto max-w-[1440px] px-4 pb-28 pt-10 sm:px-8 md:px-10 md:pb-24 md:pt-16">
+      <div className="mx-auto max-w-[1440px] px-4 pb-24 pt-7 sm:px-7 md:px-9 md:pb-20 md:pt-9">
 
         {/* 顶栏：标题 + ⌘K 搜索（每个界面的眉标与大标题均可在 /admin/profile 定制） */}
-        <header className="mb-10 flex flex-col gap-5 border-b border-subtle pb-6 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <header className="mb-6 flex flex-col gap-4 border-b border-[var(--ink-rule)] pb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           {(() => {
             const custom = profile.section_banners?.[filter];
             const defaultHeading = isContentCollection(filter)

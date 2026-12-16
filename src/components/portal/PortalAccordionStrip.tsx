@@ -168,13 +168,13 @@ export function PortalAccordionStrip({
               <div className="mx-auto max-w-[1440px] px-5 sm:px-10">
                 <div
                   className={cn(
-                    "flex flex-col justify-between gap-4 transition-[padding] duration-400 ease-out sm:flex-row sm:items-center",
-                    isOpen ? "py-7 sm:py-9" : "py-4 sm:py-5",
+                    "flex flex-col justify-between gap-3 transition-[padding] duration-400 ease-out sm:flex-row sm:items-center",
+                    isOpen ? "py-4 sm:py-6" : "py-2.5 sm:py-3.5",
                   )}
                 >
                   {/* 左侧：编号 + 滑动箭头 + 极简报刊标题 */}
-                  <div className="flex min-w-0 items-center gap-4 sm:gap-7">
-                    <span className="font-mono text-[11px] tracking-[0.2em] text-muted">
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+                    <span className="font-mono text-[11px] font-semibold tracking-[0.2em] text-[var(--ink-kicker)]">
                       {band.index}
                     </span>
 
