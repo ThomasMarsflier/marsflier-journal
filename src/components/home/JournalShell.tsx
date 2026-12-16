@@ -157,6 +157,35 @@ export function JournalShell({
     };
   }, [user]);
 
+  // 为报刊头版与下方多栏正文补全真实文章正文（支持已登录读者的 reader 权限文章）
+  useEffect(() => {
+    let active = true;
+    fetch("/api/entries/preview-passages")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { passages?: Record<string, string> } | null) => {
+        if (!active || !data?.passages) return;
+        const passages = data.passages;
+        setEntries((prev) => {
+          let changed = false;
+          const next = prev.map((item) => {
+            const p = passages[item.id];
+            if (p && p.length > (item.content?.length ?? 0)) {
+              changed = true;
+              return { ...item, content: p };
+            }
+            return item;
+          });
+          return changed ? next : prev;
+        });
+      })
+      .catch(() => {
+        /* ignore */
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
   const canViewDiscourse = isAdmin || discourseUnlocked;
 
   // 为所有随笔分配稳定期号

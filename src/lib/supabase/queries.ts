@@ -293,9 +293,9 @@ export async function getHomeData(): Promise<{
         .order("is_pinned", { ascending: false })
         .order("published_at", { ascending: false })
         .returns<Omit<DbEntry, "content_md">[]>(),
-      // 为首页报刊正文排版轻量拉取每篇文章前 560 字（闪念保留全文），避免首屏体积膨胀
+      // 从 entries 表按公开权限拉取前 1400 字正文（公开文章直接 SSR 印满报面，受限文章由前端会话补充）
       supabase
-        .from("entry_cards")
+        .from("entries")
         .select("id, card_type, content_md")
         .eq("status", "published")
         .returns<{ id: string; card_type: string; content_md: string | null }[]>(),
@@ -313,7 +313,7 @@ export async function getHomeData(): Promise<{
     const memoBodyMap = new Map<string, string>(
       (!memoBodiesRes.error && memoBodiesRes.data ? memoBodiesRes.data : []).map((m) => [
         m.id,
-        m.card_type === "memo" ? (m.content_md ?? "") : (m.content_md ?? "").slice(0, 560),
+        m.card_type === "memo" ? (m.content_md ?? "") : (m.content_md ?? "").slice(0, 1400),
       ]),
     );
 
