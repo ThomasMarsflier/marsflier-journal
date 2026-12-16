@@ -126,7 +126,7 @@ export function BroadsheetPaper({ children, className }: BroadsheetPaperProps) {
     [0, 0.25, 0.5, 0.78, 1],
     [0, 2.5, 3.8, 2, 0],
   );
-  const studioGlowOpacity = useTransform(smoothProgress, [0, 0.5, 1], [0, 0.55, 0]);
+
 
   const scrollToUnfold = useCallback(() => {
     playSound("drawer");
@@ -177,15 +177,7 @@ export function BroadsheetPaper({ children, className }: BroadsheetPaperProps) {
         )}
         style={active3D ? { perspective: "1800px", perspectiveOrigin: originStr } : undefined}
       >
-        {/* 轻微深色书桌暗晕，仅柔化边缘不遮挡任何报面内容 */}
-        {motionEnabled && (
-          <motion.div
-            aria-hidden
-            style={{ opacity: studioGlowOpacity }}
-            className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(ellipse_82%_75%_at_50%_50%,transparent_52%,rgba(0,0,0,0.48)_100%)]"
-          />
-        )}
-
+        {/* preserve-3d 外层舞台保持透明，避免 z=0 背景平面遮挡向后 3D 翻折（z<0）的上下版面内容 */}
         <motion.div
           ref={paperRef}
           style={
@@ -200,8 +192,8 @@ export function BroadsheetPaper({ children, className }: BroadsheetPaperProps) {
               : undefined
           }
           className={cn(
-            "broadsheet-paper relative z-10 w-full border border-subtle bg-canvas shadow-[0_32px_100px_-24px_rgba(0,0,0,0.52)]",
-            active3D && "will-change-transform shadow-[0_44px_110px_-18px_rgba(0,0,0,0.78)]",
+            "broadsheet-paper relative z-10 w-full bg-transparent",
+            active3D && "will-change-transform",
           )}
         >
           {children}
@@ -243,7 +235,10 @@ export function BroadsheetFrontRoll({ children, className }: BroadsheetFrontRoll
               }
             : undefined
         }
-        className={cn("relative bg-canvas", active3D && "will-change-transform")}
+        className={cn(
+          "relative border-x border-t border-subtle bg-canvas shadow-[0_24px_80px_-20px_rgba(0,0,0,0.55)]",
+          active3D && "will-change-transform",
+        )}
       >
         {children}
 
@@ -357,7 +352,7 @@ export function BroadsheetTableEdgeBend() {
     <div
       id="broadsheet-fold-crease"
       ref={foldAnchorRef}
-      className="broadsheet-3d-stage relative z-30 h-[42px] w-full select-none overflow-visible bg-canvas"
+      className="broadsheet-3d-stage relative z-30 h-[42px] w-full select-none overflow-visible bg-transparent"
       style={{ transformStyle: "preserve-3d" }}
     >
       <motion.div
@@ -433,7 +428,10 @@ export function BroadsheetLowerRoll({ children, className }: BroadsheetLowerRoll
               }
             : undefined
         }
-        className={cn("relative bg-canvas", active3D && "will-change-transform")}
+        className={cn(
+          "relative border-x border-b border-subtle bg-canvas shadow-[0_32px_100px_-24px_rgba(0,0,0,0.58)]",
+          active3D && "will-change-transform",
+        )}
       >
         {motionEnabled && !isFlatBelow && (
           <>
