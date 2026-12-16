@@ -178,6 +178,20 @@ export function BroadsheetFrontPage({
     return picked;
   }, [entries, leadEntry, secondaryEntries, leftBriefs]);
 
+  // 用已公开的卡片摘要排出中栏后续短稿；不复用头版已有条目，也不等待正文接口。
+  const columnNotes = useMemo(() => {
+    const used = new Set([
+      leadEntry?.id,
+      ...secondaryEntries.map((item) => item.id),
+      ...leftBriefs.map((item) => item.id),
+      ...rightExtraEntries.map((item) => item.id),
+    ]);
+    return entries
+      .filter((item) => resolveEntryCollection(item) === "essay" && !used.has(item.id))
+      .filter((item) => Boolean(item.excerpt?.trim()) && item.excerpt.trim() !== item.title.trim())
+      .slice(0, 4);
+  }, [entries, leadEntry, secondaryEntries, leftBriefs, rightExtraEntries]);
+
   // Next.js 16 cacheComponents 兼容：在客户端挂载后计算当日日期与人物索引
   const [dateLine, setDateLine] = useState("EDITION · 2026");
   const [baseIdx, setBaseIdx] = useState(0);
@@ -603,6 +617,33 @@ export function BroadsheetFrontPage({
                 );
               })}
             </div>
+          )}
+          {columnNotes.length > 0 && (
+            <section aria-label="头版随笔选读" className="border-y border-[var(--ink-rule)]">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--ink-rule)] py-1.5 font-mono text-[9px] tracking-[0.16em]">
+                <h3 className="font-semibold text-[var(--ink-vermilion)]">ESSAY BRIEFS · 随笔选读</h3>
+                <span className="text-[var(--ink-meta)]">A2</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-3.5">
+                {columnNotes.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="group min-w-0 border-b border-[var(--ink-rule)] py-2.5 text-left last:border-b-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
+                    onClick={() => {
+                      playSound("click");
+                      onSelectEntry?.(item);
+                    }}
+                  >
+                    <span className="block font-mono text-[9px] tracking-[0.13em] text-[var(--ink-meta)]">{formatDate(item.created_at)}</span>
+                    <span className="mt-1 line-clamp-2 font-serif text-[15px] font-bold leading-snug text-[var(--ink-headline-warm)] group-hover:text-[var(--ink-vermilion)]">
+                      {item.title}
+                    </span>
+                    <span className="mt-1 line-clamp-3 font-serif text-[12px] leading-[1.62] text-[var(--ink-body-warm)]">{item.excerpt}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
         </div>
 
