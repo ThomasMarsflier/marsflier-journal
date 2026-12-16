@@ -81,7 +81,7 @@ export function HeroColophon({
   onJumpSection,
   onSelectEntry,
 }: HeroColophonProps) {
-  const [, setIntroDone] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
   const handleIntroFinish = useCallback(() => setIntroDone(true), []);
   const lenis = useLenis();
   const { theme, palette, lightPalette, toggleTheme, setPalette, setLightPalette } = useTheme();
@@ -115,6 +115,16 @@ export function HeroColophon({
     <>
       <HeroIntroCurtain name={profile.name} onFinish={handleIntroFinish} />
 
+      <motion.div
+        initial={false}
+        animate={
+          introDone
+            ? { opacity: 1, y: 0, scale: 1 }
+            : { opacity: 0.92, y: 14, scale: 0.992 }
+        }
+        transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+        className="will-change-transform"
+      >
       <BroadsheetFrontPage
         profile={profile}
         entries={entries}
@@ -175,6 +185,7 @@ export function HeroColophon({
           </div>
         }
       />
+      </motion.div>
     </>
   );
 }

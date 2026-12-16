@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { useSensory } from "@/components/providers/SensoryProvider";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
+import { getCollectionInk } from "@/lib/editorial-ink";
 import { EASE, formatDate } from "@/lib/motion";
 import type { DailyLuminaireItem, Entry, GalleryFilter, Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -226,17 +227,17 @@ export function BroadsheetFrontPage({
       <header className="px-3 pt-2.5 sm:px-5 sm:pt-3 md:px-7">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-2">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[9.5px] uppercase tracking-[0.2em] text-[var(--ink-meta)]">
-            <span className="font-semibold text-[var(--ink-kicker)]">
+            <span className="font-semibold text-[var(--ink-vermilion)]">
               VOL. I · NO. {String(Math.max(1, totalWorks)).padStart(3, "0")}
             </span>
             <span aria-hidden className="opacity-35">/</span>
-            <span>{dateLine}</span>
+            <span className="text-[var(--ink-ochre)]">{dateLine}</span>
             {profile.status?.label && (
               <>
                 <span aria-hidden className="hidden opacity-35 sm:inline">/</span>
                 <span className="hidden items-center gap-1.5 sm:inline-flex">
-                  <span className="size-1.5 rounded-full bg-[var(--ink-kicker)]" />
-                  <span>{profile.status.label}</span>
+                  <span className="size-1.5 rounded-full bg-[var(--ink-sage)]" />
+                  <span className="text-[var(--ink-sage)]">{profile.status.label}</span>
                 </span>
               </>
             )}
@@ -249,7 +250,7 @@ export function BroadsheetFrontPage({
 
         {/* 2. 宏大报刊主报头 */}
         <div className="border-b-2 border-[var(--ink-headline)]/85 py-3 text-center sm:py-4 md:py-5">
-          <p className="font-mono text-[9px] uppercase tracking-[0.38em] text-[var(--ink-kicker)]">
+          <p className="font-mono text-[9px] uppercase tracking-[0.38em] text-[var(--ink-indigo)]">
             THE PERSONAL BROADSHEET · DIGITAL GARDEN &amp; ARCHIVE
           </p>
 
@@ -257,7 +258,7 @@ export function BroadsheetFrontPage({
             <span className="font-serif text-[clamp(3.3rem,10.5vw,8.6rem)] font-black uppercase leading-[0.85] tracking-[-0.03em] text-[var(--ink-headline)]">
               {profile.name}
             </span>
-            <span className="font-serif text-[clamp(2.4rem,6.8vw,6rem)] font-black leading-none text-[var(--ink-kicker)]">
+            <span className="font-serif text-[clamp(2.4rem,6.8vw,6rem)] font-black leading-none text-[var(--ink-vermilion)]">
               .
             </span>
           </h1>
@@ -266,15 +267,26 @@ export function BroadsheetFrontPage({
         {/* 报头下紧凑元信息条 */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink-rule)] py-1.5 text-[10.5px]">
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[9.5px] text-[var(--ink-meta)]">
-            {stats.slice(0, 3).map((s) => (
+            {stats.slice(0, 3).map((s, idx) => (
               <span key={s.label}>
-                <strong className="font-semibold text-[var(--ink-headline)]">{s.value}</strong>{" "}
+                <strong
+                  className={cn(
+                    "font-semibold",
+                    idx === 0
+                      ? "text-[var(--ink-vermilion)]"
+                      : idx === 1
+                        ? "text-[var(--ink-indigo)]"
+                        : "text-[var(--ink-sage)]",
+                  )}
+                >
+                  {s.value}
+                </strong>{" "}
                 <span>{s.label}</span>
               </span>
             ))}
           </div>
 
-          <span className="hidden font-mono text-[9px] uppercase tracking-[0.24em] text-[var(--ink-meta)] lg:inline">
+          <span className="hidden font-mono text-[9px] uppercase tracking-[0.24em] text-[var(--ink-ochre)] lg:inline">
             PRINTED FOR SLOW READING · {profile.slogan}
           </span>
 
@@ -284,7 +296,7 @@ export function BroadsheetFrontPage({
               playSound("click");
               onEnterCommunity();
             }}
-            className="inline-flex items-center gap-1 font-serif text-[11.5px] font-semibold text-[var(--ink-kicker)] underline decoration-current/35 underline-offset-4 transition-opacity hover:opacity-80"
+            className="inline-flex items-center gap-1 font-serif text-[11.5px] font-semibold text-[var(--ink-plum)] underline decoration-current/35 underline-offset-4 transition-opacity hover:opacity-80"
           >
             <span>访客创作广场</span>
             <ArrowUpRight className="size-3.5" />
@@ -334,15 +346,17 @@ export function BroadsheetFrontPage({
           aria-label="头版简讯与编者按"
           className="order-2 flex flex-col gap-3.5 lg:order-1 lg:col-span-3"
         >
-          <div className="border border-[var(--ink-rule)] border-t-2 border-t-[var(--ink-headline)]/80 bg-card/20 p-3">
+          <div className="border border-[var(--ink-rule)] border-t-2 border-t-[var(--ink-ochre)] bg-card/20 p-3">
             <div className="flex items-center justify-between border-b border-[var(--ink-rule)] pb-1 font-mono text-[9px] uppercase tracking-[0.22em]">
-              <span className="font-semibold text-[var(--ink-kicker)]">BRIEF DISPATCHES</span>
+              <span className="font-semibold text-[var(--ink-ochre)]">BRIEF DISPATCHES</span>
               <span className="text-[var(--ink-meta)]">简讯 · 闪念</span>
             </div>
 
             {leftBriefs.length > 0 ? (
               <div className="divide-y divide-[var(--ink-rule)]">
                 {leftBriefs.map((item) => {
+                  const colKey = resolveEntryCollection(item);
+                  const ink = getCollectionInk(colKey);
                   const snippet = extractPrintText(item, 150);
                   const showBody = Boolean(snippet && snippet.trim() !== item.title.trim());
                   return (
@@ -364,16 +378,22 @@ export function BroadsheetFrontPage({
                       className="group cursor-pointer py-2 text-left last:pb-0.5"
                     >
                       <div className="flex items-center justify-between gap-1 font-mono text-[8.5px] uppercase tracking-[0.15em]">
-                        <span className="font-semibold text-[var(--ink-kicker)]">
-                          {COLLECTION_MAP[resolveEntryCollection(item)].title}
+                        <span className="font-semibold" style={{ color: ink.kicker }}>
+                          {COLLECTION_MAP[colKey].title}
                         </span>
                         <span className="text-[var(--ink-meta)]">{formatDate(item.created_at)}</span>
                       </div>
-                      <h3 className="mt-0.5 line-clamp-2 font-serif text-[13px] font-bold leading-[1.3] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
+                      <h3
+                        style={{ color: ink.headline }}
+                        className="mt-0.5 line-clamp-2 font-serif text-[13px] font-bold leading-[1.3] transition-opacity group-hover:opacity-75"
+                      >
                         {item.title}
                       </h3>
                       {showBody && (
-                        <p className="mt-1 line-clamp-3 text-justify font-serif text-[11.5px] leading-[1.56] text-[var(--ink-body)]">
+                        <p
+                          style={{ color: ink.body }}
+                          className="mt-1 line-clamp-3 text-justify font-serif text-[11.5px] leading-[1.56]"
+                        >
                           {snippet}
                         </p>
                       )}
@@ -389,11 +409,11 @@ export function BroadsheetFrontPage({
           </div>
 
           {/* 独立双线精装框：报刊编者按 + 订阅与快捷入口 */}
-          <div className="border border-[var(--ink-headline)]/35 bg-card/30 p-3.5 shadow-[inset_0_0_0_3px_var(--bg-canvas),inset_0_0_0_4px_var(--ink-rule)]">
-            <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-kicker)]">
+          <div className="border border-[var(--ink-plum)]/40 bg-card/30 p-3.5 shadow-[inset_0_0_0_3px_var(--bg-canvas),inset_0_0_0_4px_var(--ink-rule)]">
+            <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-plum)]">
               COLOPHON · 编者按
             </p>
-            <p className="mt-1.5 text-justify font-serif text-[11.5px] leading-[1.62] text-[var(--ink-body)]">
+            <p className="mt-1.5 text-justify font-serif text-[11.5px] leading-[1.62] text-[var(--ink-body-warm)]">
               {profile.bio.join(" ")}
             </p>
 
@@ -429,12 +449,12 @@ export function BroadsheetFrontPage({
         {/* 中栏（5 列）：开敞式头版主头条 + 下方独立错落双区次头条 */}
         <div className="order-1 flex flex-col gap-3.5 lg:order-2 lg:col-span-5">
           {leadEntry ? (
-            <article className="border-t-2 border-[var(--ink-headline)]/85 border-b border-[var(--ink-rule)] pt-2 pb-3.5">
+            <article className="border-t-2 border-[var(--ink-vermilion)] border-b border-[var(--ink-rule)] pt-2 pb-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-1 font-mono text-[9px] uppercase tracking-[0.2em]">
-                <span className="font-semibold text-[var(--ink-kicker)]">
+                <span className="font-semibold text-[var(--ink-vermilion)]">
                   A1 LEAD · {COLLECTION_MAP[resolveEntryCollection(leadEntry)].title}
                 </span>
-                <span className="text-[var(--ink-meta)]">
+                <span className="text-[var(--ink-ochre)]">
                   {formatDate(leadEntry.created_at)}
                   {leadEntry.type === "essay" ? ` · ${leadEntry.reading_minutes} MIN` : ""}
                 </span>
@@ -456,7 +476,7 @@ export function BroadsheetFrontPage({
                 }}
                 className="group cursor-pointer"
               >
-                <h2 className="mt-2 font-serif text-[clamp(1.8rem,3vw,2.55rem)] font-bold leading-[1.12] tracking-[-0.015em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)] [text-wrap:balance]">
+                <h2 className="mt-2 font-serif text-[clamp(1.8rem,3vw,2.55rem)] font-bold leading-[1.12] tracking-[-0.015em] text-[var(--ink-headline-warm)] transition-colors group-hover:text-[var(--ink-vermilion)] [text-wrap:balance]">
                   {leadEntry.title}
                 </h2>
 
@@ -474,13 +494,13 @@ export function BroadsheetFrontPage({
                   )}
 
                   {leadParagraphs.length > 0 && (
-                    <div className="space-y-1.5 text-justify font-serif text-[12px] leading-[1.66] text-[var(--ink-body)]">
+                    <div className="space-y-1.5 text-justify font-serif text-[12px] leading-[1.66] text-[var(--ink-body-warm)]">
                       {leadParagraphs.map((para, i) => (
                         <p
                           key={i}
                           className={cn(
                             i === 0 &&
-                              "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
+                              "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-vermilion)]",
                           )}
                         >
                           {para}
@@ -490,27 +510,31 @@ export function BroadsheetFrontPage({
                   )}
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between border-t border-[var(--ink-rule)] pt-1.5 font-mono text-[9px] tracking-[0.14em] text-[var(--ink-meta)]">
-                  <span>BY {profile.name.toUpperCase()}</span>
-                  <span>{leadEntry.tags[0] ? `#${leadEntry.tags[0]}` : "PAGE A1"}</span>
+                <div className="mt-2.5 flex items-center justify-between border-t border-[var(--ink-rule)] pt-1.5 font-mono text-[9px] tracking-[0.14em]">
+                  <span className="text-[var(--ink-ochre)]">BY {profile.name.toUpperCase()}</span>
+                  <span className="text-[var(--ink-indigo)]">
+                    {leadEntry.tags[0] ? `#${leadEntry.tags[0]}` : "PAGE A1"}
+                  </span>
                 </div>
               </div>
             </article>
           ) : (
             <div className="border-y border-[var(--ink-rule)] py-4">
-              <p className="font-mono text-[9.5px] uppercase tracking-[0.22em] text-[var(--ink-kicker)]">
+              <p className="font-mono text-[9.5px] uppercase tracking-[0.22em] text-[var(--ink-vermilion)]">
                 A1 · EDITORIAL MANIFESTO
               </p>
-              <h2 className="mt-2 font-serif text-[clamp(1.85rem,3vw,2.6rem)] font-bold leading-[1.15] text-[var(--ink-headline)]">
+              <h2 className="mt-2 font-serif text-[clamp(1.85rem,3vw,2.6rem)] font-bold leading-[1.15] text-[var(--ink-headline-warm)]">
                 {profile.slogan}
               </h2>
             </div>
           )}
 
-          {/* 次头条独立双区：左侧天头地脚开栏，右侧微底色框选，各自成区 */}
+          {/* 次头条独立双区：左侧天头地脚开栏，右侧微底色框选，各自按栏目套色 */}
           {secondaryEntries.length > 0 && (
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               {secondaryEntries.map((item, idx) => {
+                const colKey = resolveEntryCollection(item);
+                const ink = getCollectionInk(colKey);
                 const body = extractPrintText(item, 280);
                 const showBody = Boolean(body && body.trim() !== item.title.trim());
                 return (
@@ -529,24 +553,31 @@ export function BroadsheetFrontPage({
                         onSelectEntry?.(item);
                       }
                     }}
+                    style={idx === 0 ? { borderTopColor: ink.rule } : undefined}
                     className={cn(
                       "group cursor-pointer",
                       idx === 0
-                        ? "border-t-2 border-[var(--ink-headline)]/75 border-b border-[var(--ink-rule)] py-2.5"
+                        ? "border-t-2 border-b border-b-[var(--ink-rule)] py-2.5"
                         : "border border-[var(--ink-rule)] bg-[var(--ink-headline)]/[0.03] p-3",
                     )}
                   >
                     <div className="flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.16em]">
-                      <span className="font-semibold text-[var(--ink-kicker)]">
-                        {COLLECTION_MAP[resolveEntryCollection(item)].title}
+                      <span className="font-semibold" style={{ color: ink.kicker }}>
+                        {COLLECTION_MAP[colKey].title}
                       </span>
                       <span className="text-[var(--ink-meta)]">{formatDate(item.created_at)}</span>
                     </div>
-                    <h3 className="mt-1 line-clamp-2 font-serif text-[15.5px] font-bold leading-[1.24] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
+                    <h3
+                      style={{ color: ink.headline }}
+                      className="mt-1 line-clamp-2 font-serif text-[15.5px] font-bold leading-[1.24] transition-opacity group-hover:opacity-75"
+                    >
                       {item.title}
                     </h3>
                     {showBody && (
-                      <p className="mt-1.5 line-clamp-6 text-justify font-serif text-[11.5px] leading-[1.62] text-[var(--ink-body)]">
+                      <p
+                        style={{ color: ink.body }}
+                        className="mt-1.5 line-clamp-6 text-justify font-serif text-[11.5px] leading-[1.62]"
+                      >
                         {body}
                       </p>
                     )}
@@ -562,10 +593,10 @@ export function BroadsheetFrontPage({
           aria-label="每日人物专栏"
           className="order-3 flex flex-col gap-3.5 lg:col-span-4"
         >
-          <div className="border border-[var(--ink-headline)]/35 bg-card/30 p-3.5 shadow-[inset_0_0_0_3px_var(--bg-canvas),inset_0_0_0_4px_var(--ink-rule)]">
+          <div className="border border-[var(--ink-indigo)]/40 bg-card/30 p-3.5 shadow-[inset_0_0_0_3px_var(--bg-canvas),inset_0_0_0_4px_var(--ink-rule)]">
             <div className="flex items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-1.5">
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-kicker)]">
+                <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-indigo)]">
                   PORTRAIT IN FOCUS · {luminaireHeading}
                 </span>
                 {isAdmin && (
@@ -573,7 +604,7 @@ export function BroadsheetFrontPage({
                     href="/admin/profile"
                     title="在后台编辑每日人物"
                     aria-label="在后台编辑每日人物"
-                    className="inline-flex size-5 items-center justify-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-meta)] transition-colors hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]"
+                    className="inline-flex size-5 items-center justify-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-meta)] transition-colors hover:border-[var(--ink-indigo)] hover:text-[var(--ink-indigo)]"
                   >
                     <PenLine className="size-3" strokeWidth={1.7} />
                   </Link>
@@ -582,14 +613,14 @@ export function BroadsheetFrontPage({
 
               {luminaires.length > 1 && (
                 <div className="flex items-center gap-1 font-mono text-[9px] text-[var(--ink-meta)]">
-                  <span className="tabular-nums">
+                  <span className="tabular-nums text-[var(--ink-indigo)]">
                     {String(activeIndex + 1).padStart(2, "0")}/{String(luminaires.length).padStart(2, "0")}
                   </span>
                   <button
                     type="button"
                     onClick={() => stepLuminaire(-1)}
                     aria-label="上一位每日人物"
-                    className="grid size-5 place-items-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-headline)] transition-colors hover:bg-[var(--ink-headline)] hover:text-canvas"
+                    className="grid size-5 place-items-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-headline)] transition-colors hover:bg-[var(--ink-indigo)] hover:text-canvas"
                   >
                     <ChevronLeft className="size-3" />
                   </button>
@@ -597,7 +628,7 @@ export function BroadsheetFrontPage({
                     type="button"
                     onClick={() => stepLuminaire(1)}
                     aria-label="下一位每日人物"
-                    className="grid size-5 place-items-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-headline)] transition-colors hover:bg-[var(--ink-headline)] hover:text-canvas"
+                    className="grid size-5 place-items-center rounded-[2px] border border-[var(--ink-rule)] text-[var(--ink-headline)] transition-colors hover:bg-[var(--ink-indigo)] hover:text-canvas"
                   >
                     <ChevronRight className="size-3" />
                   </button>
@@ -649,7 +680,7 @@ export function BroadsheetFrontPage({
                       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--ink-rule)] pb-1">
                         <h3
                           className={cn(
-                            "leading-none text-[var(--ink-headline)]",
+                            "leading-none text-[var(--ink-headline-indigo)]",
                             hasChineseChars(currentLuminaire.name)
                               ? "font-xingkai text-[clamp(1.85rem,2.9vw,2.4rem)] font-bold tracking-[0.04em]"
                               : "font-serif text-[clamp(1.65rem,2.5vw,2.15rem)] font-bold tracking-[-0.01em]",
@@ -658,13 +689,13 @@ export function BroadsheetFrontPage({
                           {currentLuminaire.name}
                         </h3>
                         {currentLuminaire.subtitle?.trim() && (
-                          <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-kicker)]">
+                          <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-indigo)]">
                             {currentLuminaire.subtitle.trim()}
                           </span>
                         )}
                       </div>
 
-                      <p className="mt-2 text-justify font-serif text-[12px] leading-[1.64] text-[var(--ink-body)]">
+                      <p className="mt-2 text-justify font-serif text-[12px] leading-[1.64] text-[var(--ink-body-cool)]">
                         {currentLuminaire.intro}
                       </p>
 
@@ -682,7 +713,7 @@ export function BroadsheetFrontPage({
                               onSelectEntry?.(linkedLuminaireEntry);
                             }
                           }}
-                          className="mt-2 cursor-pointer border-t border-dashed border-[var(--ink-rule)] pt-2 transition-colors hover:text-[var(--ink-headline)]"
+                          className="mt-2 cursor-pointer border-t border-dashed border-[var(--ink-rule)] pt-2 transition-colors hover:text-[var(--ink-headline-indigo)]"
                         >
                           <p className="line-clamp-4 text-justify font-serif text-[11.5px] leading-[1.6] text-[var(--ink-meta)]">
                             {extractPrintText(linkedLuminaireEntry, 260)}
@@ -704,14 +735,14 @@ export function BroadsheetFrontPage({
                   </div>
                   <div className="mt-2.5">
                     <div className="flex items-baseline justify-between border-b border-[var(--ink-rule)] pb-1">
-                      <h3 className="font-serif text-xl font-bold text-[var(--ink-headline)]">
+                      <h3 className="font-serif text-xl font-bold text-[var(--ink-headline-indigo)]">
                         {profile.name}
                       </h3>
-                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[var(--ink-kicker)]">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-[var(--ink-indigo)]">
                         EDITOR&apos;S PORTRAIT
                       </span>
                     </div>
-                    <p className="mt-2 text-justify font-serif text-[12px] leading-[1.64] text-[var(--ink-body)]">
+                    <p className="mt-2 text-justify font-serif text-[12px] leading-[1.64] text-[var(--ink-body-cool)]">
                       在这里留下一位值得铭记的人物肖像与生平注脚。
                     </p>
                   </div>
@@ -720,10 +751,12 @@ export function BroadsheetFrontPage({
             </div>
           </div>
 
-          {/* 右栏下方独立专栏区：脱离人物框，以顶部粗线 + 细线分隔，自然补齐高度 */}
+          {/* 右栏下方独立专栏区：脱离人物框，按栏目套色印制 */}
           {rightExtraEntries.length > 0 && (
-            <div className="divide-y divide-[var(--ink-rule)] border-t-2 border-[var(--ink-headline)]/75 border-b border-[var(--ink-rule)]">
+            <div className="divide-y divide-[var(--ink-rule)] border-t-2 border-[var(--ink-sage)] border-b border-b-[var(--ink-rule)]">
               {rightExtraEntries.map((item) => {
+                const colKey = resolveEntryCollection(item);
+                const ink = getCollectionInk(colKey);
                 const text = extractPrintText(item, 240);
                 const showBody = Boolean(text && text.trim() !== item.title.trim());
                 return (
@@ -745,18 +778,24 @@ export function BroadsheetFrontPage({
                     className="group cursor-pointer py-2.5 text-left"
                   >
                     <div className="flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.16em]">
-                      <span className="font-semibold text-[var(--ink-kicker)]">
-                        {COLLECTION_MAP[resolveEntryCollection(item)].title}
+                      <span className="font-semibold" style={{ color: ink.kicker }}>
+                        {COLLECTION_MAP[colKey].title}
                       </span>
                       <span className="text-[var(--ink-meta)]">
                         {formatDate(item.created_at)}
                       </span>
                     </div>
-                    <h4 className="mt-0.5 line-clamp-2 font-serif text-[14.5px] font-bold leading-[1.26] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
+                    <h4
+                      style={{ color: ink.headline }}
+                      className="mt-0.5 line-clamp-2 font-serif text-[14.5px] font-bold leading-[1.26] transition-opacity group-hover:opacity-75"
+                    >
                       {item.title}
                     </h4>
                     {showBody && (
-                      <p className="mt-1 line-clamp-4 text-justify font-serif text-[11.5px] leading-[1.58] text-[var(--ink-body)]">
+                      <p
+                        style={{ color: ink.body }}
+                        className="mt-1 line-clamp-4 text-justify font-serif text-[11.5px] leading-[1.58]"
+                      >
                         {text}
                       </p>
                     )}

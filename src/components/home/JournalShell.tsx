@@ -10,6 +10,7 @@ import {
   BroadsheetFrontRoll,
   BroadsheetLowerRoll,
   BroadsheetPaper,
+  BroadsheetTableEdgeBend,
 } from "@/components/common/BroadsheetFold";
 import { CommandSearch } from "@/components/common/CommandSearch";
 import { EditorialStatusDock } from "@/components/common/EditorialStatusDock";
@@ -324,6 +325,8 @@ export function JournalShell({
               onSelectEntry={openEntry}
             />
           </BroadsheetFrontRoll>
+
+          <BroadsheetTableEdgeBend />
 
           <BroadsheetLowerRoll>
             <PortalAccordionStrip

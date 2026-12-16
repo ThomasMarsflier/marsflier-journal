@@ -998,7 +998,7 @@ html[data-motion="off"] *::after {
     inset 0 4px 0 0 color-mix(in srgb, var(--text-primary) 24%, transparent);
 }
 
-/* The Fold 风格多层次报刊油墨字色系统 */
+/* The Fold 风格多层次多色报刊油墨字色系统（仿套色凸版印刷） */
 :root,
 .light {
   --ink-kicker: #b33a27;
@@ -1006,6 +1006,23 @@ html[data-motion="off"] *::after {
   --ink-body: #2c2824;
   --ink-meta: #6e675f;
   --ink-rule: rgba(18, 16, 14, 0.16);
+
+  /* 套色油墨色板：朱砂 / 群青 / 石绿 / 赭黄 / 绛紫 / 黛青 */
+  --ink-vermilion: #b33a27;
+  --ink-indigo: #234c78;
+  --ink-sage: #29634e;
+  --ink-ochre: #9a621a;
+  --ink-plum: #7a3358;
+  --ink-teal: #1f636b;
+
+  /* 差异化微染色标题墨水与正文墨水（克制耐读、层次分明） */
+  --ink-headline-warm: #2c1711;
+  --ink-headline-indigo: #152a45;
+  --ink-headline-sage: #153328;
+  --ink-headline-ochre: #3b260c;
+  --ink-headline-plum: #381529;
+  --ink-body-warm: #362c27;
+  --ink-body-cool: #243242;
 }
 
 .dark {
@@ -1014,6 +1031,36 @@ html[data-motion="off"] *::after {
   --ink-body: #cfc8bc;
   --ink-meta: #8e9baa;
   --ink-rule: rgba(247, 243, 235, 0.14);
+
+  /* 暗夜纸面套色油墨：低刺眼、高识别度的暖冷油墨层次 */
+  --ink-vermilion: #e8836b;
+  --ink-indigo: #84b6e3;
+  --ink-sage: #7cc7a7;
+  --ink-ochre: #e3b76f;
+  --ink-plum: #d890b6;
+  --ink-teal: #74c7cf;
+
+  /* 暗夜微染色标题墨水与正文墨水 */
+  --ink-headline-warm: #f9e6d8;
+  --ink-headline-indigo: #d8e9fa;
+  --ink-headline-sage: #d5f0e4;
+  --ink-headline-ochre: #f7e6c4;
+  --ink-headline-plum: #f3dce9;
+  --ink-body-warm: #d9cfc2;
+  --ink-body-cool: #c5d2e0;
+}
+
+/* 3D 圆柱桌沿纸面弯曲辅助样式 */
+.broadsheet-3d-stage {
+  perspective: 1400px;
+  transform-style: preserve-3d;
+}
+
+.broadsheet-cylinder-rib {
+  transform-origin: 50% 0%;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 

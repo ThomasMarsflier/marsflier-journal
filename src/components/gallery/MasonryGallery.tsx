@@ -34,6 +34,7 @@ import { useGlobalMusic } from "@/components/providers/GlobalMusicProvider";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { Edition } from "./Edition";
 import { COLLECTION_MAP, COLLECTIONS, isContentCollection, resolveEntryCollection } from "@/lib/collections";
+import { getCollectionInk } from "@/lib/editorial-ink";
 import { useColumnCount } from "@/lib/hooks";
 import { formatDate } from "@/lib/motion";
 import type {
@@ -183,6 +184,8 @@ function FlowingBroadsheetArticle({
   colCount: number;
   onSelect: (entry: Entry) => void;
 }) {
+  const colKey = resolveEntryCollection(entry);
+  const ink = getCollectionInk(colKey);
   const maxLen = colCount <= 2 ? 1050 : colCount === 3 ? 920 : colCount === 4 ? 780 : 620;
   const paragraphs = extractBroadsheetParagraphs(entry, maxLen);
 
@@ -198,13 +201,19 @@ function FlowingBroadsheetArticle({
           onSelect(entry);
         }
       }}
-      className="group mb-5 cursor-pointer border-t-2 border-[var(--ink-headline)]/80 border-b border-[var(--ink-rule)] pt-2.5 pb-3.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
+      style={
+        {
+          borderTopColor: ink.rule,
+          "--article-ink": ink.kicker,
+        } as React.CSSProperties
+      }
+      className="group mb-5 cursor-pointer border-t-2 border-b border-b-[var(--ink-rule)] pt-2.5 pb-3.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
     >
       {/* 标题区与眉标绑定在一起，绝不会孤零零悬在栏底 */}
       <div className="[break-inside:avoid] [break-after:avoid]">
         <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[8.5px] uppercase tracking-[0.18em]">
-          <span className="font-semibold text-[var(--ink-kicker)]">
-            {COLLECTION_MAP[resolveEntryCollection(entry)].title}
+          <span className="font-semibold" style={{ color: ink.kicker }}>
+            {COLLECTION_MAP[colKey].title}
             {issueNumber ? ` · NO.${String(issueNumber).padStart(2, "0")}` : ""}
           </span>
           <span className="text-[var(--ink-meta)]">
@@ -214,8 +223,9 @@ function FlowingBroadsheetArticle({
         </div>
 
         <h3
+          style={{ color: ink.headline }}
           className={cn(
-            "font-serif font-bold leading-[1.18] tracking-[-0.015em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)] [text-wrap:balance]",
+            "font-serif font-bold leading-[1.18] tracking-[-0.015em] transition-opacity group-hover:opacity-75 [text-wrap:balance]",
             colCount <= 2
               ? "text-[clamp(1.45rem,2.2vw,2.05rem)]"
               : colCount === 3
@@ -242,13 +252,16 @@ function FlowingBroadsheetArticle({
 
       {/* 流动正文：不锁死整块高度，自然跨栏续读 */}
       {paragraphs.length > 0 && (
-        <div className="mt-2 space-y-1.5 text-justify font-serif text-[12px] leading-[1.66] text-[var(--ink-body)] [orphans:2] [widows:2]">
+        <div
+          style={{ color: ink.body }}
+          className="mt-2 space-y-1.5 text-justify font-serif text-[12px] leading-[1.66] [orphans:2] [widows:2]"
+        >
           {paragraphs.map((p, idx) => (
             <p
               key={idx}
               className={cn(
                 idx === 0 &&
-                  "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[1.95rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
+                  "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[1.95rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--article-ink)]",
               )}
             >
               {p}
@@ -258,7 +271,10 @@ function FlowingBroadsheetArticle({
       )}
 
       {entry.tags.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 font-mono text-[8.5px] tracking-[0.1em] text-[var(--ink-meta)] [break-inside:avoid]">
+        <div
+          style={{ color: ink.kicker }}
+          className="mt-2 flex flex-wrap items-center gap-x-2 font-mono text-[8.5px] tracking-[0.1em] opacity-80 [break-inside:avoid]"
+        >
           {entry.tags.slice(0, 3).map((t) => (
             <span key={t}>#{t}</span>
           ))}
@@ -282,6 +298,8 @@ function BroadsheetSpanFeature({
   issueNumber?: number;
   onSelect: (entry: Entry) => void;
 }) {
+  const colKey = resolveEntryCollection(entry);
+  const ink = getCollectionInk(colKey);
   const paragraphs = extractBroadsheetParagraphs(entry, 1100);
 
   return (
@@ -296,21 +314,26 @@ function BroadsheetSpanFeature({
           onSelect(entry);
         }
       }}
-      style={{ columnSpan: "all" }}
-      className="group my-6 cursor-pointer border-y-2 border-[var(--ink-headline)]/80 bg-card/25 px-4 py-4 text-left shadow-[inset_0_0_0_3px_var(--bg-canvas),inset_0_0_0_4px_var(--ink-rule)] outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
+      style={
+        {
+          columnSpan: "all",
+          borderColor: "var(--ink-plum)",
+        } as React.CSSProperties
+      }
+      className="group my-6 cursor-pointer border-y-2 bg-card/25 px-4 py-4 text-left shadow-[inset_0_0_0_3px_var(--bg-canvas),inset_0_0_0_4px_var(--ink-rule)] outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink-plum)]"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-1 font-mono text-[9px] uppercase tracking-[0.22em]">
-        <span className="font-semibold text-[var(--ink-kicker)]">
-          FEATURE SPREAD · {COLLECTION_MAP[resolveEntryCollection(entry)].title}
+        <span className="font-semibold text-[var(--ink-plum)]">
+          FEATURE SPREAD · {COLLECTION_MAP[colKey].title}
           {issueNumber ? ` · NO.${String(issueNumber).padStart(2, "0")}` : ""}
         </span>
-        <span className="text-[var(--ink-meta)]">
+        <span className="text-[var(--ink-ochre)]">
           {formatDate(entry.created_at)}
           {entry.type === "essay" ? ` · ${entry.reading_minutes} MIN` : ""}
         </span>
       </div>
 
-      <h3 className="font-serif text-[clamp(1.6rem,2.8vw,2.45rem)] font-bold leading-[1.12] tracking-[-0.015em] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)] [text-wrap:balance]">
+      <h3 className="font-serif text-[clamp(1.6rem,2.8vw,2.45rem)] font-bold leading-[1.12] tracking-[-0.015em] text-[var(--ink-headline-plum)] transition-opacity group-hover:opacity-80 [text-wrap:balance]">
         {entry.title}
       </h3>
 
@@ -327,13 +350,16 @@ function BroadsheetSpanFeature({
           </figure>
         )}
         {paragraphs.length > 0 && (
-          <div className="space-y-1.5 text-justify font-serif text-[12.5px] leading-[1.68] text-[var(--ink-body)] md:columns-2 md:gap-6">
+          <div
+            style={{ color: ink.body }}
+            className="space-y-1.5 text-justify font-serif text-[12.5px] leading-[1.68] md:columns-2 md:gap-6"
+          >
             {paragraphs.map((p, idx) => (
               <p
                 key={idx}
                 className={cn(
                   idx === 0 &&
-                    "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.1rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-kicker)]",
+                    "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.1rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-plum)]",
                 )}
               >
                 {p}
@@ -355,9 +381,9 @@ function FlowingBriefsColumn({
   onSelect: (entry: Entry) => void;
 }) {
   return (
-    <div className="mb-5 border-t-2 border-[var(--ink-headline)]/80 bg-[var(--ink-headline)]/[0.03] px-3 py-2.5 text-left">
+    <div className="mb-5 border-t-2 border-t-[var(--ink-ochre)] bg-[var(--ink-headline)]/[0.03] px-3 py-2.5 text-left">
       <div className="mb-1 flex items-center justify-between border-b border-[var(--ink-rule)] pb-1 font-mono text-[8.5px] uppercase tracking-[0.2em] [break-after:avoid]">
-        <span className="font-semibold text-[var(--ink-kicker)]">CLASSIFIED BRIEFS</span>
+        <span className="font-semibold text-[var(--ink-ochre)]">CLASSIFIED BRIEFS</span>
         <span className="text-[var(--ink-meta)]">闪念电报</span>
       </div>
       <div className="divide-y divide-[var(--ink-rule)]">
@@ -376,13 +402,13 @@ function FlowingBriefsColumn({
                   onSelect(item);
                 }
               }}
-              className="group cursor-pointer py-2 last:pb-0.5 outline-none [break-inside:avoid] focus-visible:ring-1 focus-visible:ring-[var(--ink-kicker)]"
+              className="group cursor-pointer py-2 last:pb-0.5 outline-none [break-inside:avoid] focus-visible:ring-1 focus-visible:ring-[var(--ink-ochre)]"
             >
               <div className="flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.15em] text-[var(--ink-meta)]">
-                <span className="font-semibold text-[var(--ink-kicker)]">FRAGMENT</span>
+                <span className="font-semibold text-[var(--ink-ochre)]">FRAGMENT</span>
                 <span>{formatDate(item.created_at)}</span>
               </div>
-              <h4 className="mt-0.5 font-serif text-[13.5px] font-bold leading-[1.3] text-[var(--ink-headline)] transition-colors group-hover:text-[var(--ink-kicker)]">
+              <h4 className="mt-0.5 font-serif text-[13.5px] font-bold leading-[1.3] text-[var(--ink-headline-ochre)] transition-opacity group-hover:opacity-75">
                 {item.title}
               </h4>
               {showBody && (
@@ -1013,6 +1039,7 @@ export function MasonryGallery({
             </button>
             {COLLECTIONS.map((col) => {
               const active = filter === col.key;
+              const ink = getCollectionInk(col.key);
               return (
                 <button
                   key={col.key}
@@ -1026,6 +1053,11 @@ export function MasonryGallery({
                       : "border-[var(--ink-rule)] bg-transparent text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]",
                   )}
                 >
+                  <span
+                    aria-hidden
+                    className="size-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: active ? "currentColor" : ink.kicker }}
+                  />
                   <CollectionIcon collection={col.key} className="size-3 opacity-80" strokeWidth={1.6} />
                   <span>{col.title}</span>
                 </button>
