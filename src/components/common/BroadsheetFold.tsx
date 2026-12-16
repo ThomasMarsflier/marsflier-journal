@@ -13,6 +13,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
@@ -48,24 +49,52 @@ interface BroadsheetPaperProps {
 
 /**
  * The Fold 风格 3D 立体报刊舞台容器：
- * - 静置在「上半版」或「下半版」阅读时完全平铺（transform: none，确保文字锐利且内部 fixed 浮层正常工作）；
- * - 滚动跨越中缝折线（或点击“展开下半版 / 折回上半版”）时，整张报纸平滑拉远并向侧面 3/4 倾斜，
- *   在深色书桌空间中完整展现纸面沿圆弧中缝 3D 展开与折起的立体动态。
+ * - 实时测量中缝折线（#broadsheet-fold-crease）在整张大报中的精确像素纵坐标 creaseY，
+ *   将 perspectiveOrigin 与 transformOrigin 严格锁定在中缝正中心（50% ${creaseY}px），
+ *   确保 3D 缩放与侧倾始终围绕折线原地发生，绝不把上下两版内容拉出视口造成黑屏空白；
+ * - 静置在「上半版」或「下半版」阅读时自动释放 transform，保证排版锐利与 fixed 浮层正常定位。
  */
 export function BroadsheetPaper({ children, className }: BroadsheetPaperProps) {
   const { motionEnabled, playSound } = useSensory();
   const lenis = useLenis();
+  const paperRef = useRef<HTMLDivElement>(null);
   const foldAnchorRef = useRef<HTMLDivElement>(null);
+  const [creaseY, setCreaseY] = useState(960);
+
+  // 实时追踪中缝折线相对于整张大报顶部的精确像素位置，确保 3D 缩放/旋转轴心始终钉在折线上
+  useEffect(() => {
+    const updateCreaseY = () => {
+      const anchor = foldAnchorRef.current;
+      const paper = paperRef.current;
+      if (!anchor || !paper) return;
+      const paperRect = paper.getBoundingClientRect();
+      const anchorRect = anchor.getBoundingClientRect();
+      const nextY = Math.round(anchorRect.top - paperRect.top + anchorRect.height / 2);
+      if (nextY > 120) {
+        setCreaseY((prev) => (Math.abs(prev - nextY) > 4 ? nextY : prev));
+      }
+    };
+
+    const raf = window.requestAnimationFrame(updateCreaseY);
+    const ro = new ResizeObserver(updateCreaseY);
+    if (paperRef.current) ro.observe(paperRef.current);
+    window.addEventListener("resize", updateCreaseY, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("resize", updateCreaseY);
+    };
+  }, []);
 
   const { scrollYProgress } = useScroll({
     target: foldAnchorRef,
-    offset: ["start 92%", "start 10%"],
+    offset: ["start 90%", "start 14%"],
   });
 
   const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 105,
-    damping: 24,
-    mass: 0.52,
+    stiffness: 115,
+    damping: 26,
+    mass: 0.48,
   });
 
   const [inFoldZone, setInFoldZone] = useState(false);
@@ -81,29 +110,32 @@ export function BroadsheetPaper({ children, className }: BroadsheetPaperProps) {
     setIsFlatBelow((prev) => (prev === nextFlatBelow ? prev : nextFlatBelow));
   });
 
-  // 整张大报在跨折线时的 3D 摄影机拉远 + 3/4 侧倾（复刻 thefold.news 立体展报瞬间）
-  const paperScale = useTransform(smoothProgress, [0, 0.24, 0.5, 0.78, 1], [1, 0.87, 0.81, 0.89, 1]);
+  // 克制自然的 3D 镜头拉远与 3/4 侧倾（围绕中缝原地展开，画面始终满载上下两版真实报刊内容）
+  const paperScale = useTransform(
+    smoothProgress,
+    [0, 0.25, 0.5, 0.78, 1],
+    [1, 0.91, 0.87, 0.92, 1],
+  );
   const paperRotateY = useTransform(
     smoothProgress,
-    [0, 0.24, 0.5, 0.78, 1],
-    [0, -9.5, -12.5, -6.5, 0],
+    [0, 0.25, 0.5, 0.78, 1],
+    [0, -6.5, -8.5, -4.5, 0],
   );
   const paperRotateX = useTransform(
     smoothProgress,
-    [0, 0.24, 0.5, 0.78, 1],
-    [0, 4.2, 6, 3, 0],
+    [0, 0.25, 0.5, 0.78, 1],
+    [0, 2.5, 3.8, 2, 0],
   );
-  const paperShiftX = useTransform(smoothProgress, [0, 0.5, 1], [0, -14, 0]);
-  const studioGlowOpacity = useTransform(smoothProgress, [0, 0.5, 1], [0, 1, 0]);
+  const studioGlowOpacity = useTransform(smoothProgress, [0, 0.5, 1], [0, 0.55, 0]);
 
   const scrollToUnfold = useCallback(() => {
     playSound("drawer");
     const anchor = foldAnchorRef.current;
     if (!anchor) return;
-    const targetY = anchor.getBoundingClientRect().top + window.scrollY - 24;
+    const targetY = anchor.getBoundingClientRect().top + window.scrollY - 16;
     if (lenis) {
       lenis.scrollTo(targetY, {
-        duration: 1.45,
+        duration: 1.35,
         easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
       });
     } else {
@@ -115,7 +147,7 @@ export function BroadsheetPaper({ children, className }: BroadsheetPaperProps) {
     playSound("drawer");
     if (lenis) {
       lenis.scrollTo(0, {
-        duration: 1.45,
+        duration: 1.35,
         easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
       });
     } else {
@@ -124,6 +156,7 @@ export function BroadsheetPaper({ children, className }: BroadsheetPaperProps) {
   }, [lenis, playSound]);
 
   const active3D = motionEnabled && inFoldZone;
+  const originStr = `50% ${creaseY}px`;
 
   return (
     <BroadsheetFoldContext.Provider
@@ -142,33 +175,33 @@ export function BroadsheetPaper({ children, className }: BroadsheetPaperProps) {
           "relative mx-auto w-full max-w-[1460px] px-2 py-2 sm:px-5 sm:py-4 md:px-7 md:py-5",
           className,
         )}
-        style={active3D ? { perspective: "1750px", perspectiveOrigin: "50% 42%" } : undefined}
+        style={active3D ? { perspective: "1800px", perspectiveOrigin: originStr } : undefined}
       >
-        {/* 3D 展报时的深色书桌环境暗晕，强化悬浮纸张的立体纵深感 */}
+        {/* 轻微深色书桌暗晕，仅柔化边缘不遮挡任何报面内容 */}
         {motionEnabled && (
           <motion.div
             aria-hidden
             style={{ opacity: studioGlowOpacity }}
-            className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(ellipse_75%_65%_at_50%_45%,transparent_35%,rgba(0,0,0,0.62)_100%)]"
+            className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(ellipse_82%_75%_at_50%_50%,transparent_52%,rgba(0,0,0,0.48)_100%)]"
           />
         )}
 
         <motion.div
+          ref={paperRef}
           style={
             active3D
               ? {
                   scale: paperScale,
                   rotateY: paperRotateY,
                   rotateX: paperRotateX,
-                  x: paperShiftX,
-                  transformOrigin: "50% 42%",
+                  transformOrigin: originStr,
                   transformStyle: "preserve-3d",
                 }
               : undefined
           }
           className={cn(
-            "broadsheet-paper relative z-10 w-full border border-subtle bg-canvas shadow-[0_32px_100px_-24px_rgba(0,0,0,0.58)]",
-            active3D && "will-change-transform shadow-[0_48px_130px_-16px_rgba(0,0,0,0.85)]",
+            "broadsheet-paper relative z-10 w-full border border-subtle bg-canvas shadow-[0_32px_100px_-24px_rgba(0,0,0,0.52)]",
+            active3D && "will-change-transform shadow-[0_44px_110px_-18px_rgba(0,0,0,0.78)]",
           )}
         >
           {children}
@@ -185,15 +218,14 @@ interface BroadsheetFrontRollProps {
 
 /**
  * 大报上半幅（Above the fold · 头版）：
- * 静置时平铺桌面；在跨越中缝折线展开下半版时，上半幅沿底边轻柔向后微仰并落入柔和折影，
- * 与下半幅形成真实的两页纸张张开夹角。
+ * 跨越折线时沿底边轻柔向后微仰（0° → 8°），头版标题、配图与正文全程清晰可见。
  */
 export function BroadsheetFrontRoll({ children, className }: BroadsheetFrontRollProps) {
   const { motionEnabled } = useSensory();
   const { smoothProgress, inFoldZone } = useBroadsheetFold();
 
-  const rotateX = useTransform(smoothProgress, [0, 0.35, 0.78, 1], [0, 5.5, 13.5, 16]);
-  const rollShadeOpacity = useTransform(smoothProgress, [0, 0.3, 0.75, 1], [0, 0.14, 0.34, 0.42]);
+  const rotateX = useTransform(smoothProgress, [0, 0.4, 0.85, 1], [0, 3.5, 7.5, 9]);
+  const rollShadeOpacity = useTransform(smoothProgress, [0, 0.35, 0.85, 1], [0, 0.08, 0.2, 0.26]);
   const active3D = motionEnabled && inFoldZone;
 
   return (
@@ -219,7 +251,7 @@ export function BroadsheetFrontRoll({ children, className }: BroadsheetFrontRoll
           <motion.div
             aria-hidden
             style={{ opacity: rollShadeOpacity }}
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-44 bg-gradient-to-t from-black/48 via-black/14 to-transparent"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-32 bg-gradient-to-t from-black/32 via-black/10 to-transparent"
           />
         )}
       </motion.div>
@@ -228,18 +260,16 @@ export function BroadsheetFrontRoll({ children, className }: BroadsheetFrontRoll
 }
 
 /**
- * 7 层嵌套 3D 圆柱弯曲纸条（构成光滑圆润的纸面折弧，而非锐利直折角）：
- * 顶部纸条承接暖色高光脊线，中段自然过渡，底部平滑落入折痕暗部；
- * 随着展开下半版，7 段弧度同时从 46° 圆弧顺滑展平至 0°。
+ * 6 层嵌套 3D 圆柱弯曲纸条（总高 42px，紧凑贴合上下版内容，圆润折弧而非生硬锐角）：
+ * 顶部承接暖色纸脊高光，底部微暗，随展开顺滑展平至 0°。
  */
 const CYLINDER_RIBS = [
-  { angle: -4.5, light: "rgba(255, 250, 240, 0.28)", shade: "transparent" },
-  { angle: -6.5, light: "rgba(255, 248, 236, 0.16)", shade: "transparent" },
-  { angle: -7.5, light: "rgba(255, 248, 236, 0.06)", shade: "rgba(0, 0, 0, 0.08)" },
-  { angle: -8.0, light: "transparent", shade: "rgba(0, 0, 0, 0.18)" },
-  { angle: -7.5, light: "transparent", shade: "rgba(0, 0, 0, 0.30)" },
-  { angle: -6.5, light: "transparent", shade: "rgba(0, 0, 0, 0.42)" },
-  { angle: -5.5, light: "transparent", shade: "rgba(0, 0, 0, 0.50)" },
+  { angle: -3.5, light: "rgba(255, 250, 240, 0.22)", shade: "transparent" },
+  { angle: -5.0, light: "rgba(255, 248, 236, 0.12)", shade: "transparent" },
+  { angle: -6.0, light: "rgba(255, 248, 236, 0.04)", shade: "rgba(0, 0, 0, 0.06)" },
+  { angle: -6.0, light: "transparent", shade: "rgba(0, 0, 0, 0.14)" },
+  { angle: -5.0, light: "transparent", shade: "rgba(0, 0, 0, 0.22)" },
+  { angle: -3.5, light: "transparent", shade: "rgba(0, 0, 0, 0.28)" },
 ] as const;
 
 function NestedCylinderRib({
@@ -256,14 +286,14 @@ function NestedCylinderRib({
   return (
     <motion.div
       style={{ rotateX }}
-      className="broadsheet-cylinder-rib relative h-[8px] w-full bg-canvas will-change-transform"
+      className="broadsheet-cylinder-rib relative h-[7px] w-full bg-canvas will-change-transform"
     >
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 border-x border-[var(--ink-rule)]/45"
       />
 
-      {index === 3 && (
+      {index === 2 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <div className="h-[1px] w-full border-t border-dashed border-[var(--ink-rule)]" />
         </div>
@@ -294,24 +324,22 @@ function NestedCylinderRib({
 
 /**
  * 报纸中缝折线（The Fold Crease）：
- * - 作为整套 3D 折叠过渡的滚动锚点（#broadsheet-fold-crease）；
- * - 兼具 7 层圆弧弯曲纸面与可点击的「展开下半版 / 折回上半版」交互提示条（复刻 thefold.news）。
+ * 紧贴上下版内容之间，既充当 3D 圆弧折痕与滚动锚点，又提供一键展开/折回交互按钮。
  */
 export function BroadsheetTableEdgeBend() {
   const { motionEnabled } = useSensory();
   const { foldAnchorRef, smoothProgress, isFolded, scrollToUnfold, scrollToFold } =
     useBroadsheetFold();
 
-  // 1 = 完整圆弧折垂；0 = 完全展开平铺
-  const bendProgress = useTransform(smoothProgress, [0, 0.84, 1], [1, 0.1, 0]);
-  const undersideCastOpacity = useTransform(bendProgress, [0, 1], [0, 0.65]);
+  const bendProgress = useTransform(smoothProgress, [0, 0.85, 1], [1, 0.1, 0]);
+  const undersideCastOpacity = useTransform(bendProgress, [0, 1], [0, 0.42]);
 
   if (!motionEnabled) {
     return (
       <div
         id="broadsheet-fold-crease"
         ref={foldAnchorRef}
-        className="relative z-20 flex items-center justify-between border-y border-[var(--ink-rule)] bg-canvas px-4 py-2.5 font-mono text-[9.5px] uppercase tracking-[0.24em] text-[var(--ink-meta)] sm:px-6"
+        className="relative z-20 flex items-center justify-between border-y border-[var(--ink-rule)] bg-canvas px-4 py-2 font-mono text-[9.5px] uppercase tracking-[0.24em] text-[var(--ink-meta)] sm:px-6"
       >
         <span>THE FOLD · PAGE A2</span>
         <button
@@ -329,22 +357,19 @@ export function BroadsheetTableEdgeBend() {
     <div
       id="broadsheet-fold-crease"
       ref={foldAnchorRef}
-      className="broadsheet-3d-stage relative z-30 h-[56px] w-full select-none overflow-visible bg-canvas"
+      className="broadsheet-3d-stage relative z-30 h-[42px] w-full select-none overflow-visible bg-canvas"
       style={{ transformStyle: "preserve-3d" }}
     >
-      {/* 折线底部的柔和环境投影（随纸张完全展平自然消散） */}
       <motion.div
         aria-hidden
         style={{ opacity: undersideCastOpacity }}
-        className="pointer-events-none absolute inset-x-2 -bottom-4 z-0 h-8 rounded-b-full bg-black/55 blur-md"
+        className="pointer-events-none absolute inset-x-3 -bottom-3 z-0 h-6 rounded-b-full bg-black/40 blur-md"
       />
 
-      {/* 7 层嵌套 3D 圆弧折面 */}
       <div aria-hidden className="relative z-10 w-full" style={{ transformStyle: "preserve-3d" }}>
         <NestedCylinderRib index={0} bendProgress={bendProgress} />
       </div>
 
-      {/* 中缝交互提示条：复刻 thefold.news “This newspaper, folded. Unfold to read it up” */}
       <div className="absolute inset-0 z-20 flex items-center justify-between px-4 font-mono text-[9px] uppercase tracking-[0.2em] text-[var(--ink-meta)] sm:px-6">
         <span className="flex items-center gap-2">
           <span className="inline-block size-1.5 rounded-full bg-[var(--ink-kicker)]" />
@@ -375,24 +400,22 @@ interface BroadsheetLowerRollProps {
 
 /**
  * 大报下半幅（Below the fold · 栏目索引与作品画廊）：
- * - 未展开前沿折线向下折垂（-62deg）并处于较深的折下暗部；
- * - 随滚动（或点击展开）从折线下方顺滑向上翻展至 0deg，同时方向性投影消散、暖色折脊光带掠过；
- * - 完全展平后自动释放 transform（isFlatBelow），保证画廊内所有 fixed 浮层与排版 100% 锐利原生。
+ * - 初始沿折线微折 -34°（保持透视纵深的同时，栏目索引与画廊标题/图片始终清晰可见，绝不压扁变黑）；
+ * - 随滚动平滑翻展至 0°，克制的折影（≤ 0.34）顺滑消散；
+ * - 完全展平后自动释放 transform，保证画廊内所有 fixed 浮层与排版 100% 锐利原生。
  */
 export function BroadsheetLowerRoll({ children, className }: BroadsheetLowerRollProps) {
   const { motionEnabled } = useSensory();
   const { smoothProgress, isFlatBelow } = useBroadsheetFold();
 
-  const rotateX = useTransform(smoothProgress, [0, 0.22, 0.58, 0.9, 1], [-62, -44, -15, -2, 0]);
-  const translateY = useTransform(smoothProgress, [0, 0.6, 1], [-18, -6, 0]);
-  const drapeShadowOpacity = useTransform(smoothProgress, [0, 0.35, 0.74, 1], [0.76, 0.42, 0.12, 0]);
+  const rotateX = useTransform(smoothProgress, [0, 0.28, 0.65, 0.92, 1], [-34, -22, -8, -1, 0]);
+  const drapeShadowOpacity = useTransform(smoothProgress, [0, 0.4, 0.78, 1], [0.34, 0.2, 0.06, 0]);
   const crestHighlightOpacity = useTransform(
     smoothProgress,
-    [0, 0.32, 0.68, 1],
-    [0.2, 0.34, 0.14, 0],
+    [0, 0.35, 0.72, 1],
+    [0.16, 0.24, 0.1, 0],
   );
 
-  // 一旦完全展平到下半版阅读，释放 transform 以免影响 GalleryZoomDial / PhotoLightbox 的 fixed 定位
   const active3D = motionEnabled && !isFlatBelow;
 
   return (
@@ -405,7 +428,6 @@ export function BroadsheetLowerRoll({ children, className }: BroadsheetLowerRoll
           active3D
             ? {
                 rotateX,
-                y: translateY,
                 transformOrigin: "50% 0%",
                 transformStyle: "preserve-3d",
               }
@@ -415,17 +437,15 @@ export function BroadsheetLowerRoll({ children, className }: BroadsheetLowerRoll
       >
         {motionEnabled && !isFlatBelow && (
           <>
-            {/* 展开瞬间沿折线掠过的纸面漫反射高光脊 */}
             <motion.div
               aria-hidden
               style={{ opacity: crestHighlightOpacity }}
-              className="pointer-events-none absolute inset-x-0 top-0 z-30 h-20 bg-gradient-to-b from-white/26 via-white/8 to-transparent"
+              className="pointer-events-none absolute inset-x-0 top-0 z-30 h-14 bg-gradient-to-b from-white/20 via-white/6 to-transparent"
             />
-            {/* 折在下方的方向性深阴影：随纸张向上翻展逐渐被顶光照亮 */}
             <motion.div
               aria-hidden
               style={{ opacity: drapeShadowOpacity }}
-              className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[420px] bg-gradient-to-b from-black/75 via-black/38 to-transparent"
+              className="pointer-events-none absolute inset-x-0 top-0 z-20 h-56 bg-gradient-to-b from-black/45 via-black/16 to-transparent"
             />
           </>
         )}
