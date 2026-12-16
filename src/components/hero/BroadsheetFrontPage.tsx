@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { useSensory } from "@/components/providers/SensoryProvider";
 import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
+import { isPublicEntry } from "@/lib/entry-access";
 import { getCollectionInk } from "@/lib/editorial-ink";
 import { EASE, formatDate } from "@/lib/motion";
 import type { DailyLuminaireItem, Entry, GalleryFilter, Profile } from "@/lib/types";
@@ -118,7 +119,7 @@ export function BroadsheetFrontPage({
   onJumpSection,
   onSelectEntry,
 }: BroadsheetFrontPageProps) {
-  const { isAdmin } = useReaderAuth();
+  const { isAdmin, user } = useReaderAuth();
   const { playSound } = useSensory();
 
   const luminaires = useMemo<DailyLuminaireItem[]>(
@@ -213,7 +214,10 @@ export function BroadsheetFrontPage({
   };
 
   const leadParagraphs = useMemo(
-    () => (leadEntry ? extractPrintParagraphs(leadEntry, 780) : []),
+    () => {
+      const excerpt = leadEntry?.excerpt?.trim().replace(/\s+/g, " ") ?? "";
+      return excerpt ? [excerpt.length > 160 ? `${excerpt.slice(0, 160).trimEnd()}…` : excerpt] : [];
+    },
     [leadEntry],
   );
 
@@ -500,7 +504,7 @@ export function BroadsheetFrontPage({
                           key={i}
                           className={cn(
                             i === 0 &&
-                              "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-vermilion)]",
+                              "line-clamp-5 first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-vermilion)]",
                           )}
                         >
                           {para}
@@ -513,7 +517,7 @@ export function BroadsheetFrontPage({
                 <div className="mt-2.5 flex items-center justify-between border-t border-[var(--ink-rule)] pt-1.5 font-mono text-[9px] tracking-[0.14em]">
                   <span className="text-[var(--ink-ochre)]">BY {profile.name.toUpperCase()}</span>
                   <span className="text-[var(--ink-indigo)]">
-                    {leadEntry.tags[0] ? `#${leadEntry.tags[0]}` : "PAGE A1"}
+                    {!user && !isPublicEntry(leadEntry) ? "可先试读 · 全文需登录" : leadEntry.tags[0] ? `#${leadEntry.tags[0]}` : "PAGE A1"}
                   </span>
                 </div>
               </div>

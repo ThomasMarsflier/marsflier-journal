@@ -80,6 +80,7 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
         collectionTitle={COLLECTION_MAP[resolveEntryCollection(entry)].title}
         dateLabel={formatDate(entry.created_at)}
         coverUrl={"cover_url" in entry && entry.cover_url ? entry.cover_url : undefined}
+        excerpt={resolveEntryCollection(entry) === "politics" ? undefined : entry.excerpt}
       />
     );
   }
@@ -149,8 +150,8 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
           entry.aspect_ratio === "3:4" ||
           entry.aspect_ratio === "2:3" ||
           entry.aspect_ratio === "9:16" ? (
-            <div className="mb-8 flex flex-col gap-6 sm:flex-row sm:items-center">
-              <div className="aspect-[3/4] w-40 shrink-0 overflow-hidden rounded-[18px] border border-subtle bg-card shadow-card sm:w-48">
+            <div className="mb-8 flex items-center gap-4 sm:gap-6">
+              <div className="aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-[18px] border border-subtle bg-card shadow-card sm:w-48">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   style={coverPosition(entry.meta)}
@@ -174,13 +175,13 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
             </div>
           ) : (
             <div className="mb-8">
-              <div className="mb-7 overflow-hidden rounded-[22px] border border-subtle bg-card/60 shadow-card">
+              <div className="mb-4 overflow-hidden rounded-[18px] border border-subtle bg-card/60 shadow-card">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   style={coverPosition(entry.meta)}
             src={entry.cover_url}
                   alt={entry.title}
-                  className="mx-auto max-h-[58vh] w-full object-cover object-[50%_20%]"
+                  className="mx-auto max-h-[min(24vh,220px)] w-full object-cover object-[50%_20%]"
                 />
               </div>
               <h1 className="font-serif text-3xl font-bold leading-tight tracking-wide sm:text-4xl">

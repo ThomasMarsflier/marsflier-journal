@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { resolveEntryCollection } from "@/lib/collections";
 import { JournalShell } from "@/components/home/JournalShell";
 import { getHomeData } from "@/lib/supabase/queries";
 import type { WeReadOverview } from "@/lib/types";
@@ -46,7 +47,7 @@ async function getCachedHomePayload() {
   ]);
 
   const stats = [
-    { label: "随笔", value: entries.filter((e) => e.type === "essay").length },
+    { label: "随笔", value: entries.filter((e) => resolveEntryCollection(e) === "essay").length },
     { label: "藏书", value: weread.shelf.totalPublic },
     { label: "音乐", value: tracks.length },
   ];

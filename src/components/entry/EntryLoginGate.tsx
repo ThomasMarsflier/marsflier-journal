@@ -23,6 +23,7 @@ interface EntryLoginGateProps {
   collectionTitle: string;
   dateLabel: string;
   coverUrl?: string;
+  excerpt?: string;
 }
 
 /**
@@ -35,6 +36,7 @@ export function EntryLoginGate({
   collectionTitle,
   dateLabel,
   coverUrl,
+  excerpt,
 }: EntryLoginGateProps) {
   const router = useRouter();
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
@@ -154,9 +156,15 @@ export function EntryLoginGate({
           <h1 className="mt-4 font-serif text-2xl font-bold leading-snug text-ink">{title}</h1>
           <p className="mt-1.5 font-mono text-[11px] text-muted">{dateLabel}</p>
 
+          {excerpt?.trim() && (
+            <section aria-label="文章试读" className="mt-4 border-y border-subtle py-3">
+              <p className="font-mono text-[10px] tracking-widest text-accent">PREVIEW · 试读</p>
+              <p className="mt-1 whitespace-pre-line font-serif text-[16px] leading-relaxed text-ink">{excerpt}</p>
+            </section>
+          )}
           <p className="mt-4 rounded-[14px] border border-subtle bg-canvas/70 px-3.5 py-2.5 text-[12.5px] leading-5 text-muted">
             <Sparkles className="mr-1.5 inline size-3.5 text-accent" />
-            本文仅对登录访客开放完整阅读。使用邮箱登录或 10 秒免费注册，即可解锁全站公开发布的作品、跨设备收藏夹与阅读足迹。
+            全文需登录。登录后也可跨设备同步收藏和阅读足迹。
           </p>
 
           {/* 登录 / 注册双态切换 */}

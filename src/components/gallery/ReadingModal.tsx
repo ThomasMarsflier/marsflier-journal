@@ -317,7 +317,7 @@ export function ReadingModal({
             <div
               ref={scrollBodyRef}
               data-lenis-prevent
-              className="flex-1 overflow-y-auto px-5 py-6 pb-[calc(28px+env(safe-area-inset-bottom))] sm:px-12 sm:py-10"
+              className="flex-1 overflow-y-auto px-5 py-6 pb-[calc(28px+env(safe-area-inset-bottom))] sm:px-12 sm:py-6"
             >
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
@@ -327,7 +327,7 @@ export function ReadingModal({
               >
                 <ModalEntryHeader entry={entry} issueNumber={issueNumber} />
 
-                <div className="my-8 h-px bg-[var(--border-subtle)]" />
+                <div className="my-4 h-px bg-[var(--border-subtle)]" />
 
                 {user || isPublicEntry(entry) ? (
                   <>
@@ -466,8 +466,8 @@ function ModalEntryHeader({ entry, issueNumber }: { entry: Entry; issueNumber?: 
 
       if (isPortraitLayout) {
         return (
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-            <div className="aspect-[3/4] w-36 shrink-0 overflow-hidden rounded-[16px] border border-subtle bg-card shadow-card sm:w-44">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <div className="aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-[16px] border border-subtle bg-card shadow-card sm:w-44">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 style={coverPosition(entry.meta)}
@@ -494,13 +494,13 @@ function ModalEntryHeader({ entry, issueNumber }: { entry: Entry; issueNumber?: 
 
       return (
         <div>
-          <div className="mb-7 overflow-hidden rounded-[18px] border border-subtle bg-card/60">
+          <div className="mb-4 overflow-hidden rounded-[18px] border border-subtle bg-card/60">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               style={coverPosition(entry.meta)}
             src={entry.cover_url}
               alt={entry.title}
-              className="mx-auto max-h-[52vh] w-full object-cover object-[50%_20%]"
+              className="mx-auto max-h-[min(24vh,200px)] w-full object-cover object-[50%_20%]"
             />
           </div>
           <h1 className="font-serif text-3xl font-bold leading-tight tracking-wide sm:text-4xl">

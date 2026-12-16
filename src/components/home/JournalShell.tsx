@@ -74,6 +74,8 @@ export function JournalShell({
   const { user, isAdmin, recordRead } = useReaderAuth();
   const { motionEnabled, playSound } = useSensory();
   const [entries, setEntries] = useState<Entry[]>(initialEntries);
+  // 正文补全只更新画廊；头版不随异步 passages 重新选稿或排版。
+  const [frontPageEntries, setFrontPageEntries] = useState(initialEntries);
   const [filter, setFilter] = useState<GalleryFilter>("all");
   const [pressState, setPressState] = useState<PressTransitionState | null>(null);
   const [activeEntry, setActiveEntry] = useState<Entry | null>(null);
@@ -316,7 +318,7 @@ export function JournalShell({
           <BroadsheetFrontRoll>
             <HeroColophon
               profile={profile}
-              entries={entries}
+              entries={frontPageEntries}
               stats={stats}
               galleryRef={accordionRef}
               onOpenReaderPass={() => setReaderOpen(true)}
@@ -395,6 +397,7 @@ export function JournalShell({
         onClose={() => setMemoOpen(false)}
         onCreated={(created) => {
           setEntries((prev) => [created, ...prev]);
+          setFrontPageEntries((prev) => [created, ...prev]);
         }}
       />
 

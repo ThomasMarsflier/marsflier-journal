@@ -58,6 +58,18 @@ export function ReaderPassDrawer({
   useEffect(() => {
     if (open) playSound("drawer");
   }, [open, playSound]);
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [open, onClose]);
+
+  const preview = pendingEntry && resolveEntryCollection(pendingEntry) !== "politics"
+    ? pendingEntry.excerpt?.trim()
+    : "";
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -220,14 +232,20 @@ export function ReaderPassDrawer({
 
                   <h3 className="mt-3 font-serif text-[19px] font-bold leading-snug text-ink">
                     {pendingEntry
-                      ? `登录后解锁《${pendingEntry.title}》`
+                      ? pendingEntry.title
                       : authMode === "signin"
                         ? "欢迎回来，开启你的阅读书签"
                         : "领取专属访客通行证"}
                   </h3>
-                  <p className="mt-1.5 text-[12.5px] leading-5 text-muted">
+                  {preview && (
+                    <section aria-label="文章试读" className="mt-3 border-y border-subtle py-3">
+                      <p className="font-mono text-[10px] tracking-widest text-accent">PREVIEW · 试读</p>
+                      <p className="mt-1 whitespace-pre-line font-serif text-[15px] leading-relaxed text-ink">{preview}</p>
+                    </section>
+                  )}
+                  <p className="mt-2 text-[12.5px] leading-5 text-muted">
                     {pendingEntry
-                      ? "全站文章仅对登录访客开放阅读，完成登录或 10 秒注册后将立即为你打开全文。"
+                      ? "全文需登录。完成登录后会自动打开这篇文章。"
                       : "登录即可阅读全站公开作品，跨设备同步收藏与阅读足迹。"}
                   </p>
 

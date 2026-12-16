@@ -40,13 +40,16 @@ export function ReadingPreferences({slug, containerRef, ready = true, children}:
     try { localStorage.setItem("marsflier:reading-preferences", JSON.stringify({fontSize:size,lineHeight:height,wide:width})); } catch {}
   }
   return <div data-reader-focus={focus} className="reader-preferences" style={{"--reader-size":`${fontSize}px`,"--reader-leading":lineHeight,"--reader-width":wide?"100%":"640px"} as React.CSSProperties}>
-    <div aria-label="阅读设置" className="mb-7 flex flex-wrap items-center gap-2 rounded-2xl border border-subtle bg-canvas p-3 text-xs text-muted">
+    <details className="mb-4 text-xs text-muted">
+      <summary className="w-fit cursor-pointer rounded-full border border-subtle px-3 py-2 hover:text-ink">阅读设置</summary>
+      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl border border-subtle bg-canvas p-3 text-xs text-muted">
       <label className="flex items-center gap-1">字号 <select aria-label="阅读字号" value={fontSize} onChange={e=>save(Number(e.target.value),lineHeight,wide)} className="bg-card p-2">{[16,18,20,22,24].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
       <label className="flex items-center gap-1">行距 <select aria-label="阅读行距" value={lineHeight} onChange={e=>save(fontSize,Number(e.target.value),wide)} className="bg-card p-2">{[1.6,1.95,2.3].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
       <button className="min-h-10 rounded-full border border-subtle px-3" onClick={()=>save(fontSize,lineHeight,!wide)} aria-pressed={wide}>{wide?"宽版":"窄版"}</button>
       <button className="min-h-10 rounded-full border border-subtle px-3" onClick={()=>setFocus(!focus)} aria-pressed={focus}>{focus?"退出专注":"专注阅读"}</button>
       {resume>0.03&&resume<0.97&&<button className="min-h-10 px-3 text-accent" onClick={()=>{const el=containerRef?.current;if(el)el.scrollTo({top:resume*(el.scrollHeight-el.clientHeight),behavior:"smooth"});else window.scrollTo({top:resume*(document.documentElement.scrollHeight-innerHeight),behavior:"smooth"});setResume(0)}}>接着上次读 · {Math.round(resume*100)}%</button>}
-    </div>
+      </div>
+    </details>
     <div className="reader-prose mx-auto" style={{maxWidth:"var(--reader-width)"}}>{children}</div>
   </div>;
 }
