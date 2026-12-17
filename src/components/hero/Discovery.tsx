@@ -7,7 +7,7 @@ import type {Entry, GalleryFilter} from "@/lib/types";
 import {EditionStrip} from "@/components/site/Edition";
 import s from "./discovery.module.css";
 
-export const modes=["浏览","报刊","极简"] as const;
+export const modes=["浏览","报刊","极简","速览"] as const;
 export type Mode=typeof modes[number];
 export function useMode(){
   const [mode,set]=useState<Mode>("浏览");

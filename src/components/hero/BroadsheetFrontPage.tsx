@@ -20,6 +20,7 @@ import { COLLECTION_MAP, resolveEntryCollection } from "@/lib/collections";
 import { isPublicEntry } from "@/lib/entry-access";
 import { getCollectionInk } from "@/lib/editorial-ink";
 import { EASE, formatDate } from "@/lib/motion";
+import { ReadingBrief } from "./ReadingBrief";
 import { printDeck } from "@/lib/print-deck";
 import type { DailyLuminaireItem, Entry, GalleryFilter, Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -137,7 +138,7 @@ export function BroadsheetFrontPage({
       requestAnimationFrame(() => {
         const nav = document.getElementById("journal-topics");
         nav?.scrollIntoView({block:"start",behavior:"instant"});
-        nav?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true});
+        nav?.querySelector<HTMLElement>('[aria-pressed="true"], input[type=search]')?.focus({preventScroll:true});
       });
     }
     window.addEventListener(TOPIC_EVENT, reveal);
@@ -261,7 +262,7 @@ export function BroadsheetFrontPage({
   return (
     <section
       id="colophon"
-      aria-label="报刊头版"
+      aria-label={mode==="速览"?"Marsflier 速览":"报刊头版"}
       className="relative flex flex-col bg-canvas text-[var(--ink-headline)]"
     >
       {/* 1. 顶部紧凑报眉工具带 */}
@@ -291,8 +292,8 @@ export function BroadsheetFrontPage({
           </div>
         </div>
 
-        {/* 2. 宏大报刊主报头 */}
-        <div className="border-b-2 border-[var(--ink-headline)]/85 py-3 text-center sm:py-4 md:py-5">
+        {/* 2. 宏大报刊主报头；速览直接进入目录 */}
+        {mode!=="速览"&&<div className="border-b-2 border-[var(--ink-headline)]/85 py-3 text-center sm:py-4 md:py-5">
           <p className="font-mono text-[9px] uppercase tracking-[0.38em] text-[var(--ink-indigo)]">
             THE PERSONAL BROADSHEET · DIGITAL GARDEN &amp; ARCHIVE
           </p>
@@ -300,7 +301,7 @@ export function BroadsheetFrontPage({
           <h1 className="mt-1 flex items-baseline justify-center gap-2">
             <Nameplate name={profile.name}/>
           </h1>
-        </div>
+        </div>}
 
         {mode==="报刊"&&<>
         {/* 报头下紧凑元信息条 */}
@@ -380,7 +381,8 @@ export function BroadsheetFrontPage({
         </>}
       </header>
 
-      {mode!=="报刊"?<Discovery key={requested.serial} initialTopic={requested.topic} mode={mode} select={select} entries={entries}
+      {mode==="速览"?<ReadingBrief key={requested.serial} initialTopic={requested.topic} entries={entries} select={select}
+        onOpenSearch={onOpenSearch} onSelectEntry={onSelectEntry}/>:mode!=="报刊"?<Discovery key={requested.serial} initialTopic={requested.topic} mode={mode} select={select} entries={entries}
         onOpenSearch={onOpenSearch} onSelectEntry={onSelectEntry} onJumpSection={onJumpSection}
         onEnterCommunity={onEnterCommunity}/>:<>
       {/* 4. 灵活分区框选的高密度复古报刊头版：取消一条竖线到底，各专栏独立框选、错落有致 */}
