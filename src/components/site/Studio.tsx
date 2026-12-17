@@ -5,14 +5,15 @@ import {useSearchParams} from "next/navigation";
 import {ReaderPassDrawer} from "@/components/common/ReaderPassDrawer";
 import {useReaderAuth} from "@/components/providers/ReaderAuthProvider";
 import {createClient} from "@/lib/supabase/client";
-import {Portfolio} from "./Portfolio";
+import {Monitor, Smartphone, Maximize2, Minimize2, Check, Asterisk} from "lucide-react";
+import {Portfolio,covers} from "./Portfolio";
 import {styles,validTheme,validSlug,type Site,type Theme,type Work} from "./model";
 import s from "./site.module.css";
 
 const demo:Site={name:"林知夏",slug:"zhixia",bio:"在湖边学数学，偶尔拍照。这里收藏一些尚未想完的问题。",theme:"press",cover:"",picks:["one","two"]};
 const examples:Work[]=[
   {id:"one",title:"同一个变换，不同的坐标",category:"笔记",created_at:"2026-12-12",content:"换一组基，变换本身没有变。矩阵的第 **j** 列，写的是第 **j** 个基向量的像在新基下的坐标。",cover_url:""},
-  {id:"two",title:"傍晚，沿湖散步",category:"随想",created_at:"2026-11-28",content:"图书馆的灯亮起来时，湖面上又多了一座图书馆。",cover_url:"/images/gallery-banner.jpg"}
+  {id:"two",title:"傍晚，沿湖散步",category:"随想",created_at:"2026-11-28",content:"图书馆的灯亮起来时，湖面上又多了一座图书馆。",cover_url:"/images/hero-portrait.jpg"}
 ];
 
 export default function Studio(){
@@ -32,6 +33,13 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
   const [login,setLogin]=useState(false);
   const [message,setMessage]=useState("");
   const [failed,setFailed]=useState(false);
+  const [phone,setPhone]=useState(false);
+  const [wide,setWide]=useState(false);
+  useEffect(()=>{
+    function escape(e:KeyboardEvent){if(e.key==="Escape")setWide(false)}
+    window.addEventListener("keydown",escape);
+    return ()=>window.removeEventListener("keydown",escape);
+  },[]);
   const [attempt,retry]=useState(0);
   useEffect(()=>{
     if(!id) return;
@@ -102,19 +110,27 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
     }catch{setMessage("图片上传失败，请换一张图片重试。")}finally{setBusy(false)}
   }
   if(!ready)return <div className={s.status}>{failed?<>暂时无法读取主页。<button onClick={()=>{setFailed(false);retry(attempt+1)}}>重新加载</button></>:"加载个人资料中…"}</div>;
-  return <main className={s.studio}>
+  return <main className={s.studio} data-wide={wide}>
+    <header className={s.bar}>
+      <Link href="/"><Asterisk size={30}/>Marsflier</Link>
+      <span>主页工作室</span>
+      <div className={s.switcher}>
+        <button aria-label="桌面预览" title="桌面预览" aria-pressed={!phone} onClick={()=>setPhone(false)}><Monitor size={18}/></button>
+        <button aria-label="手机预览" title="手机预览" aria-pressed={phone} onClick={()=>setPhone(true)}><Smartphone size={17}/></button>
+      </div>
+      <button className={s.expand} onClick={()=>setWide(!wide)}>{wide?<Minimize2 size={16}/>:<Maximize2 size={16}/>}{wide?"返回编辑":"全屏预览"}</button>
+    </header>
     <aside className={s.tools} data-lenis-prevent>
-      <Link href="/">← Marsflier</Link>
-      <h1>主页工作室</h1>
-      <p>{id?"选好作品，再发布你的独立主页。":"试试三种排版。示例仅供预览，登录后可编辑自己的资料。"}</p>
+      <h1>定制主页</h1>
+      <p>{id?"选择版式和作品，右侧预览会同步更新。":"自由试排示例内容，登录后创建自己的主页。"}</p>
       <fieldset disabled={busy}>
-        <legend>版式</legend>
+        <legend>选择风格</legend>
         <div className={s.choices}>
           {(Object.keys(styles) as Theme[]).map(t=><button key={t} aria-pressed={site.theme===t} onClick={()=>edit({theme:t})}>
-            <span data-swatch={t}>Aa</span>{styles[t]}</button>)}
+            <span data-swatch={t} style={{backgroundImage:"url("+covers[t]+")"}}>{site.theme===t&&<Check size={16}/>}</span>{styles[t]}</button>)}
         </div>
         <label>署名<input maxLength={40} value={site.name} onChange={e=>edit({name:e.target.value})}/></label>
-        <label>个人简介<textarea rows={3} maxLength={180} value={site.bio} onChange={e=>edit({bio:e.target.value})}/></label>
+        <label>个人简介<small>{site.bio.length} / 180</small><textarea rows={3} maxLength={180} value={site.bio} onChange={e=>edit({bio:e.target.value})}/></label>
         {id&&<>
           <label>主页地址 · /u/<input placeholder="3–24 位小写字母、数字或下划线" readOnly={!!live} value={site.slug} maxLength={24} onChange={e=>edit({slug:e.target.value.toLowerCase()})}/></label>
           {!validSlug.test(site.slug)&&<p>请输入 3–24 位小写字母、数字或下划线。</p>}
@@ -134,7 +150,7 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
       </fieldset>
       <p role="status">{message}</p>
     </aside>
-    <div className={s.preview}><Portfolio site={site} works={works} preview/></div>
+    <div className={s.preview} data-lenis-prevent data-phone={phone}><div className={s.frame}><Portfolio site={site} works={works} preview/></div></div>
     <ReaderPassDrawer open={login&&!id} entries={[]} onClose={()=>setLogin(false)} onSelectEntry={()=>{}}/>
   </main>
 }
