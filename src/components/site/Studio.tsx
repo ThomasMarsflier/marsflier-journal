@@ -5,13 +5,14 @@ import {useSearchParams} from "next/navigation";
 import {ReaderPassDrawer} from "@/components/common/ReaderPassDrawer";
 import {useReaderAuth} from "@/components/providers/ReaderAuthProvider";
 import {createClient} from "@/lib/supabase/client";
-import {Monitor, Smartphone, Maximize2, Minimize2, Check, Asterisk} from "lucide-react";
-import {Portfolio,covers} from "./Portfolio";
+import {Monitor, Smartphone, PenLine, X, Check} from "lucide-react";
+import {covers} from "./Edition";
+import {Portfolio} from "./Portfolio";
 import {styles,validTheme,validSlug,type Site,type Theme,type Work} from "./model";
 import s from "./site.module.css";
 
-const demo:Site={name:"林知夏",slug:"zhixia",bio:"在湖边学数学，偶尔拍照。这里收藏一些尚未想完的问题。",theme:"press",cover:"",picks:["one","two","three","four","five","six"]};
-const examples:Work[]=[
+export const demo:Site={name:"林知夏",slug:"zhixia",bio:"在湖边学数学，偶尔拍照。这里收藏一些尚未想完的问题。",theme:"press",cover:"",picks:["one","two","three","four","five","six"]};
+export const examples:Work[]=[
   {id:"one",title:"同一个变换，不同的坐标",category:"笔记",created_at:"2026-12-16",content:"同一支箭头，在两张坐标纸上留下了不同的数字。第一次理解换基，是在我把那两张纸叠起来的晚上。\n\n我把第一张纸上的横轴拉长一倍。原来要走四格的地方，现在只要走两格。向量没动，是我手里的尺变了。\n\n再看矩阵也一样。第 **j** 列记录的是第 **j** 个基向量经过变换后的坐标。换了尺，输入和输出的记录方式都要跟着换。",cover_url:""},
   {id:"two",title:"雨天的窗边",category:"摄影",created_at:"2026-12-15",content:"等雨停的二十分钟，咖啡从冒着热气到映出整扇窗。",cover_url:"/images/hero-portrait.jpg"},
   {id:"three",title:"湖边散步",category:"随想",created_at:"2026-12-14",content:"今天绕湖走了一圈。图书馆的灯亮起来时，湖面上又多了一座图书馆。",cover_url:""},
@@ -38,9 +39,9 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
   const [message,setMessage]=useState("");
   const [failed,setFailed]=useState(false);
   const [phone,setPhone]=useState(false);
-  const [wide,setWide]=useState(false);
+  const [wide,setWide]=useState(true);
   useEffect(()=>{
-    function escape(e:KeyboardEvent){if(e.key==="Escape")setWide(false)}
+    function escape(e:KeyboardEvent){if(e.key==="Escape"&&!document.querySelector("dialog[open]"))setWide(true)}
     window.addEventListener("keydown",escape);
     return ()=>window.removeEventListener("keydown",escape);
   },[]);
@@ -116,17 +117,17 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
   if(!ready)return <div className={s.status}>{failed?<>暂时无法读取主页。<button onClick={()=>{setFailed(false);retry(attempt+1)}}>重新加载</button></>:"加载个人资料中…"}</div>;
   return <main className={s.studio} data-wide={wide}>
     <header className={s.bar}>
-      <Link href="/"><Asterisk size={30}/>Marsflier</Link>
-      <span>主页工作室</span>
+      <Link href="/">← 返回头版</Link>
+      <span>读者副刊　/　排版室</span>
       <div className={s.switcher}>
         <button aria-label="桌面预览" title="桌面预览" aria-pressed={!phone} onClick={()=>setPhone(false)}><Monitor size={18}/></button>
         <button aria-label="手机预览" title="手机预览" aria-pressed={phone} onClick={()=>setPhone(true)}><Smartphone size={17}/></button>
       </div>
-      <button className={s.expand} onClick={()=>setWide(!wide)}>{wide?<Minimize2 size={16}/>:<Maximize2 size={16}/>}{wide?"返回编辑":"全屏预览"}</button>
+      <button className={s.expand} onClick={()=>setWide(!wide)}>{wide?<PenLine size={16}/>:<X size={16}/>}{wide?"编辑副刊":"收起编辑"}</button>
     </header>
     <aside className={s.tools} data-lenis-prevent>
-      <h1>定制主页</h1>
-      <p>{id?"选择版式和作品，右侧预览会同步更新。":"自由试排示例内容，登录后创建自己的主页。"}</p>
+      <h1>编排副刊</h1>
+      <p>{id?"选择版式和作品，预览会同步更新。":"自由试排示例内容，登录后创建自己的主页。"}</p>
       <fieldset disabled={busy}>
         <legend>选择风格</legend>
         <div className={s.choices}>
@@ -141,7 +142,7 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
           <label>上传公开封面<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f);e.target.value=""}}/></label>
           {site.cover&&<button onClick={()=>edit({cover:""})}>恢复默认封面</button>}
         </>}
-        {site.picks.length>0&&<label>主打作品<select value={site.picks[0]} onChange={e=>edit({picks:[e.target.value,...site.picks.filter(k=>k!==e.target.value)]})}>
+        {site.picks.length>0&&<label>头版文章<select value={site.picks[0]} onChange={e=>edit({picks:[e.target.value,...site.picks.filter(k=>k!==e.target.value)]})}>
           {works.filter(w=>site.picks.includes(w.id)).map(w=><option key={w.id} value={w.id}>{w.title||w.content.slice(0,25)}</option>)}
         </select></label>}
         <p>精选作品　{site.picks.length} / 12</p>

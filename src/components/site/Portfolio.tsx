@@ -2,16 +2,13 @@
 /* eslint-disable @next/next/no-img-element */
 import {useRef,useState} from "react";
 import Link from "next/link";
-import {ArrowUpRight,ArrowLeft,ArrowRight,ArrowUp,Asterisk,Camera,BookOpen,X,Feather} from "lucide-react";
+import {ArrowUpRight,ArrowLeft,ArrowRight,ArrowUp,Camera,BookOpen,X,Feather} from "lucide-react";
 import {MarkdownViewer} from "@/components/common/MarkdownViewer";
 import {imagePath,selected,type Site,type Work} from "./model";
 import s from "./site.module.css";
 
-export const covers = {
-  press: "/images/lakeside.svg",
-  folio: "/images/hero-portrait.jpg",
-  night: "/images/hero-obsidian.jpg",
-};
+import {Nameplate,covers} from "./Edition";
+import {BrandEmblem} from "@/components/common/BrandEmblem";
 
 function Diagram(){
   return <div className={s.diagram} aria-hidden>
@@ -56,53 +53,62 @@ export function Portfolio({site,works,preview=false}:{site:Site;works:Work[];pre
   }
   const issue=list[0]?.created_at.slice(0,7).replace("-"," / ");
   return <div ref={top} className={s.sheet} data-theme-name={site.theme}>
-    <nav className={s.nav}>
-      <b><Asterisk/>Marsflier</b>
-      {lead&&<div>{["首页","归档"].map(label=><button key={label} onClick={()=>go(label)} aria-pressed={tab===label}>{label}</button>)}</div>}
-      <span>@{site.slug||"未命名"}</span>
+    <nav className={s.nav} aria-label="读者副刊导航">
+      <Link href="/" aria-label="返回博客头版"><Nameplate name="Marsflier" small/></Link>
+      <span>SECTION B　/　读者副刊</span>
+      {lead&&<div>{["首页","归档"].map(label=><button key={label} onClick={()=>go(label)} aria-pressed={tab===label}>{label==="首页"?"本期":"归档"}</button>)}</div>}
     </nav>
-    <header className={s.hero} key={site.theme}>
-      <img alt="" src={mainPhoto} referrerPolicy="no-referrer"/>
-      <div className={s.identity}>
-        <div className={s.kicker}>FIELD NOTES　{issue&&" /　"+issue}</div>
-        <h1>{site.name||"你的名字"}</h1>
-        <p>{site.bio}</p>
-        {lead&&<button onClick={()=>open(lead)}><BookOpen size={16}/>阅读主打 <ArrowUpRight size={16}/></button>}
+    <header className={s.imprint}>
+      <div className={s.author}><BrandEmblem className={s.seal}/><span>EX LIBRIS<br/>@{site.slug||"未命名"}</span></div>
+      <div className={s.banner}>
+        <small>THE READER’S EDITION</small>
+        <h1>{site.name||"你的名字"}<i>.</i></h1>
       </div>
-      {slide&&site.theme==="press"&&<button className={s.postcard} onClick={()=>open(slide)}>
-        <img alt="" src={slide.cover_url} referrerPolicy="no-referrer"/>
-        <span>{title(slide)}</span>
-        <svg aria-hidden viewBox="0 0 100 100">
-          <defs><path id="stamp" d="M50 50m-36 0a36 36 0 1 1 72 0a36 36 0 1 1-72 0"/></defs>
-          <circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="32"/>
-          <text><textPath href="#stamp" textLength="224"> MARSFLIER ✳ PHOTO JOURNAL ✳ </textPath></text>
-          <path d="M26 58L44 36L56 49L64 39L77 58ZM24 65H76"/><circle cx="54" cy="32" r="4"/>
-        </svg>
-      </button>}
+      <div className={s.number}><span>{issue||"PERSONAL EDITION"}</span>
+        <b>{String(list.length).padStart(2,"0")} 篇作品</b>
+      </div>
     </header>
+    {site.bio&&<p className={s.byline}>{site.bio}</p>}
+    <div className={s.opening} key={site.theme} data-cover-only={!lead}>
+      <figure className={s.landscape}>
+        <img alt="" src={mainPhoto} referrerPolicy="no-referrer"/>
+        <figcaption><span>FIG. 01　/　封面</span><em>{site.name}　·　{issue}</em></figcaption>
+      </figure>
+      {lead&&<button className={s.story} onClick={()=>open(lead)}>
+        <span className={s.slug}><b>B1　/　头版 · {lead.category}</b><time>{date(lead)}</time></span>
+        <strong>{title(lead)}</strong>
+        <span className={s.abstract}>{excerpt(lead)}</span>
+        {imagePath(lead.cover_url)?<img src={lead.cover_url} alt=""/>:<Diagram/>}
+        <span className={s.read}><BookOpen size={15}/> 阅读主打 <ArrowUpRight size={16}/></span>
+      </button>}
+    </div>
     {lead&&<>
-      <div className={s.spread} data-solo={!slide}>
-        <section>
-          <div className={s.head}><Feather size={17}/><h2>本期主打</h2><em>Editor’s pick</em></div>
-          <button className={s.lead} onClick={()=>open(lead)}>
-            {imagePath(lead.cover_url)?<img src={lead.cover_url} alt=""/>:<Diagram/>}
-            <div><small>{lead.category}　·　{date(lead)}</small>
-              <h3>{title(lead)}</h3><p>{excerpt(lead).slice(0,130)}</p>
-              <span>阅读全文 <ArrowUpRight size={15}/></span></div>
-          </button>
-        </section>
-        {slide&&<section className={s.album}>
-          <div className={s.head}><Camera size={18}/><h2>影像</h2><em>Frames</em>
-          {images.length>1&&<div>
-          <button aria-label="上一张" onClick={()=>setIndex((index+images.length-1)%images.length)}><ArrowLeft size={16}/></button>
-          <button aria-label="下一张" onClick={()=>setIndex((index+1)%images.length)}><ArrowRight size={16}/></button></div>}</div>
-          <button className={s.slide} onClick={()=>open(slide)} key={slide.id}>
-            <img src={slide.cover_url} alt="" referrerPolicy="no-referrer"/>
-            <span>{title(slide)}</span><small>{index%images.length+1} / {images.length}</small>
-          </button>
-        </section>}
-      </div>
-      {recent&&<button className={s.note} onClick={()=>open(recent)}><i>“</i><small>近况　/　{date(recent)}</small><span>{excerpt(recent).slice(0,88)}</span><ArrowUpRight size={18}/></button>}
+    {(recent||slide)&&<div className={s.inside}>
+      {recent&&<button className={s.letter} onClick={()=>open(recent)}>
+        <span className={s.slug}><b>B2　/　近况</b><time>{date(recent)}</time></span>
+        <strong>{title(recent)}</strong>
+        <span>{excerpt(recent).slice(0,122)}</span>
+        <em><Feather size={16}/> {site.name}</em>
+      </button>}
+      {slide&&<section className={s.roll}>
+        <div className={s.head}><Camera size={17}/><h2>胶片</h2><em>Contact sheet</em>
+          <div>{index%images.length+1} / {images.length}
+          {images.length>1&&<>
+            <button aria-label="上一张" onClick={()=>setIndex((index+images.length-1)%images.length)}><ArrowLeft size={16}/></button>
+            <button aria-label="下一张" onClick={()=>setIndex((index+1)%images.length)}><ArrowRight size={16}/></button>
+          </>}</div>
+        </div>
+        <div className={s.photos}>
+          {images.slice(0,3).map((_,i)=>{
+            const w=images[(i+index)%images.length];
+            return <button key={w.id} onClick={()=>open(w)}>
+              <img src={w.cover_url} alt="" referrerPolicy="no-referrer"/>
+              <span>{String((i+index)%images.length+1).padStart(2,"0")}　{title(w)}</span>
+            </button>
+          })}
+        </div>
+      </section>}
+    </div>}
       <section className={s.collection} ref={archive}>
         <div className={s.head}><h2>作品归档</h2><em>Archive</em><small>{list.length} 篇</small></div>
         {tags.length>1&&<div className={s.tags}>{["",...tags].map(t=><button key={t} aria-pressed={active===t} onClick={()=>choose(t)}>{t||"全部"}</button>)}</div>}
@@ -117,7 +123,7 @@ export function Portfolio({site,works,preview=false}:{site:Site;works:Work[];pre
     </footer>
     <dialog className={s.reader} ref={dialog} data-lenis-prevent onClose={()=>read("")} onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
       <article><button aria-label="关闭阅读" onClick={()=>dialog.current?.close()}><X size={20}/></button>
-      {current&&<><small>{site.name}　/　{date(current)}</small><h2>{title(current)}</h2>
+      {current&&<><div className={s.slug}><Nameplate name="Marsflier" small/><small>副刊 · {site.name}　/　{date(current)}</small></div><h2>{title(current)}</h2>
         {imagePath(current.cover_url)&&<img src={current.cover_url} alt=""/>}
         <MarkdownViewer content={current.content} dropCap={false}/></>}
       </article>

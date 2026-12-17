@@ -1,0 +1,23 @@
+.name{color:var(--ink-headline,#171411);font:900 clamp(2.75rem,10.5vw,8.6rem)/.92 var(--font-serif,Georgia),"Songti SC",serif;text-transform:uppercase;letter-spacing:-.035em;overflow-wrap:anywhere}
+.name i{color:var(--ink-vermilion,#ae3928);font-style:normal;margin-left:.03em}
+.name[data-small=true]{font-size:clamp(15px,2.6cqw,36px);letter-spacing:-.045em}
+.strip{container-type:inline-size;--red:var(--ink-vermilion,#af3725);color:var(--ink-headline);border-block:1px solid var(--ink-rule);padding-block:4px}
+.issue{display:flex;align-items:stretch;border-block:1px solid var(--ink-rule);background:color-mix(in srgb,var(--ink-ochre) 5%,transparent)}
+.launch,.shelf a{display:flex;align-items:center;gap:14px;text-decoration:none;padding:11px 16px;color:inherit;transition:background .24s}
+.launch{flex:1;justify-content:space-between}
+.launch:hover,.shelf a:hover{background:color-mix(in srgb,var(--ink-vermilion) 7%,transparent)}
+.mark{color:var(--red);width:45px;height:45px;flex:none;transform:rotate(-7deg);transition:transform .45s}
+.launch:hover .mark{transform:rotate(6deg)}
+.strip small{font:9px var(--font-mono,monospace);letter-spacing:.13em;color:var(--red);display:block;white-space:nowrap}
+.strip b{font:700 21px var(--font-serif,Georgia),"Songti SC",serif;letter-spacing:.09em}
+.launch em{color:var(--ink-meta);font:15px var(--font-serif,Georgia),"Songti SC",serif;margin-right:auto}
+.launch strong{display:flex;align-items:center;gap:6px;color:var(--red);font:600 13px var(--font-serif,Georgia),"Songti SC",serif;white-space:nowrap}
+.shelf{display:flex;max-width:46%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.shelf a{flex:none;scroll-snap-align:start;border-left:1px solid var(--ink-rule);gap:10px}
+.shelf img{width:60px;height:45px;object-fit:cover;filter:saturate(.7)}
+.shelf span{max-width:128px}
+.shelf b,.shelf small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shelf b{font-size:16px;margin-top:4px}
+@container(max-width:1160px){.launch em{display:none}}
+@container(max-width:850px){.issue{display:block}.shelf{max-width:100%;border-top:1px solid var(--ink-rule)}.launch span{margin-right:auto}}
+@container(max-width:450px){.launch{padding:10px 4px;gap:6px}.mark{width:30px;height:30px}.launch small{font-size:7px;letter-spacing:0}.launch strong{font-size:11px}.launch strong svg:first-child{display:none}.strip b{font-size:16px}}

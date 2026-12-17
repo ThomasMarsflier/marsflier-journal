@@ -9,6 +9,7 @@ import {
   PenLine,
 } from "lucide-react";
 import Link from "next/link";
+import {EditionStrip,Nameplate} from "@/components/site/Edition";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { useSensory } from "@/components/providers/SensoryProvider";
@@ -273,12 +274,7 @@ export function BroadsheetFrontPage({
           </p>
 
           <h1 className="mt-1 flex items-baseline justify-center gap-2">
-            <span className="font-serif text-[clamp(3.3rem,10.5vw,8.6rem)] font-black uppercase leading-[0.85] tracking-[-0.03em] text-[var(--ink-headline)]">
-              {profile.name}
-            </span>
-            <span className="font-serif text-[clamp(2.4rem,6.8vw,6rem)] font-black leading-none text-[var(--ink-vermilion)]">
-              .
-            </span>
+            <Nameplate name={profile.name}/>
           </h1>
         </div>
 
@@ -355,6 +351,7 @@ export function BroadsheetFrontPage({
             </div>
           ))}
         </nav>
+        <EditionStrip/>
       </header>
 
       {/* 4. 灵活分区框选的高密度复古报刊头版：取消一条竖线到底，各专栏独立框选、错落有致 */}

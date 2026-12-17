@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import {EditionStrip} from "@/components/site/Edition";
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -436,6 +436,7 @@ export function GuestCommunityPanel({
 
   return (
     <div className="mx-auto max-w-[780px] space-y-6 pb-20">
+      {!viewingUserId&&<EditionStrip/>}
       {/* 顶部返回条（查看他人主页时） */}
       {viewingUserId && (
         <div className="flex items-center justify-between">
@@ -529,7 +530,7 @@ export function GuestCommunityPanel({
             </div>
           </div>
 
-          <Link href="/studio" className="mt-4 inline-flex rounded-full bg-ink px-4 py-2 text-sm text-canvas">创建或管理独立主页 ↗</Link>
+
           {/* 名称、@handle、个性签名与统计 */}
           <div className="mt-3.5">
             <div className="flex flex-wrap items-center gap-2">
