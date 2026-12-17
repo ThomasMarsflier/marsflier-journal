@@ -4,6 +4,9 @@ import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {useEffect,useState,type FormEvent} from "react";
 import {useReaderAuth} from "@/components/providers/ReaderAuthProvider";
+import {TopicPulse} from "./TopicPulse";
+import {sections,sectionName,validSection,type Section} from "@/lib/topics/community";
+import {CommunityReport} from "@/components/community/CommunityReport";
 import {ClipButton} from "@/components/site/ClippingControls";
 import {DEMO_ID,DEMO_USER,sampleAnswers,sampleIssue,sampleQuestion,type Answer,type Digest,type Issue,type Question,type Visibility} from "./model";
 import s from "./topics.module.css";
@@ -30,7 +33,9 @@ async function request(path:string,action?:Action,signal?:AbortSignal){
 function updateMock(old:Mock,a:Action):Mock{
   const stamp=new Date().toISOString();
   const id=()=>globalThis.crypto?.randomUUID?.()??String(Date.now());
-  if(a.action==="question")return {...old,questions:[{id:id(),title:String(a.title),body:String(a.body),author:"你 · 预览",author_uid:DEMO_USER,kind:a.kind==="practical"?"practical":"discussion",state:a.state==="draft"?"draft":"public",created_at:stamp},...old.questions]};
+  if(a.action==="question"&&a.id)return {...old,questions:old.questions.map(q=>q.id===a.id?{...q,title:String(a.title),body:String(a.body)}:q)};
+  if(a.action==="answer"&&a.id)return {...old,answers:old.answers.map(x=>x.id===a.id?{...x,body:String(a.body),perspective:String(a.perspective||""),source_url:safeUrl(String(a.source_url||""))}:x)};
+  if(a.action==="question")return {...old,questions:[{id:id(),section:validSection(a.section)?a.section:"general",title:String(a.title),body:String(a.body),author:"你 · 预览",author_uid:DEMO_USER,kind:a.kind==="practical"?"practical":"discussion",state:a.state==="draft"?"draft":"public",created_at:stamp},...old.questions]};
   if(a.action==="answer")return {...old,answers:[...old.answers,{id:id(),question_id:String(a.question_id),body:String(a.body),perspective:String(a.perspective||""),source_url:safeUrl(String(a.source_url||"")),author:"你 · 预览",author_uid:DEMO_USER,state:a.state==="draft"?"draft":"public",created_at:stamp,helpful:false}]};
   if(a.action==="state"){
     const state=a.state as Visibility;
@@ -50,13 +55,14 @@ export default function Topics({standalone=false}:{standalone?:boolean}){
   const [demoQuery,setDemoQuery]=useState<{id?:string;issue?:string;view?:string}>({});
   const sel=(name:"id"|"issue"|"view")=>sample?(demoQuery[name]??params.get(name)??""):(params.get(name)??"");
   const fromIssue=sel("issue");
-  const selectedId=sel("id")||(sample&&!fromIssue&&sel("view")!=="square"&&sel("view")!=="following"&&sel("view")!=="studio"?DEMO_ID:"");
+  const selectedId=sel("id")||(sample&&!fromIssue&&sel("view")!=="square"&&sel("view")!=="following"&&sel("view")!=="studio"&&sel("view")!=="community"?DEMO_ID:"");
   const view=sel("view");
   const [remote,setRemote]=useState<{key:string;data:Data}|null>(null);
   const [err,setErr]=useState("");
   const [feedback,setFeedback]=useState("");
   const [pending,setPending]=useState(false);
   const [version,setVersion]=useState(0);
+  const [section,setSection]=useState<Section|"all">("all");
   const [filter,setFilter]=useState<"all"|"following"|"mine">("all");
   const [selectedAnswers,setSelectedAnswers]=useState<string[]>([]);
   const query=new URLSearchParams(selectedId?{id:selectedId}:fromIssue?{issue:fromIssue}:{});
@@ -93,7 +99,7 @@ export default function Topics({standalone=false}:{standalone?:boolean}){
   const signedIn=sample||Boolean(user);
   const editor=sample||Boolean(data?.canCurate??isAdmin);
   const activeFilter=view==="following"?"following":filter;
-  const list=(data?.questions??[]).filter(q=>activeFilter==="mine"?isMine(q):activeFilter==="following"?q.state==="public"&&followingIds.includes(q.id):q.state==="public");
+  const list=(data?.questions??[]).filter(q=>section==="all"||(q.section??"general")===section).filter(q=>activeFilter==="mine"?isMine(q):activeFilter==="following"?q.state==="public"&&followingIds.includes(q.id):q.state==="public");
 
   useEffect(()=>{
     if(!detail||!answers.length)return;
@@ -119,7 +125,7 @@ export default function Topics({standalone=false}:{standalone?:boolean}){
   }
   async function submitQuestion(e:FormEvent<HTMLFormElement>){
     e.preventDefault();const form=e.currentTarget;const f=new FormData(form);const draft=(e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="draft";
-    if(await mutate({action:"question",title:f.get("title"),body:f.get("body"),kind:f.get("kind"),state:draft?"draft":"public"},draft?"问题已存草稿。":"问题已送往议题广场。")){form.reset();setFilter(draft?"mine":"all");}
+    if(await mutate({action:"question",title:f.get("title"),body:f.get("body"),kind:f.get("kind"),section:f.get("section"),state:draft?"draft":"public"},draft?"问题已存草稿。":"问题已送往议题广场。")){form.reset();setFilter(draft?"mine":"all");}
   }
   async function submitAnswer(e:FormEvent<HTMLFormElement>){
     e.preventDefault();const form=e.currentTarget;const f=new FormData(form);const draft=(e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="draft";
@@ -128,6 +134,23 @@ export default function Topics({standalone=false}:{standalone?:boolean}){
   async function publishIssue(e:FormEvent<HTMLFormElement>){
     e.preventDefault();const form=e.currentTarget;const f=new FormData(form);
     if(await mutate({action:"issue",slug:String(f.get("slug")).trim(),title:f.get("title"),summary:f.get("summary"),week_start:f.get("week_start")||undefined,question_ids:[qId],answer_ids:selectedAnswers.filter(id=>answers.some(a=>a.id===id&&a.state==="public"))},"本期已发刊，往期继续保留。")){form.reset();setSelectedAnswers([]);}
+  }
+  async function saveEdit(e:FormEvent<HTMLFormElement>,x:Question|Answer,target:"question"|"answer"){
+    e.preventDefault();const f=new FormData(e.currentTarget);
+    await mutate(target==="question"?{action:target,id:x.id,title:f.get("title"),body:f.get("body")}:
+      {action:target,id:x.id,body:f.get("body"),perspective:f.get("perspective")||undefined,source_url:f.get("source")||undefined},"修改已保存，原来的可见范围不变。");
+  }
+  function editControl(x:Question|Answer,target:"question"|"answer"){
+    if(!isMine(x)||x.state==="withdrawn")return null;
+    return <details className={s.formBox}><summary>{target==="question"?"编辑提问":"编辑回答"}</summary>
+      <form className={s.form} onSubmit={e=>void saveEdit(e,x,target)}>
+        {"title" in x?<label>标题<input name="title" required minLength={2} maxLength={100} defaultValue={x.title}/></label>:
+          <label>观点小标题<input name="perspective" maxLength={32} defaultValue={x.perspective??""}/></label>}
+        <label>正文<textarea name="body" rows={4} required minLength={2} maxLength={target==="question"?4000:6000} defaultValue={x.body}/></label>
+        {"question_id" in x&&<label>来源链接<input name="source" type="url" maxLength={500} defaultValue={x.source_url??""}/></label>}
+        <button type="submit" disabled={pending}>保存修改</button>
+      </form>
+    </details>;
   }
   function stateControl(x:Question|Answer,target:"question"|"answer"){
     if(!isMine(x))return null;
@@ -148,13 +171,20 @@ export default function Topics({standalone=false}:{standalone?:boolean}){
         {!standalone&&<Link href="/">← 报刊头版</Link>}
         {nav({view:"square"},"议题广场")}
         {nav({view:"following"},"我的关注")}
+        {nav({view:"community"},"栏目与动态")}
+        {!sample&&<Link href="/messages">站内私信</Link>}
+        {!sample&&editor&&user&&<Link href="/moderation">审核台</Link>}
         {sample?nav({view:"studio"},"副刊排版室"+(demo.clips.length?" · "+demo.clips.length:"")):<Link href="/studio?edit=clippings">副刊排版室</Link>}
       </nav>
     </header>
     <p className={s.feedback} role="status">{feedback}</p>
     {!sample&&err&&<p className={s.notice} role="alert">{err} <button type="button" onClick={()=>{setErr("");setVersion(v=>v+1)}}>重试</button> · <Link href="/topics?preview=1">打开演示样张</Link></p>}
     {!data&&!err&&<p className={s.notice}>正在打开议题…</p>}
-    {sample&&view==="studio"?<div className={s.layout}><section className={s.main}>
+    {view==="community"?<div className={s.layout}><section className={s.main}>
+      <div className={s.rule}>COMMUNITY DESK <span>栏目与动态</span></div><h2>你的读者台</h2>
+      <TopicPulse key={sample?"preview":user?.id??"guest"} sample={sample} userId={user?.id} section={section} onSection={setSection} onQuestion={id=>go({id})}/>
+      {!signedIn&&<p className={s.notice}><Link href="/login">登录后查看订阅与个人贡献 ↗</Link></p>}{nav({view:"square"},"返回议题广场")}
+    </section></div>:sample&&view==="studio"?<div className={s.layout}><section className={s.main}>
       <div className={s.rule}>STUDIO <span>个人副刊 · 试排</span></div><h2>剪报排版室</h2>
       {!demo.clips.length&&<p className={s.notice}>还没有剪报。{nav({id:DEMO_ID},"去读第一期")}</p>}
       <ol className={s.clipList}>{demo.clips.map((id,i)=>{const a=demo.answers.find(x=>x.id===id);return a?.state==="public"&&demo.questions.some(q=>q.id===a.question_id&&q.state==="public")?<li key={id}><strong>{clipTitle(a)}</strong><small>原作者：{a.author}</small><div className={s.actions}>
@@ -172,14 +202,16 @@ export default function Topics({standalone=false}:{standalone?:boolean}){
         <div className={s.rule}>{fromIssue?"THE ARCHIVE":issue?.question_ids.includes(question.id)?"EDITOR'S PICK":"FORUM"}<span>{fromIssue?dates(issue?.published_at??""):question.kind==="practical"?"实操问题":"开放讨论"}</span></div>
         {(fromIssue||issue?.question_ids.includes(question.id))&&issue&&<p className={s.editorial}><b>{issue.title}</b>{issue.summary&&<span> · {issue.summary}</span>}</p>}
         <h2 className={s.headline}>{question.title}</h2>
-        <p className={s.byline}>{question.author} · {dates(question.created_at)}{question.state!=="public"?" · "+VIS[question.state]:""}</p>
+        <p className={s.byline}>{question.author} · {sectionName(question.section)} · {dates(question.created_at)}{question.state!=="public"?" · "+VIS[question.state]:""}</p>
         <p className={s.prose}>{question.body}</p>
         <div className={s.actions}>
           {signedIn&&question.state==="public"&&<button type="button" aria-pressed={followed} disabled={pending} onClick={()=>void mutate({action:"follow",question_id:qId,enabled:!followed},followed?"已取消关注。":"已关注，在「我的关注」可以回来追更。")}>{followed?"已关注 · 取消":"关注此议题"}</button>}
           {!signedIn&&<Link href="/login">登录后关注或回答 ↗</Link>}
           {nav({view:"square"},"看其他问题")}
+          {!sample&&user&&!isMine(question)&&question.state==="public"&&<CommunityReport kind="question" id={question.id}/>}
+
         </div>
-        {stateControl(question,"question")}
+        {stateControl(question,"question")}{editControl(question,"question")}
         <div className={s.rule+" "+s.answersRule}>ANSWERS <span>{answers.length} 条可见回答</span></div>
         {!answers.length&&<p className={s.notice}>还没有回答。可以先写下你的做法，以及它适合什么情况。</p>}
         <div className={s.answers}>{orderedAnswers.map((a,i)=><article className={s.answer} key={a.id} id={"answer-"+a.id}>
@@ -192,7 +224,8 @@ export default function Topics({standalone=false}:{standalone?:boolean}){
             {question.kind==="practical"&&isMine(question)&&!isMine(a)&&a.state==="public"&&<button type="button" aria-pressed={a.helpful} disabled={pending} onClick={()=>void mutate({action:"helpful",answer_id:a.id,enabled:!a.helpful},a.helpful?"已取消标记。":"已标为试过有用。")}>{a.helpful?"取消有用标记":"试过有用"}</button>}
             {editor&&a.state==="public"&&question.state==="public"&&<label className={s.check}><input type="checkbox" checked={selectedAnswers.includes(a.id)} onChange={e=>setSelectedAnswers(xs=>e.target.checked?[...xs,a.id]:xs.filter(id=>id!==a.id))}/>选入新刊</label>}
           </div>
-          {stateControl(a,"answer")}
+          {!sample&&user&&!isMine(a)&&a.state==="public"&&question.state==="public"&&<CommunityReport kind="answer" id={a.id}/>}
+          {stateControl(a,"answer")}{editControl(a,"answer")}
         </article>)}</div>
         {signedIn&&question.state==="public"&&<details className={s.formBox}><summary>写一条回答</summary><form className={s.form} onSubmit={submitAnswer}>
           <label>观点小标题（选填）<input name="perspective" maxLength={32} placeholder="一句话讲清楚你的做法"/></label>
@@ -218,9 +251,10 @@ export default function Topics({standalone=false}:{standalone?:boolean}){
         </div>
         {!signedIn&&view==="following"&&<p className={s.notice}><Link href="/login">登录后查看自己关注的议题 ↗</Link></p>}
         {!list.length&&<p className={s.notice}>{activeFilter==="following"?"尚未关注议题。阅读时点「关注此议题」，有新答也能回来看。":activeFilter==="mine"?"还没有你的提问或草稿。":"广场还没有公开提问。你可以从一个具体问题开始。"} {!sample&&<Link href="/topics?preview=1">先读演示样张 ↗</Link>}</p>}
-        <ol className={s.rows}>{list.map(q=><li key={q.id}><small>{q.kind==="practical"?"实操":"讨论"} · {q.state==="public"?dates(q.created_at):VIS[q.state]}</small><h3>{nav({id:q.id},q.title)}</h3><p>{q.body}</p></li>)}</ol>
+        <ol className={s.rows}>{list.map(q=><li key={q.id}><small>{sectionName(q.section)} · {q.kind==="practical"?"实操":"讨论"} · {q.state==="public"?dates(q.created_at):VIS[q.state]}</small><h3>{nav({id:q.id},q.title)}</h3><p>{q.body}</p></li>)}</ol>
         {signedIn&&<details className={s.formBox}><summary>向广场投稿：提出一个问题</summary><form className={s.form} onSubmit={submitQuestion}>
           <label>问题标题<input name="title" required maxLength={100} placeholder="一句话写出想解决的事"/></label>
+          <label>栏目<select name="section" key={section} defaultValue={section==="all"?"general":section}>{sections.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
           <label>问题类型<select name="kind"><option value="practical">实操问题</option><option value="discussion">开放讨论</option></select></label>
           <label>补充背景<textarea name="body" required rows={5} maxLength={4000} placeholder="交代现状、你试过的办法和遇到的困难。"/></label>
           <div className={s.actions}><button type="submit" className={s.primary} disabled={pending}>公开提问</button><button type="submit" value="draft" disabled={pending}>存为草稿</button></div>
@@ -228,6 +262,7 @@ export default function Topics({standalone=false}:{standalone?:boolean}){
       </div>}
       </section>
       <aside className={s.side} aria-label="刊期与栏目规则">
+        <TopicPulse key={sample?"preview":user?.id??"guest"} sample={sample} userId={user?.id} section={section} onSection={setSection} onQuestion={id=>go({id})}/>
         <div className={s.rule}>PAST ISSUES <span>往期</span></div>
         {!data.issues.length&&<p>正式刊期尚未发布。</p>}
         <ol className={s.history}>{data.issues.map(i=><li key={i.slug}><small>{dates(i.published_at)}</small>{nav({issue:i.slug},i.title)}</li>)}</ol>

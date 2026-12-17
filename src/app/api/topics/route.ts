@@ -1,3 +1,4 @@
+import {validSection} from "@/lib/topics/community";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClippingPublicClient } from "@/lib/clippings/resolve";
@@ -8,7 +9,7 @@ import {
   type TopicAnswer, type TopicIssue, type TopicQuestion,
 } from "@/lib/topics/model";
 
-const Q = "id,title,body,author,author_id,created_at,kind,state";
+const Q = "id,title,body,author,author_id,created_at,kind,state,section";
 const A = "id,question_id,body,author,author_id,created_at,perspective,source_url,state";
 const I = "id,slug,title,summary,week_start,question_ids,answer_ids,published_at";
 const reply = (data:unknown,status=200) => NextResponse.json(data, {status,headers:{"Cache-Control":"private, no-store"}});
@@ -131,10 +132,12 @@ export async function POST(request:Request) {
     const author=topicText(profile?.display_name,1,60) || topicText(user.user_metadata?.display_name,1,60) || "读者";
     if (action==="question") {
       const title=topicText(body.title,2,100);
+      const section=body.section??"general";
+      if(!validSection(section)) return bad("没有这个栏目");
       if (!title || (!editId && body.kind!=="practical" && body.kind!=="discussion")) return bad("检查标题或话题类别");
       result = editId
         ? await db.from("topic_questions").update({title,body:text,...(body.state===undefined?{}:{state})}).eq("id",editId).eq("author_id",user.id).select("id").maybeSingle()
-        : await db.from("topic_questions").insert({title,body:text,kind:body.kind,state,author,author_id:user.id}).select("id").single();
+        : await db.from("topic_questions").insert({title,body:text,kind:body.kind,section,state,author,author_id:user.id}).select("id").single();
     } else {
       const question_id=topicId(body.question_id);
       const perspective=topicText(body.perspective??"",0,32);

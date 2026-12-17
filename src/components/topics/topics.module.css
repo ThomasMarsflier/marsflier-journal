@@ -3,3 +3,4 @@
 .headline{font-size:clamp(26px,4.2vw,47px);text-wrap:balance}
 .name{margin-block:12px}.name>span{font-size:clamp(46px,9vw,94px)}.name h1{font-size:clamp(32px,6.4vw,65px)}
 .editorial{margin-block:.62rem}.feedback:empty{min-height:.65rem}
+.pulse{margin-block:1rem}.pulse p{margin-block:.55rem;font-size:.87rem;color:var(--body)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin:.55rem 0;border-block:1px solid var(--line)}.stats div{padding:.42rem .15rem}.stats div+div{border-left:1px solid var(--line)}.stats dt{font-size:.69rem;color:var(--body)}.stats dd{font-weight:750;margin:0;color:var(--red)}

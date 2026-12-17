@@ -4,6 +4,8 @@ import Link from "next/link";
 import { ArrowUpRight, Search, X } from "lucide-react";
 import { useLenis } from "lenis/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import {sectionName,type CommunityHit} from "@/lib/topics/community";
+import {answerHref,topicId} from "@/lib/topics/model";
 import { TOPIC_EVENT } from "@/lib/discovery";
 import { searchJournal, type IssueHit, type SearchHit } from "@/lib/journal-search";
 import { createClient } from "@/lib/supabase/client";
@@ -27,8 +29,26 @@ export function CommandSearch({open, entries, initialIssues, books, tracks, onCl
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const [issues, setIssues] = useState<IssueHit[]>(initialIssues ?? []);
-  const results = useMemo(() => open ? searchJournal(entries, query, issues, books, tracks) : [],
-    [open, entries, query, issues, books, tracks]);
+  const term=query.trim();
+  const [community,setCommunity]=useState<{term:string;hits:CommunityHit[]}|null>(null);
+  const results = useMemo(() => {
+    if(!open)return [];
+    const here=searchJournal(entries,query,issues,books,tracks);
+    const extras:SearchHit[]=community?.term===term?community.hits.flatMap<SearchHit>(h=>{
+      const q=topicId(h.question_id),id=topicId(h.id);
+      return !q||!id?[]:[{kind:"issue",key:"qa:"+id,group:"每周议题",label:h.label,detail:sectionName(h.section)+(h.kind==="answer"?" · "+h.title:" · 公开议题"),href:h.kind==="answer"?answerHref(q,id):"/topics?id="+q}];
+    }):[];
+    return [...extras,...here];
+  },[open,entries,query,issues,books,tracks,community,term]);
+  useEffect(()=>{
+    if(!open||!term||/^[#@]/.test(term)||term.length>80)return;
+    const c=new AbortController();
+    const timer=window.setTimeout(()=>{
+      void fetch("/api/topic-community?q="+encodeURIComponent(term),{cache:"no-store",signal:c.signal})
+      .then(async res=>res.ok?res.json():{hits:[]}).then(d=>{if(!c.signal.aborted&&Array.isArray(d.hits))setCommunity({term,hits:d.hits});}).catch(()=>{});
+    },200);
+    return ()=>{window.clearTimeout(timer);c.abort();};
+  },[open,term]);
   const current = Math.max(0, Math.min(index, results.length - 1));
   const selected = results[current];
 
@@ -89,10 +109,10 @@ export function CommandSearch({open, entries, initialIssues, books, tracks, onCl
       <div className={s.field}>
         <Search size={19} aria-hidden />
         <input ref={input} value={query} type="text" role="combobox" aria-expanded={open}
-          aria-label="搜索作品、话题和读者副刊" aria-controls="journal-results"
+          aria-label="搜索作品、问答、话题和读者副刊" aria-controls="journal-results"
           aria-activedescendant={selected ? "hit-"+current : undefined}
           onKeyDown={keyDown} onChange={e=>{setQuery(e.target.value);setIndex(0)}}
-          placeholder="搜索作品、#话题、@副刊…" autoComplete="off"/>
+          placeholder="搜索作品、问答、#话题、@副刊…" autoComplete="off"/>
         {query&&<button onClick={()=>{clear();input.current?.focus()}}>清空</button>}
         <button onClick={close} aria-label="关闭搜索"><X size={18}/></button>
       </div>
