@@ -318,6 +318,7 @@ export function JournalShell({
           <BroadsheetFrontRoll>
             <HeroColophon
               profile={profile}
+              onOpenSearch={()=>setSearchOpen(true)}
               entries={frontPageEntries}
               stats={stats}
               galleryRef={accordionRef}
@@ -360,6 +361,7 @@ export function JournalShell({
               onDiscourseUnlocked={() => setDiscourseUnlocked(true)}
               onEntryDeleted={(deletedId) => {
                 setEntries((prev) => prev.filter((item) => item.id !== deletedId));
+                setFrontPageEntries((prev) => prev.filter((item) => item.id !== deletedId));
               }}
             />
           </BroadsheetLowerRoll>
@@ -383,10 +385,12 @@ export function JournalShell({
 
       <CommandSearch
         open={searchOpen}
-        entries={entries}
+        books={weread.shelf.books}
+        tracks={tracks}
+        entries={entries.filter(e=>canViewDiscourse||resolveEntryCollection(e)!=="politics")}
         onClose={() => setSearchOpen(false)}
         onSelectEntry={(entry) => {
-          returnSearchRef.current = true;
+          returnSearchRef.current = Boolean(user || isPublicEntry(entry));
           setSearchOpen(false);
           openEntry(entry);
         }}

@@ -9,6 +9,8 @@ import {
   PenLine,
 } from "lucide-react";
 import Link from "next/link";
+import {Discovery,Density,useMode} from "./Discovery";
+import { TOPIC_EVENT } from "@/lib/discovery";
 import {EditionStrip,Nameplate} from "@/components/site/Edition";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
@@ -27,6 +29,7 @@ interface BroadsheetFrontPageProps {
   stats: { label: string; value: number }[];
   rightHeaderSlot?: ReactNode;
   bottomLeftSlot?: ReactNode;
+  onOpenSearch: () => void;
   onScrollToPortal: () => void;
   onEnterCommunity: () => void;
   onJumpSection?: (filter: GalleryFilter) => void;
@@ -116,11 +119,29 @@ export function BroadsheetFrontPage({
   stats,
   rightHeaderSlot,
   bottomLeftSlot,
+  onOpenSearch,
   onScrollToPortal,
   onEnterCommunity,
   onJumpSection,
   onSelectEntry,
 }: BroadsheetFrontPageProps) {
+  const {mode,select}=useMode();
+  const [requested,setRequested] = useState({ topic:"", serial:0 });
+  useEffect(() => {
+    function reveal(event: Event) {
+      const name = (event as CustomEvent<unknown>).detail;
+      if (typeof name !== "string" || !name.trim()) return;
+      if (mode === "报刊") select("浏览");
+      setRequested(prev=>({topic:name, serial:prev.serial+1}));
+      requestAnimationFrame(() => {
+        const nav = document.getElementById("journal-topics");
+        nav?.scrollIntoView({block:"start",behavior:"instant"});
+        nav?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true});
+      });
+    }
+    window.addEventListener(TOPIC_EVENT, reveal);
+    return () => window.removeEventListener(TOPIC_EVENT, reveal);
+  }, [mode, select]);
   const { isAdmin, user } = useReaderAuth();
   const { playSound } = useSensory();
 
@@ -148,7 +169,7 @@ export function BroadsheetFrontPage({
     const candidates = entries.filter((e) => e.id !== leadEntry?.id);
     const rich = candidates.filter((e) => e.type === "essay" && hasSubstantialBody(e));
     const fallback = candidates.filter((e) => !rich.includes(e) && hasSubstantialBody(e));
-    return [...rich, ...fallback, ...candidates].slice(0, 2);
+    return [...new Set([...rich, ...fallback, ...candidates])].slice(0, 2);
   }, [entries, leadEntry]);
 
   // 左栏简讯与闪念电报（精准配比 6 条，与中栏、右栏自然齐平）
@@ -263,6 +284,7 @@ export function BroadsheetFrontPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            {mode==="报刊"&&<Density mode={mode} select={select}/>}
             {rightHeaderSlot}
           </div>
         </div>
@@ -278,6 +300,7 @@ export function BroadsheetFrontPage({
           </h1>
         </div>
 
+        {mode==="报刊"&&<>
         {/* 报头下紧凑元信息条 */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink-rule)] py-1.5 text-[10.5px]">
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[9.5px] text-[var(--ink-meta)]">
@@ -352,8 +375,12 @@ export function BroadsheetFrontPage({
           ))}
         </nav>
         <EditionStrip/>
+        </>}
       </header>
 
+      {mode!=="报刊"?<Discovery key={requested.serial} initialTopic={requested.topic} mode={mode} select={select} entries={entries}
+        onOpenSearch={onOpenSearch} onSelectEntry={onSelectEntry} onJumpSection={onJumpSection}
+        onEnterCommunity={onEnterCommunity}/>:<>
       {/* 4. 灵活分区框选的高密度复古报刊头版：取消一条竖线到底，各专栏独立框选、错落有致 */}
       <div className="mx-auto grid w-full grid-cols-1 gap-4 px-3 py-4 sm:px-5 md:px-7 lg:grid-cols-12 lg:items-start lg:gap-4">
         {/* 左栏（3 列）：独立的「简讯电报框」+ 独立的「双线编者按框」 */}
@@ -880,6 +907,7 @@ export function BroadsheetFrontPage({
           </span>
         </button>
       </footer>
+      </>}
     </section>
   );
 }

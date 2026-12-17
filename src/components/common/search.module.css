@@ -1,0 +1,36 @@
+.sheet {
+  position:fixed; inset:0; margin:auto; padding:0; border:none; width:min(810px,94vw);
+  max-width:none; max-height:90dvh; background:var(--bg-canvas); color:var(--ink-headline);
+  border-radius:14px; box-shadow:0 24px 90px #0004; overscroll-behavior:contain;
+}
+.sheet::backdrop { background:#100e0b77; backdrop-filter:blur(6px) }
+.panel { border:1px solid var(--ink-rule); border-radius:inherit; overflow:hidden }
+.sheet[open] .panel { animation:enter .2s ease-out }
+.field,.hint,.row { display:flex; align-items:center; gap:12px; justify-content:space-between }
+.field { padding:14px 20px; color:var(--ink-vermilion); border-bottom:1px solid var(--ink-rule) }
+.field input { flex:1; min-width:0; font-size:17px; color:var(--ink-headline); outline:none; background:none }
+.field button { cursor:pointer; color:var(--ink-meta); font-size:13px; padding:7px 4px }
+.body { display:flex; height:min(455px,57dvh) }
+.results { flex:1; min-width:0; overflow:auto; padding:5px 12px 18px; overscroll-behavior:contain }
+.row { width:100%; padding:10px 12px; font:500 16px/1.45 var(--font-serif,Georgia),"Songti SC",serif; text-align:left; cursor:pointer; border-radius:5px; color:inherit }
+.row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.row svg { flex:none; opacity:0 }
+.row[aria-selected=true] { color:var(--ink-vermilion); background:color-mix(in srgb,var(--ink-vermilion) 9%, transparent) }
+.row[aria-selected=true] svg { opacity:1 }
+.label,.preview small,.hint { font:12px/1.6 var(--font-mono,monospace); color:var(--ink-meta) }
+.label { padding:13px 12px 5px; letter-spacing:.08em }
+.preview { flex:none; width:43%; display:flex; flex-direction:column; gap:16px; padding:24px; background:var(--bg-card); border-left:1px solid var(--ink-rule); overflow:auto; overflow-wrap:anywhere }
+.preview img { width:100%; max-height:20dvh; object-fit:cover; border-radius:5px }
+.preview strong { font:650 23px/1.4 var(--font-serif,Georgia),"Songti SC",serif }
+.preview p,.empty { color:var(--ink-body); font-size:14px; line-height:1.8 }
+.empty { padding:50px 10px; text-align:center }
+.hint { padding:11px 20px; border-top:1px solid var(--ink-rule) }
+@keyframes enter { from { opacity:0; transform:translateY(6px) } }
+@media(max-width:650px){
+  .preview { display:none }
+  .field,.hint { padding:10px 14px;gap:6px }
+  .field input { font-size:16px }
+  .row { padding:13px 9px }
+  .sheet { margin-top:6dvh }
+}
+@media(prefers-reduced-motion:reduce){.sheet[open] .panel{animation:none}}

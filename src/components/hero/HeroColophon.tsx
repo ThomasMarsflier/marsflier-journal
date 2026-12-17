@@ -33,6 +33,7 @@ interface HeroColophonProps {
   /** 第 2 屏容器，用于下滑按钮定位 */
   galleryRef: RefObject<HTMLElement | null>;
   /** 打开访客通行证与登录抽屉 */
+  onOpenSearch: () => void;
   onOpenReaderPass: () => void;
   /** 直达访客主页与创作广场 */
   onEnterCommunity: () => void;
@@ -77,6 +78,7 @@ export function HeroColophon({
   stats,
   galleryRef,
   onOpenReaderPass,
+  onOpenSearch,
   onEnterCommunity,
   onJumpSection,
   onSelectEntry,
@@ -129,6 +131,7 @@ export function HeroColophon({
         profile={profile}
         entries={entries}
         stats={stats}
+        onOpenSearch={onOpenSearch}
         onScrollToPortal={scrollToPortal}
         onEnterCommunity={onEnterCommunity}
         onJumpSection={onJumpSection}
