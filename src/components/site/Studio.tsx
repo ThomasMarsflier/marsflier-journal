@@ -10,10 +10,14 @@ import {Portfolio,covers} from "./Portfolio";
 import {styles,validTheme,validSlug,type Site,type Theme,type Work} from "./model";
 import s from "./site.module.css";
 
-const demo:Site={name:"林知夏",slug:"zhixia",bio:"在湖边学数学，偶尔拍照。这里收藏一些尚未想完的问题。",theme:"press",cover:"",picks:["one","two"]};
+const demo:Site={name:"林知夏",slug:"zhixia",bio:"在湖边学数学，偶尔拍照。这里收藏一些尚未想完的问题。",theme:"press",cover:"",picks:["one","two","three","four","five","six"]};
 const examples:Work[]=[
-  {id:"one",title:"同一个变换，不同的坐标",category:"笔记",created_at:"2026-12-12",content:"换一组基，变换本身没有变。矩阵的第 **j** 列，写的是第 **j** 个基向量的像在新基下的坐标。",cover_url:""},
-  {id:"two",title:"傍晚，沿湖散步",category:"随想",created_at:"2026-11-28",content:"图书馆的灯亮起来时，湖面上又多了一座图书馆。",cover_url:"/images/hero-portrait.jpg"}
+  {id:"one",title:"同一个变换，不同的坐标",category:"笔记",created_at:"2026-12-16",content:"同一支箭头，在两张坐标纸上留下了不同的数字。第一次理解换基，是在我把那两张纸叠起来的晚上。\n\n我把第一张纸上的横轴拉长一倍。原来要走四格的地方，现在只要走两格。向量没动，是我手里的尺变了。\n\n再看矩阵也一样。第 **j** 列记录的是第 **j** 个基向量经过变换后的坐标。换了尺，输入和输出的记录方式都要跟着换。",cover_url:""},
+  {id:"two",title:"雨天的窗边",category:"摄影",created_at:"2026-12-15",content:"等雨停的二十分钟，咖啡从冒着热气到映出整扇窗。",cover_url:"/images/hero-portrait.jpg"},
+  {id:"three",title:"湖边散步",category:"随想",created_at:"2026-12-14",content:"今天绕湖走了一圈。图书馆的灯亮起来时，湖面上又多了一座图书馆。",cover_url:""},
+  {id:"four",title:"蓝调时刻",category:"摄影",created_at:"2026-12-10",content:"天快黑的时候，远山和窗框之间只剩一条蓝线。",cover_url:"/images/hero-obsidian.jpg"},
+  {id:"five",title:"关于无穷的一页旁注",category:"笔记",created_at:"2026-12-03",content:"把一个数列的前一百项全部擦去，极限会变吗？这让我重新读了一遍定义里的「存在一个 N」。",cover_url:""},
+  {id:"six",title:"走廊尽头的光",category:"摄影",created_at:"2026-11-28",content:"把镜头放低，地上的倒影成了第二条走廊。",cover_url:"/images/gallery-banner.jpg"}
 ];
 
 export default function Studio(){
@@ -68,7 +72,7 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
       const p=profile.data;
       setSite({slug:old?.slug??p?.handle??"",name:old?.name??p?.display_name??"",bio:old?.bio??p?.bio??"",
         cover:old?.cover??(p?.banner_url?.startsWith("/")?p.banner_url:""),theme:theme??old?.theme??"press",
-        picks:rows.filter(w=>old?.picks.includes(w.id)).map(w=>w.id)});
+        picks:((old?.picks??[]) as string[]).filter(key=>rows.some(w=>w.id===key))});
       setWorks(rows);
       setLive(old?.published?old.slug:"");
       setReady(true);
@@ -137,6 +141,9 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
           <label>上传公开封面<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f);e.target.value=""}}/></label>
           {site.cover&&<button onClick={()=>edit({cover:""})}>恢复默认封面</button>}
         </>}
+        {site.picks.length>0&&<label>主打作品<select value={site.picks[0]} onChange={e=>edit({picks:[e.target.value,...site.picks.filter(k=>k!==e.target.value)]})}>
+          {works.filter(w=>site.picks.includes(w.id)).map(w=><option key={w.id} value={w.id}>{w.title||w.content.slice(0,25)}</option>)}
+        </select></label>}
         <p>精选作品　{site.picks.length} / 12</p>
         {works.length===0?<p>在访客广场发帖后即可选入，暂时也可以只发布名片。</p>:<div className={s.pick}>
           {works.map(w=><label key={w.id}><input type="checkbox" checked={site.picks.includes(w.id)} disabled={site.picks.length>=12&&!site.picks.includes(w.id)} onChange={e=>edit({picks:e.target.checked?[...site.picks,w.id]:site.picks.filter(k=>k!==w.id)})}/>{w.title||w.content.slice(0,25)}</label>)}
