@@ -35,11 +35,12 @@ export async function GET(request:Request) {
   const publicDb = createClippingPublicClient();
   if (!db || !publicDb) return reply(emptyTopics);
   const {data:{user}} = await db.auth.getUser();
-  const [list, history, detail, follows] = await Promise.all([
+  const [list, history, detail, follows, curator] = await Promise.all([
     db.from("topic_questions").select(Q).order("created_at",{ascending:false}).limit(60),
     publicDb.from("topic_issues").select(I).order("week_start",{ascending:false}).limit(24),
     id ? db.from("topic_questions").select(Q).eq("id",id).maybeSingle() : {data:null,error:null},
     user ? db.from("topic_follows").select("question_id").eq("user_id",user.id) : {data:[],error:null},
+    user ? db.rpc("topic_can_curate") : {data:false,error:null},
   ]);
   if ([list,history,detail,follows].some(r=>missingMigration(r.error?.code))) return reply(emptyTopics);
   if (list.error || history.error || detail.error || follows.error) return reply({error:"话题暂时无法读取"},503);
@@ -101,7 +102,7 @@ export async function GET(request:Request) {
   return reply({
     questions,answers,question:selected ? mine(selected,user?.id) : null,issues,issue,
     following:(follows.data??[]).map(row=>row.question_id),
-    canCurate:user?.app_metadata?.role==="admin",configured:true,
+    canCurate:curator.data===true,configured:true,
   });
 }
 
@@ -172,7 +173,9 @@ export async function POST(request:Request) {
       ? await db.from("topic_helpful").upsert({answer_id},{onConflict:"answer_id",ignoreDuplicates:true})
       : await db.from("topic_helpful").delete().eq("answer_id",answer_id);
   } else if (action==="issue") {
-    if (user.app_metadata?.role!=="admin") return reply({error:"只有编者可以发布每周议题"},403);
+    const curator=await db.rpc("topic_can_curate");
+    if (curator.error) return reply({error:"暂时无法核对编者权限"},503);
+    if (curator.data!==true) return reply({error:"只有编者可以发布每周议题"},403);
     const {slug} = body;
     const title=topicText(body.title,2,100);
     const summary=topicText(body.summary,2,1000);

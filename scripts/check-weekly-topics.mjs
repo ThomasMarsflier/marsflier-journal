@@ -66,6 +66,7 @@ if (pie) {
   for (const f of [
     "20261217_public_sites.sql","20261218_clippings.sql","20261219_weekly_topics.sql","20261220_reader_issue_history.sql",
   ]) await db.exec(fs.readFileSync("supabase/migrations/"+f,"utf8"));
+  await db.query("insert into public.topic_curators(user_id) values($1)",[id(3)]);
   const auth=async(n,claims={})=>{
     await db.exec("set role authenticated");
     await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',$2,false)",[id(n),JSON.stringify(claims)]);
@@ -117,7 +118,10 @@ if (pie) {
   await mark(a); await mark(a);
   const self=await addA(1,q,"public");
   await denied(()=>mark(self));
-  await auth(3,{app_metadata:{role:"admin"}});
+  await denied(()=>db.query("insert into public.topic_curators(user_id) values($1)",[id(1)]));
+  assert.equal((await db.query("select public.topic_can_curate() as allowed")).rows[0].allowed,false);
+  await auth(3);
+  assert.equal((await db.query("select public.topic_can_curate() as allowed")).rows[0].allowed,true);
   await denied(()=>publish([q],[unrelated]));
   await denied(()=>publish([q],[draft]));
   const issue=(await publish([q],[a])).rows[0].id;

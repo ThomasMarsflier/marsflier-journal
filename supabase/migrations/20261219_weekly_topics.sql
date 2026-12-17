@@ -111,11 +111,21 @@ using (exists (
   where a.id = answer_id and q.author_id = (select auth.uid())
 ));
 
--- Same explicit signed role as the project's account logic. Do not trust editable user metadata.
+-- Register existing editorial owners without granting a broader account role.
+create table public.topic_curators (
+  user_id uuid primary key references auth.users(id) on delete cascade
+);
+alter table public.topic_curators enable row level security;
+revoke all on public.topic_curators from public,anon,authenticated;
+grant select on public.topic_curators to authenticated;
+create policy topic_curator_read_self on public.topic_curators for select to authenticated
+using ((select auth.uid()) = user_id);
+-- Additionally honor existing signed admins. Never trust editable user metadata.
 create function public.topic_can_curate() returns boolean
 language sql stable security invoker set search_path = ''
 as $$
-  select coalesce((auth.jwt()->'app_metadata'->>'role') = 'admin', false);
+  select coalesce((auth.jwt()->'app_metadata'->>'role') = 'admin', false)
+    or exists (select 1 from public.topic_curators where user_id = (select auth.uid()));
 $$;
 revoke all on function public.topic_can_curate() from public,anon;
 grant execute on function public.topic_can_curate() to authenticated;
