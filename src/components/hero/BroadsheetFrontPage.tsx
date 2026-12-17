@@ -286,6 +286,7 @@ export function BroadsheetFrontPage({
 
           <div className="flex flex-wrap items-center gap-1.5">
             {mode==="报刊"&&<Density mode={mode} select={select}/>}
+            {mode!=="报刊"&&<Link href="/topics" className="inline-flex items-center gap-1 whitespace-nowrap px-1.5 py-1 font-serif text-[11.5px] font-semibold text-[var(--ink-vermilion)] underline decoration-current/30 underline-offset-4 hover:decoration-current">每周议题 <ArrowUpRight className="size-3" aria-hidden="true"/></Link>}
             {rightHeaderSlot}
           </div>
         </div>
