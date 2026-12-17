@@ -1,4 +1,6 @@
 "use client";
+
+import Link from "next/link";
 import {EditionStrip} from "@/components/site/Edition";
 
 import { AnimatePresence, motion } from "framer-motion";
@@ -613,6 +615,8 @@ export function GuestCommunityPanel({
           </div>
         )}
       </section>
+
+      {!viewingUserId && <Link href="/topics?view=square" className="block border-y border-subtle py-3 text-sm font-medium text-ink hover:text-accent">每周议题 · 浏览问答或提出你的问题 ↗</Link>}
 
       {/* 访客独立作品编辑器（清晰可见的输入区 + Markdown 工具栏 + 实时预览） */}
       {user && isViewingOwnSpace && tab !== "saved" && (

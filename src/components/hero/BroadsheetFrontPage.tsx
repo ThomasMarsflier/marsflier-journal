@@ -9,6 +9,7 @@ import {
   PenLine,
 } from "lucide-react";
 import Link from "next/link";
+import FrontTopics from "@/components/topics/FrontTopics";
 import {Discovery,Density,useMode} from "./Discovery";
 import { TOPIC_EVENT } from "@/lib/discovery";
 import {EditionStrip,Nameplate} from "@/components/site/Edition";
@@ -642,6 +643,7 @@ export function BroadsheetFrontPage({
               })}
             </div>
           )}
+          <FrontTopics />
           {columnNotes.length > 0 && (
             <section aria-label="头版随笔选读" className="border-y border-[var(--ink-rule)]">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--ink-rule)] py-1.5 font-mono text-[9px] tracking-[0.16em]">

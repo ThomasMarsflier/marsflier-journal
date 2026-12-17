@@ -8,6 +8,7 @@ import {createClient} from "@/lib/supabase/client";
 import {Monitor, Smartphone, PenLine, X, Check} from "lucide-react";
 import {covers} from "./Edition";
 import {Portfolio} from "./Portfolio";
+import {ReaderIssuePanel} from "./ReaderIssuePanel";
 import {ClippingEditor,clipKey,clippingRefs,clipsRequest} from "./ClippingControls";
 import type {Clipping} from "@/lib/clippings/model";
 import {styles,validTheme,validSlug,type Site,type Theme,type Work} from "./model";
@@ -199,6 +200,7 @@ function Editor({id,theme,openClippings}:{id?:string;theme?:Theme;openClippings:
           onExample={()=>{const next=demoClips.find(x=>!clippings.some(y=>clipKey(x)===clipKey(y)));if(next)editClippings([...clippings,next])}}/>:
           <p>正在打开剪报草稿…</p>}
         {clipStatus&&<p role="status">{clipStatus}</p>}
+        {id&&clipsReady&&<ReaderIssuePanel name={site.name} clippings={clippings} disabled={busy||clipBusy||!!clipProblem}/>}
         {id?<><p>展示最近 60 篇广场作品和已选作品。取消勾选仅影响主页。</p>
           <button className={s.action} disabled={!validSlug.test(site.slug)||!site.name.trim()||!clipsReady} onClick={()=>publish()}>{busy?"处理中…":live?"更新公开主页":"公开发布主页"}</button>
           {live&&<div className={s.actions}><Link target="_blank" href={"/u/"+live}>查看主页 ↗</Link>

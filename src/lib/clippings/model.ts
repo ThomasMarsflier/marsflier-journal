@@ -2,7 +2,7 @@ export const MAX_CLIPPINGS = 12;
 export const MAX_CLIPPING_NOTE = 240;
 
 export type ClippingRef = {
-  kind: "entry" | "guest";
+  kind: "entry" | "guest" | "answer";
   id: string;
   note: string;
 };
@@ -21,7 +21,7 @@ export const clippingKey = ({ kind, id }: ClippingRef) => kind + ":" + id;
 export function normalizeClippingRef(value: unknown): ClippingRef | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const { kind, id, note = "" } = value as Record<string, unknown>;
-  if ((kind !== "entry" && kind !== "guest") || !isClippingId(id) || typeof note !== "string") return null;
+  if ((kind !== "entry" && kind !== "guest" && kind !== "answer") || !isClippingId(id) || typeof note !== "string") return null;
   if (note.includes("\u0000") || Array.from(note.trim()).length > MAX_CLIPPING_NOTE) return null;
   return { kind, id: id.toLowerCase(), note: note.trim() };
 }
