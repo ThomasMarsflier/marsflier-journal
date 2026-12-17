@@ -18,6 +18,7 @@ import {
   RelatedEntries,
 } from "@/components/common/ReadingEnhancements";
 import { EntryShareShell } from "@/components/entry/EntryActionBar";
+import { ClipButton } from "@/components/site/ClippingControls";
 import { EntryEngagement } from "@/components/entry/EntryEngagement";
 import { EntryLoginGate } from "@/components/entry/EntryLoginGate";
 import { AutoEditorialCover } from "@/components/gallery/AutoEditorialCover";
@@ -301,6 +302,8 @@ async function EntryArticle({ params }: { params: Promise<{ slug: string }> }) {
         /></ReadingPreferences>
 
         <div className="byline">Marsflier</div>
+        {entry.status==="published"&&isPublicEntry(entry)&&resolveEntryCollection(entry)!=="politics"&&
+          <div className="my-4"><ClipButton kind="entry" id={entry.id}/></div>}
         <EntryEngagement slug={entry.slug} initialClaps={entry.views_count ?? 0} />
 
         <BacklinksSection backlinks={backlinks} />

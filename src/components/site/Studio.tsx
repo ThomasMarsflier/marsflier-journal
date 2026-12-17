@@ -8,6 +8,8 @@ import {createClient} from "@/lib/supabase/client";
 import {Monitor, Smartphone, PenLine, X, Check} from "lucide-react";
 import {covers} from "./Edition";
 import {Portfolio} from "./Portfolio";
+import {ClippingEditor,clipKey,clippingRefs,clipsRequest} from "./ClippingControls";
+import type {Clipping} from "@/lib/clippings/model";
 import {styles,validTheme,validSlug,type Site,type Theme,type Work} from "./model";
 import s from "./site.module.css";
 
@@ -23,13 +25,19 @@ export const examples:Work[]=[
 
 export default function Studio(){
   const {user,loading}=useReaderAuth();
-  const template=useSearchParams().get("theme");
+  const params=useSearchParams();
+  const template=params.get("theme");
+  const openClippings=params.get("edit")==="clippings";
   const theme=validTheme(template)?template:undefined;
   if(loading) return <p>正在打开工作室…</p>;
-  return <Editor key={user?.id??"demo"} id={user?.id} theme={theme}/>;
+  return <Editor key={user?.id??"demo"} id={user?.id} theme={theme} openClippings={openClippings}/>;
 }
 
-function Editor({id,theme}:{id?:string;theme?:Theme}){
+const demoClips:Clipping[]=[
+  {kind:"entry",id:"sample-1",title:"AI 时代，为什么还要学证明？",author:"Marsflier · 示例",excerpt:"答案越来越容易得到，但看懂一个结论何时不成立，仍然是人的功课。",href:"/entry/sample-proof",note:"这一则从学数学的理由谈起。"},
+  {kind:"guest",id:"sample-2",title:"我开始让 AI 先写一个反例",author:"林知夏 · 示例",excerpt:"",href:"/community/post/sample",note:"把这一则放在正反两篇之间，问一个更具体的问题。"}
+];
+function Editor({id,theme,openClippings}:{id?:string;theme?:Theme;openClippings:boolean}){
   const [site,setSite]=useState<Site>({...demo,theme:theme??"press"});
   const [works,setWorks]=useState(examples);
   const [live,setLive]=useState("");
@@ -39,7 +47,39 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
   const [message,setMessage]=useState("");
   const [failed,setFailed]=useState(false);
   const [phone,setPhone]=useState(false);
-  const [wide,setWide]=useState(true);
+  const [wide,setWide]=useState(!openClippings);
+  const [clippings,setClippings]=useState<Clipping[]>([]);
+  const [clipsReady,setClipsReady]=useState(!id);
+  const [clipDirty,setClipDirty]=useState(false);
+  const [clipBusy,setClipBusy]=useState(false);
+  const [clipProblem,setClipProblem]=useState("");
+  const [clipStatus,setClipStatus]=useState("");
+  useEffect(()=>{
+    if(!id)return;
+    const abort=new AbortController();
+    clipsRequest("GET",undefined,abort.signal).then(items=>{
+      if(!abort.signal.aborted){setClippings(items);setClipsReady(true)}
+    }).catch(()=>{
+      if(!abort.signal.aborted){setClipProblem("无法读取剪报草稿；现有公开剪报不会被覆盖。刷新可重试。");setClipsReady(true)}
+    });
+    return ()=>abort.abort();
+  },[id]);
+  useEffect(()=>{
+    if(!openClippings||!ready||!clipsReady)return;
+    document.getElementById("clippings")?.scrollIntoView({block:"nearest"});
+  },[openClippings,ready,clipsReady]);
+  function editClippings(items:Clipping[]){
+    setClippings(items);setClipDirty(true);setClipStatus("");
+  }
+  async function saveClippings(){
+    if(!id||clipBusy||!clipDirty||clipProblem)return;
+    setClipBusy(true);
+    try{
+      const items=await clipsRequest("PUT",{items:clippingRefs(clippings)});
+      setClippings(items);setClipDirty(false);setClipStatus("剪报已保存为私密草稿。");
+    }catch(e){setClipStatus(e instanceof Error?e.message:"剪报保存失败，请重试。")}
+    finally{setClipBusy(false)}
+  }
   useEffect(()=>{
     function escape(e:KeyboardEvent){if(e.key==="Escape"&&!document.querySelector("dialog[open]"))setWide(true)}
     window.addEventListener("keydown",escape);
@@ -87,19 +127,24 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
   }
   async function publish(hide=false){
     const db=createClient();
-    if(!db||!id||busy)return;
+    if(!db||!id||busy||clipBusy||(!hide&&!clipsReady))return;
     if(hide && !window.confirm("暂停公开主页？原有广场作品仍会公开。"))return;
     setBusy(true);
     try{
+      let publishedClips:Clipping[]|undefined;
+      if(!hide&&!clipProblem){
+        publishedClips=await clipsRequest("PUT",{items:clippingRefs(clippings)});
+        setClippings(publishedClips);setClipDirty(false);
+      }
       const result=hide?await db.from("member_sites").update({published:false}).eq("user_id",id).select("slug").single()
-        :await db.from("member_sites").upsert({...site,name:site.name.trim(),user_id:id,published:true},{onConflict:"user_id"}).select("slug").single();
+        :await db.from("member_sites").upsert({...site,name:site.name.trim(),user_id:id,published:true,...(publishedClips===undefined?{}:{clippings:clippingRefs(publishedClips)})},{onConflict:"user_id"}).select("slug").single();
       if(result.error){
         setMessage(result.error.code==="23505"?"这个地址已有人使用，请换一个。":"未能保存，请检查连接后重试。");
         return;
       }
       setLive(hide?"":result.data.slug);
       setMessage(hide?"主页已停止公开。":"已发布，可以复制链接分享了。");
-    }catch{setMessage("网络异常，请重试。")}finally{setBusy(false)}
+    }catch(e){setMessage(e instanceof Error?e.message:"网络异常，请重试。")}finally{setBusy(false)}
   }
   async function upload(file:File){
     if(file.size>4*1024*1024){setMessage("请选择 4 MB 以内的图片。");return}
@@ -128,7 +173,7 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
     <aside className={s.tools} data-lenis-prevent>
       <h1>编排副刊</h1>
       <p>{id?"选择版式和作品，预览会同步更新。":"自由试排示例内容，登录后创建自己的主页。"}</p>
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy||clipBusy}>
         <legend>选择风格</legend>
         <div className={s.choices}>
           {(Object.keys(styles) as Theme[]).map(t=><button key={t} aria-pressed={site.theme===t} onClick={()=>edit({theme:t})}>
@@ -149,8 +194,13 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
         {works.length===0?<p>在访客广场发帖后即可选入，暂时也可以只发布名片。</p>:<div className={s.pick}>
           {works.map(w=><label key={w.id}><input type="checkbox" checked={site.picks.includes(w.id)} disabled={site.picks.length>=12&&!site.picks.includes(w.id)} onChange={e=>edit({picks:e.target.checked?[...site.picks,w.id]:site.picks.filter(k=>k!==w.id)})}/>{w.title||w.content.slice(0,25)}</label>)}
         </div>}
+        {clipsReady?<ClippingEditor items={clippings} onChange={editClippings} onSave={()=>void saveClippings()}
+          saving={clipBusy} dirty={clipDirty} problem={clipProblem} demo={!id}
+          onExample={()=>{const next=demoClips.find(x=>!clippings.some(y=>clipKey(x)===clipKey(y)));if(next)editClippings([...clippings,next])}}/>:
+          <p>正在打开剪报草稿…</p>}
+        {clipStatus&&<p role="status">{clipStatus}</p>}
         {id?<><p>展示最近 60 篇广场作品和已选作品。取消勾选仅影响主页。</p>
-          <button className={s.action} disabled={!validSlug.test(site.slug)||!site.name.trim()} onClick={()=>publish()}>{busy?"处理中…":live?"更新公开主页":"公开发布主页"}</button>
+          <button className={s.action} disabled={!validSlug.test(site.slug)||!site.name.trim()||!clipsReady} onClick={()=>publish()}>{busy?"处理中…":live?"更新公开主页":"公开发布主页"}</button>
           {live&&<div className={s.actions}><Link target="_blank" href={"/u/"+live}>查看主页 ↗</Link>
             <button onClick={async()=>{const url=location.origin+"/u/"+live;try{await navigator.clipboard.writeText(url);setMessage("链接已复制")}catch{setMessage(url)}}}>复制链接</button>
             <button onClick={()=>publish(true)}>取消发布</button></div>}
@@ -158,7 +208,7 @@ function Editor({id,theme}:{id?:string;theme?:Theme}){
       </fieldset>
       <p role="status">{message}</p>
     </aside>
-    <div className={s.preview} data-lenis-prevent data-phone={phone}><div className={s.frame}><Portfolio site={site} works={works} preview/></div></div>
+    <div className={s.preview} data-lenis-prevent data-phone={phone}><div className={s.frame}><Portfolio site={site} works={works} clippings={clippings} preview/></div></div>
     <ReaderPassDrawer open={login&&!id} entries={[]} onClose={()=>setLogin(false)} onSelectEntry={()=>{}}/>
   </main>
 }

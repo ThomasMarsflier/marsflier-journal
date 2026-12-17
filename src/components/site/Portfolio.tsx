@@ -6,6 +6,8 @@ import {ArrowUpRight,ArrowLeft,ArrowRight,ArrowUp,Camera,BookOpen,X,Feather} fro
 import {MarkdownViewer} from "@/components/common/MarkdownViewer";
 import {imagePath,selected,type Site,type Work} from "./model";
 import s from "./site.module.css";
+import {ClippingSection} from "./ClippingControls";
+import type {Clipping} from "@/lib/clippings/model";
 
 import {Nameplate,covers} from "./Edition";
 import {BrandEmblem} from "@/components/common/BrandEmblem";
@@ -24,7 +26,7 @@ function title(w:Work){return w.title||w.content.slice(0,36)}
 function date(w:Work){return w.created_at.slice(0,10).replaceAll("-",".")}
 function excerpt(w:Work){return w.content.replace(/!\[[^\]]*\]\([^)]*\)/g,"").replace(/[*#_`>]/g,"").trim()}
 
-export function Portfolio({site,works,preview=false}:{site:Site;works:Work[];preview?:boolean}){
+export function Portfolio({site,works,preview=false,clippings=[]}:{site:Site;works:Work[];preview?:boolean;clippings?:Clipping[]}){
   const list=selected(works,site.picks);
   const lead=list.find(w=>w.id===site.picks[0])??list[0];
   const images=list.filter(w=>w!==lead&&imagePath(w.cover_url));
@@ -82,6 +84,7 @@ export function Portfolio({site,works,preview=false}:{site:Site;works:Work[];pre
         <span className={s.read}><BookOpen size={15}/> 阅读主打 <ArrowUpRight size={16}/></span>
       </button>}
     </div>
+    <ClippingSection items={clippings}/>
     {lead&&<>
     {(recent||slide)&&<div className={s.inside}>
       {recent&&<button className={s.letter} onClick={()=>open(recent)}>

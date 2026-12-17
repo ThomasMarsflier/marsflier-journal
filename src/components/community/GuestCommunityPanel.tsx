@@ -34,6 +34,7 @@ import {
   ObsidianToolbar,
   handleObsidianKeyDown,
 } from "@/components/editor/ObsidianEditorKit";
+import { ClipButton } from "@/components/site/ClippingControls";
 import { EntryEngagement } from "@/components/entry/EntryEngagement";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
 import { AmbientSoundEngine, type AmbientSoundMode } from "@/lib/ambient-sound";
@@ -1008,6 +1009,7 @@ export function GuestCommunityPanel({
 
                     {/* 底部评论触发条 */}
                     <div className="flex items-center gap-4 pt-1">
+                      {user?.id!==post.user_id&&<ClipButton kind="guest" id={post.id} onLogin={onOpenReaderPass}/>}
                       <button
                         type="button"
                         onClick={() => setOpenCommentsId(commentsOpen ? null : post.id)}

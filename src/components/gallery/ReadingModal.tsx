@@ -23,6 +23,7 @@ import { CollectionMetaPlaque } from "@/components/common/CollectionMetaPlaque";
 import { ReadingPreferences } from "@/components/common/ReadingPreferences";
 import { isPublicEntry } from "@/lib/entry-access";
 import { MarkdownViewer } from "@/components/common/MarkdownViewer";
+import { ClipButton } from "@/components/site/ClippingControls";
 import { EntryEngagement } from "@/components/entry/EntryEngagement";
 import {
   ArticleTOC,
@@ -234,6 +235,8 @@ export function ReadingModal({
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
+                {entry.status==="published"&&isPublicEntry(entry)&&resolveEntryCollection(entry)!=="politics"&&
+                  <ClipButton key={entry.id} kind="entry" id={entry.id} onLogin={onOpenReaderPass?()=>{onClose();onOpenReaderPass()}:undefined}/>}
                 <button
                   type="button"
                   onClick={async () => {
