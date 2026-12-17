@@ -80,7 +80,10 @@ export function ClippingSection({items}:{items:Clipping[]}){
         <h3>{item.title}</h3><p className={s.byline}>原作者 · {item.author}</p>
         {item.excerpt&&<p className={s.excerpt}>{item.excerpt}</p>}
         {item.note&&<p className={s.note}><b>编者按</b>{item.note}</p>}
-        <a href={item.href}>读原文 <ArrowUpRight size={16}/></a>
+        {item.href==="/entry/sample-proof"||item.href==="/community/post/sample"?
+          <details className={s.sample}><summary>读示例原文</summary><p>{item.excerpt||
+          "我会先让 AI 提出一个反例，再自己核对它是否满足原题的条件。重要的不是它直接给出结论，而是它让我多问了一次：这里漏了哪个前提？"}</p></details>:
+          <a href={item.href}>读原文 <ArrowUpRight size={16}/></a>}
       </article>)}
     </div>
   </section>;

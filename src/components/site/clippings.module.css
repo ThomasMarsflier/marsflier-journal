@@ -24,3 +24,4 @@
 .cut p{margin:.38rem 0}.cut .note{border-left:2px solid #9a6144;padding-left:.6rem;font-size:.85rem;white-space:pre-wrap}
 .note b{display:block;font-size:.72rem;color:inherit;opacity:.8}.cut a{display:inline-flex;align-items:center;gap:.22rem;margin-top:.5rem;color:inherit;font-size:.8rem;text-underline-offset:3px}
 @media(max-width:560px){.action .trigger span{display:none}.action .trigger{width:32px;height:32px;padding:0}}
+.sample{margin-top:.5rem;font-size:.82rem}.sample summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.sample summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
