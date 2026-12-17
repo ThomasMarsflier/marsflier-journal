@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {validSlug, validTheme, selected, imagePath} from '../src/components/site/model.ts';
+import {isAdminUser} from '../src/lib/auth/roles.ts';
+
+assert.equal(validSlug.test('my_home2'),true);
+for(const slug of ['..','a/b','x','read?me','A'.repeat(25)]) assert.equal(validSlug.test(slug),false);
+assert.equal(validTheme('night'),true);
+assert.equal(validTheme('__proto__'),false);
+assert.equal(imagePath('javascript:void(0)'),'');
+assert.equal(imagePath('//fake.example'),'');
+assert.deepEqual(selected([{id:'a'},{id:'b'}],['b','deleted']),[{id:'b'}]);
+delete process.env.ADMIN_EMAIL;
+delete process.env.NEXT_PUBLIC_ADMIN_EMAIL;
+assert.equal(isAdminUser({user_metadata:{account_role:'admin'}}),false);
+assert.equal(isAdminUser({app_metadata:{role:'admin'}}),true);
+assert.equal(isAdminUser({}),false);
+process.env.ADMIN_EMAIL='owner@example.org';
+assert.equal(isAdminUser({email:'owner@example.org'}),true);
+assert.equal(isAdminUser({email:'reader@example.org'}),false);
+console.log("PASS member site selection, route validation and role defaults");

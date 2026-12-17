@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -528,6 +529,7 @@ export function GuestCommunityPanel({
             </div>
           </div>
 
+          <Link href="/studio" className="mt-4 inline-flex rounded-full bg-ink px-4 py-2 text-sm text-canvas">创建或管理独立主页 ↗</Link>
           {/* 名称、@handle、个性签名与统计 */}
           <div className="mt-3.5">
             <div className="flex flex-wrap items-center gap-2">

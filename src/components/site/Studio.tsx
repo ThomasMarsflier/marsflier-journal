@@ -1,0 +1,140 @@
+"use client";
+import {useEffect,useState} from "react";
+import Link from "next/link";
+import {useSearchParams} from "next/navigation";
+import {ReaderPassDrawer} from "@/components/common/ReaderPassDrawer";
+import {useReaderAuth} from "@/components/providers/ReaderAuthProvider";
+import {createClient} from "@/lib/supabase/client";
+import {Portfolio} from "./Portfolio";
+import {styles,validTheme,validSlug,type Site,type Theme,type Work} from "./model";
+import s from "./site.module.css";
+
+const demo:Site={name:"林知夏",slug:"zhixia",bio:"在湖边学数学，偶尔拍照。这里收藏一些尚未想完的问题。",theme:"press",cover:"",picks:["one","two"]};
+const examples:Work[]=[
+  {id:"one",title:"同一个变换，不同的坐标",category:"笔记",created_at:"2026-12-12",content:"换一组基，变换本身没有变。矩阵的第 **j** 列，写的是第 **j** 个基向量的像在新基下的坐标。",cover_url:""},
+  {id:"two",title:"傍晚，沿湖散步",category:"随想",created_at:"2026-11-28",content:"图书馆的灯亮起来时，湖面上又多了一座图书馆。",cover_url:"/images/gallery-banner.jpg"}
+];
+
+export default function Studio(){
+  const {user,loading}=useReaderAuth();
+  const template=useSearchParams().get("theme");
+  const theme=validTheme(template)?template:undefined;
+  if(loading) return <p>正在打开工作室…</p>;
+  return <Editor key={user?.id??"demo"} id={user?.id} theme={theme}/>;
+}
+
+function Editor({id,theme}:{id?:string;theme?:Theme}){
+  const [site,setSite]=useState<Site>({...demo,theme:theme??"press"});
+  const [works,setWorks]=useState(examples);
+  const [live,setLive]=useState("");
+  const [ready,setReady]=useState(!id);
+  const [busy,setBusy]=useState(false);
+  const [login,setLogin]=useState(false);
+  const [message,setMessage]=useState("");
+  const [failed,setFailed]=useState(false);
+  const [attempt,retry]=useState(0);
+  useEffect(()=>{
+    if(!id) return;
+    let ignore=false;
+    async function init(){
+      const db=createClient();
+      if(!db) throw Error();
+      const [current,profile,posts]=await Promise.all([
+        db.from("member_sites").select("slug,name,bio,cover,theme,picks,published").eq("user_id",id).maybeSingle(),
+        db.from("guest_profiles").select("handle,display_name,bio,banner_url").eq("user_id",id).maybeSingle(),
+        db.from("guest_posts").select("id,title,category,content,created_at,cover_url").eq("user_id",id).order("created_at",{ascending:false}).limit(60)
+      ]);
+      if(ignore) return;
+      if(current.error||posts.error||profile.error) throw Error();
+      const old=current.data;
+      const rows=posts.data??[];
+      if(old?.picks.length){
+        const missing=old.picks.filter((key:string)=>!rows.some(w=>w.id===key));
+        if(missing.length){
+          const more=await db.from("guest_posts").select("id,title,category,content,created_at,cover_url").eq("user_id",id).in("id",missing).order("created_at",{ascending:false});
+          if(more.error) throw Error();
+          rows.push(...more.data);
+        }
+      }
+      if(ignore) return;
+      const p=profile.data;
+      setSite({slug:old?.slug??p?.handle??"",name:old?.name??p?.display_name??"",bio:old?.bio??p?.bio??"",
+        cover:old?.cover??(p?.banner_url?.startsWith("/")?p.banner_url:""),theme:theme??old?.theme??"press",
+        picks:rows.filter(w=>old?.picks.includes(w.id)).map(w=>w.id)});
+      setWorks(rows);
+      setLive(old?.published?old.slug:"");
+      setReady(true);
+    }
+    init().catch(()=>{if(!ignore)setFailed(true)});
+    return ()=>{ignore=true};
+  },[id,theme,attempt]);
+  function edit(change:Partial<Site>){
+    setSite({...site,...change});
+    setMessage("");
+  }
+  async function publish(hide=false){
+    const db=createClient();
+    if(!db||!id||busy)return;
+    if(hide && !window.confirm("暂停公开主页？原有广场作品仍会公开。"))return;
+    setBusy(true);
+    try{
+      const result=hide?await db.from("member_sites").update({published:false}).eq("user_id",id).select("slug").single()
+        :await db.from("member_sites").upsert({...site,name:site.name.trim(),user_id:id,published:true},{onConflict:"user_id"}).select("slug").single();
+      if(result.error){
+        setMessage(result.error.code==="23505"?"这个地址已有人使用，请换一个。":"未能保存，请检查连接后重试。");
+        return;
+      }
+      setLive(hide?"":result.data.slug);
+      setMessage(hide?"主页已停止公开。":"已发布，可以复制链接分享了。");
+    }catch{setMessage("网络异常，请重试。")}finally{setBusy(false)}
+  }
+  async function upload(file:File){
+    if(file.size>4*1024*1024){setMessage("请选择 4 MB 以内的图片。");return}
+    const data=new FormData();
+    data.append("file",file);
+    data.append("kind","banner");
+    setBusy(true);
+    try{
+      const response=await fetch("/api/community/upload",{method:"POST",body:data});
+      const body=await response.json();
+      if(!response.ok||!body.url)throw Error();
+      edit({cover:body.url});
+    }catch{setMessage("图片上传失败，请换一张图片重试。")}finally{setBusy(false)}
+  }
+  if(!ready)return <div className={s.status}>{failed?<>暂时无法读取主页。<button onClick={()=>{setFailed(false);retry(attempt+1)}}>重新加载</button></>:"加载个人资料中…"}</div>;
+  return <main className={s.studio}>
+    <aside className={s.tools} data-lenis-prevent>
+      <Link href="/">← Marsflier</Link>
+      <h1>主页工作室</h1>
+      <p>{id?"选好作品，再发布你的独立主页。":"试试三种排版。示例仅供预览，登录后可编辑自己的资料。"}</p>
+      <fieldset disabled={busy}>
+        <legend>版式</legend>
+        <div className={s.choices}>
+          {(Object.keys(styles) as Theme[]).map(t=><button key={t} aria-pressed={site.theme===t} onClick={()=>edit({theme:t})}>
+            <span data-swatch={t}>Aa</span>{styles[t]}</button>)}
+        </div>
+        <label>署名<input maxLength={40} value={site.name} onChange={e=>edit({name:e.target.value})}/></label>
+        <label>个人简介<textarea rows={3} maxLength={180} value={site.bio} onChange={e=>edit({bio:e.target.value})}/></label>
+        {id&&<>
+          <label>主页地址 · /u/<input placeholder="3–24 位小写字母、数字或下划线" readOnly={!!live} value={site.slug} maxLength={24} onChange={e=>edit({slug:e.target.value.toLowerCase()})}/></label>
+          {!validSlug.test(site.slug)&&<p>请输入 3–24 位小写字母、数字或下划线。</p>}
+          <label>上传公开封面<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f);e.target.value=""}}/></label>
+          {site.cover&&<button onClick={()=>edit({cover:""})}>恢复默认封面</button>}
+        </>}
+        <p>精选作品　{site.picks.length} / 12</p>
+        {works.length===0?<p>在访客广场发帖后即可选入，暂时也可以只发布名片。</p>:<div className={s.pick}>
+          {works.map(w=><label key={w.id}><input type="checkbox" checked={site.picks.includes(w.id)} disabled={site.picks.length>=12&&!site.picks.includes(w.id)} onChange={e=>edit({picks:e.target.checked?[...site.picks,w.id]:site.picks.filter(k=>k!==w.id)})}/>{w.title||w.content.slice(0,25)}</label>)}
+        </div>}
+        {id?<><p>展示最近 60 篇广场作品和已选作品。取消勾选仅影响主页。</p>
+          <button className={s.action} disabled={!validSlug.test(site.slug)||!site.name.trim()} onClick={()=>publish()}>{busy?"处理中…":live?"更新公开主页":"公开发布主页"}</button>
+          {live&&<div className={s.actions}><Link target="_blank" href={"/u/"+live}>查看主页 ↗</Link>
+            <button onClick={async()=>{const url=location.origin+"/u/"+live;try{await navigator.clipboard.writeText(url);setMessage("链接已复制")}catch{setMessage(url)}}}>复制链接</button>
+            <button onClick={()=>publish(true)}>取消发布</button></div>}
+        </>:<button className={s.action} onClick={()=>{if(!createClient()){setMessage("本地预览未连接账号服务。");return}window.history.replaceState(null,"","/studio?theme="+site.theme);setLogin(true)}}>登录并使用此模板</button>}
+      </fieldset>
+      <p role="status">{message}</p>
+    </aside>
+    <div className={s.preview}><Portfolio site={site} works={works} preview/></div>
+    <ReaderPassDrawer open={login&&!id} entries={[]} onClose={()=>setLogin(false)} onSelectEntry={()=>{}}/>
+  </main>
+}

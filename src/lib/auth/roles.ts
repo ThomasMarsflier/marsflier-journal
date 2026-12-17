@@ -21,8 +21,7 @@ export function getConfiguredAdminEmails(): string[] {
  * 判断当前登录用户是否为站长 / 创作者管理员：
  * 1. 若在 Supabase app_metadata 中显式标记了 role === "admin"，放行；
  * 2. 若配置了 NEXT_PUBLIC_ADMIN_EMAIL / ADMIN_EMAIL，严格校验邮箱是否在白名单中；
- * 3. 若尚未配置环境变量，凡是通过前台访客入口注册的账号（user_metadata.account_role === "reader"）
- *    一律判定为普通访客（严禁进入 /admin 或访问草稿/隐藏内容），避免未配环境变量时发生越权。
+ * 3. 未显式授权的账号一律按普通读者处理。
  */
 export function isAdminUser(user: User | null | undefined): boolean {
   if (!user) return false;
@@ -34,16 +33,7 @@ export function isAdminUser(user: User | null | undefined): boolean {
   const adminEmails = getConfiguredAdminEmails();
   const email = (user.email ?? "").trim().toLowerCase();
 
-  if (adminEmails.length > 0) {
-    return Boolean(email && adminEmails.includes(email));
-  }
-
-  // 未配置白名单时，显式标记为 reader 的访客账号绝不可进入后台
-  if (user.user_metadata?.account_role === "reader") {
-    return false;
-  }
-
-  return true;
+  return Boolean(email && adminEmails.includes(email));
 }
 
 export function resolveAccountRole(user: User | null | undefined): AccountRole | null {
