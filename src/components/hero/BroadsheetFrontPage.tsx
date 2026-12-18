@@ -30,7 +30,6 @@ interface BroadsheetFrontPageProps {
   entries?: Entry[];
   stats: { label: string; value: number }[];
   rightHeaderSlot?: ReactNode;
-  bottomLeftSlot?: ReactNode;
   onOpenSearch: () => void;
   onScrollToPortal: () => void;
   onEnterCommunity: () => void;
@@ -120,7 +119,6 @@ export function BroadsheetFrontPage({
   entries = [],
   stats,
   rightHeaderSlot,
-  bottomLeftSlot,
   onOpenSearch,
   onScrollToPortal,
   onEnterCommunity,
@@ -454,7 +452,7 @@ export function BroadsheetFrontPage({
             )}
           </div>
 
-          {/* 独立双线精装框：报刊编者按 + 订阅与快捷入口 */}
+          {/* 独立双线精装框：报刊编者按 + 快捷入口 */}
           <div className="border border-[var(--ink-plum)]/40 bg-card/30 p-3.5 shadow-[inset_0_0_0_3px_var(--bg-canvas),inset_0_0_0_4px_var(--ink-rule)]">
             <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-plum)]">
               COLOPHON · 编者按
@@ -488,7 +486,6 @@ export function BroadsheetFrontPage({
               </button>
             </div>
 
-            {bottomLeftSlot && <div className="mt-2.5">{bottomLeftSlot}</div>}
           </div>
         </aside>
 
