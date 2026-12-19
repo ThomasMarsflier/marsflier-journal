@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ChevronDown,
   Columns2,
   Dices,
   Feather,
@@ -9,7 +10,6 @@ import {
   MessageSquareText,
   Newspaper,
   RotateCcw,
-  Search,
   Shuffle,
 } from "lucide-react";
 import Link from "next/link";
@@ -34,7 +34,6 @@ import { MusicTrackCard } from "@/components/music/MusicTrackCard";
 import { NowPanel } from "@/components/now/NowPanel";
 import { useGlobalMusic } from "@/components/providers/GlobalMusicProvider";
 import { useReaderAuth } from "@/components/providers/ReaderAuthProvider";
-import { Edition } from "./Edition";
 import { COLLECTION_MAP, COLLECTIONS, isContentCollection, resolveEntryCollection } from "@/lib/collections";
 import { getCollectionInk } from "@/lib/editorial-ink";
 import { useColumnCount } from "@/lib/hooks";
@@ -296,10 +295,7 @@ function FlowingBroadsheetArticle({
           {paragraphs.map((p, idx) => (
             <p
               key={idx}
-              className={cn(
-                idx === 0 &&
-                  "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[1.95rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--article-ink)]",
-              )}
+              className={cn(idx === 0 && "font-medium text-[var(--ink-headline)]/90")}
             >
               {p}
             </p>
@@ -394,10 +390,7 @@ function BroadsheetSpanFeature({
             {paragraphs.map((p, idx) => (
               <p
                 key={idx}
-                className={cn(
-                  idx === 0 &&
-                    "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.1rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-plum)]",
-                )}
+                className={cn(idx === 0 && "font-medium text-[var(--ink-headline)]/90")}
               >
                 {p}
               </p>
@@ -471,7 +464,6 @@ export function MasonryGallery({
   filter,
   onFilterChange,
   onSelectEntry,
-  onOpenSearch,
   onOpenAskGarden,
   onOpenReaderPass,
   discourseUnlocked = false,
@@ -481,10 +473,13 @@ export function MasonryGallery({
   const { isAdmin } = useReaderAuth();
   const baseColCount = useColumnCount();
   const gridRef = useRef<HTMLDivElement>(null);
-  const [viewMode, setViewMode] = useState<GalleryViewMode>("broadsheet");
+  const [viewMode, setViewMode] = useState<GalleryViewMode>("cards");
   const [density, setDensity] = useState<GalleryDensity>(3);
   const [customOrders, setCustomOrders] = useState<Record<string, string[]>>({});
   const [currentYear, setCurrentYear] = useState("2026");
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [visibleLimits, setVisibleLimits] = useState<Record<string, number>>({});
+  const visibleLimit = visibleLimits[filter] ?? (filter === "all" ? 12 : 24);
 
   // 读取持久化的视图模式、列数选择与访客洗牌排列顺序（Next.js 16 兼容：年份也在客户端计算）
   useEffect(() => {
@@ -567,9 +562,29 @@ export function MasonryGallery({
     return map;
   }, [weread.stats.readLongest, isAdmin]);
 
+  // 去重后的条目列表与微信读书去重（避免同一本书同时作为 media 卡片与 WeRead 书封重复出现）
+  const dedupedEntries = useMemo(() => {
+    const seen = new Set<string>();
+    return entries.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }, [entries]);
+
+  const entryTitleSet = useMemo(
+    () => new Set(dedupedEntries.map((e) => e.title.trim().toLowerCase())),
+    [dedupedEntries],
+  );
+
   const wereadBooksForAll = useMemo(
-    () => (filter === "all" ? weread.shelf.books : []),
-    [filter, weread.shelf.books],
+    () =>
+      filter === "all"
+        ? weread.shelf.books.filter(
+            (b) => !entryTitleSet.has(b.title.trim().toLowerCase()),
+          )
+        : [],
+    [filter, weread.shelf.books, entryTitleSet],
   );
 
   const musicTracksForAll = useMemo(
@@ -605,7 +620,7 @@ export function MasonryGallery({
     const contentStream: BroadsheetBlock[] = [];
 
     if (viewMode === "cards") {
-      for (const entry of entries) {
+      for (const entry of dedupedEntries) {
         contentStream.push({
           kind: "plate-entry",
           key: `card-${entry.id}`,
@@ -615,7 +630,7 @@ export function MasonryGallery({
       }
     } else {
       const thoughtBucket: Entry[] = [];
-      for (const entry of entries) {
+      for (const entry of dedupedEntries) {
         const issue = issueMap.get(entry.id);
         if (entry.type === "thought") {
           thoughtBucket.push(entry);
@@ -722,7 +737,7 @@ export function MasonryGallery({
     };
   }, [
     customOrders,
-    entries,
+    dedupedEntries,
     filter,
     issueMap,
     musicTracksForAll,
@@ -779,13 +794,19 @@ export function MasonryGallery({
     return null;
   }, [colCount, orderedBlocks, viewMode]);
 
+  const visibleBlocks = useMemo(
+    () => orderedBlocks.slice(0, visibleLimit),
+    [orderedBlocks, visibleLimit],
+  );
+  const remainingCount = Math.max(0, orderedBlocks.length - visibleBlocks.length);
+
   // 卡片模式：按估算高度贪心分配到最短列，形成均衡的经典卡片瀑布流
   const cardColumns = useMemo<BroadsheetBlock[][]>(() => {
     if (viewMode !== "cards") return [];
     const count = Math.max(1, colCount);
     const cols: BroadsheetBlock[][] = Array.from({ length: count }, () => []);
     const heights = new Array<number>(count).fill(0);
-    for (const block of orderedBlocks) {
+    for (const block of visibleBlocks) {
       let minIdx = 0;
       for (let i = 1; i < count; i++) {
         if (heights[i] < heights[minIdx]) minIdx = i;
@@ -794,7 +815,7 @@ export function MasonryGallery({
       heights[minIdx] += estimateCardWeight(block);
     }
     return cols;
-  }, [colCount, orderedBlocks, viewMode]);
+  }, [colCount, visibleBlocks, viewMode]);
 
   const hasCustomOrder = Boolean(customOrders[orderKey]?.length);
   const isBroadsheetGridView = filter === "all" || isContentCollection(filter);
@@ -869,7 +890,7 @@ export function MasonryGallery({
               entry={block.entry}
               issueNumber={block.issueNumber}
               onSelect={(selected) => {
-                if (filter === "photo" && selected.type === "photo") {
+                if (selected.type === "photo") {
                   const idx = photoEntries.findIndex((p) => p.id === selected.id);
                   if (idx >= 0) {
                     setLightboxIndex(idx);
@@ -924,7 +945,7 @@ export function MasonryGallery({
             entry={block.entry}
             issueNumber={block.issueNumber}
             onSelect={(selected) => {
-              if (filter === "photo" && selected.type === "photo") {
+              if (selected.type === "photo") {
                 const idx = photoEntries.findIndex((p) => p.id === selected.id);
                 if (idx >= 0) {
                   setLightboxIndex(idx);
@@ -1020,36 +1041,21 @@ export function MasonryGallery({
           })()}
 
           <div className="min-w-0 max-w-full flex flex-wrap items-center justify-end gap-2 sm:ml-auto">
-            {/* 显示方式切换（报刊排布 / 经典卡片瀑布流）+ 栏数选择器 */}
+            {/* 显示方式切换（经典卡片 / 报刊排布） */}
             {isBroadsheetGridView && (
               <>
                 <div
                   role="group"
                   aria-label="显示方式切换"
-                  className="inline-flex items-center overflow-hidden rounded-[3px] border border-[var(--ink-rule)] bg-card"
+                  className="inline-flex items-center overflow-hidden rounded-full border border-[var(--ink-rule)] bg-card p-0.5"
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleViewModeChange("broadsheet")}
-                    aria-pressed={viewMode === "broadsheet"}
-                    title="报刊模式：多栏流动正文与版画混排"
-                    className={cn(
-                      "inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] transition-colors",
-                      viewMode === "broadsheet"
-                        ? "bg-[var(--ink-headline)] font-medium text-canvas"
-                        : "text-[var(--ink-meta)] hover:text-[var(--ink-headline)]",
-                    )}
-                  >
-                    <Newspaper className="size-3.5" strokeWidth={1.7} />
-                    <span>报刊</span>
-                  </button>
                   <button
                     type="button"
                     onClick={() => handleViewModeChange("cards")}
                     aria-pressed={viewMode === "cards"}
-                    title="卡片模式：经典瀑布流卡片视图"
+                    title="卡片模式：均衡经典瀑布流"
                     className={cn(
-                      "inline-flex items-center gap-1.5 border-l border-[var(--ink-rule)] px-2.5 py-1.5 text-[12px] transition-colors",
+                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] transition-colors",
                       viewMode === "cards"
                         ? "bg-[var(--ink-headline)] font-medium text-canvas"
                         : "text-[var(--ink-meta)] hover:text-[var(--ink-headline)]",
@@ -1058,49 +1064,59 @@ export function MasonryGallery({
                     <LayoutGrid className="size-3.5" strokeWidth={1.7} />
                     <span>卡片</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => handleViewModeChange("broadsheet")}
+                    aria-pressed={viewMode === "broadsheet"}
+                    title="报刊模式：多栏流动正文与版画混排"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] transition-colors",
+                      viewMode === "broadsheet"
+                        ? "bg-[var(--ink-headline)] font-medium text-canvas"
+                        : "text-[var(--ink-meta)] hover:text-[var(--ink-headline)]",
+                    )}
+                  >
+                    <Newspaper className="size-3.5" strokeWidth={1.7} />
+                    <span>报刊</span>
+                  </button>
                 </div>
 
-                <div
-                  role="group"
-                  aria-label="每栏列数选择"
-                  className="hidden items-center overflow-hidden rounded-[3px] border border-[var(--ink-rule)] bg-card md:inline-flex"
-                >
-                  <span className="border-r border-[var(--ink-rule)] px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-meta)]">
-                    COLS
-                  </span>
-                  {DENSITY_OPTIONS.map((n) => {
-                    const active = effectiveDensity === n;
-                    const allowed = allowedDensities.includes(n);
-                    return (
-                      <button
-                        key={n}
-                        type="button"
-                        disabled={!allowed}
-                        onClick={() => handleDensityChange(n)}
-                        aria-pressed={active}
-                        title={
-                          allowed
-                            ? viewMode === "cards"
-                              ? `切换为 ${n} 列卡片瀑布流`
-                              : `切换为 ${n} 栏无留白报刊排布`
-                            : viewMode === "cards"
-                              ? `当前卡片数量不足 ${n} 列，已锁定`
-                              : `当前内容量切到 ${n} 栏会产生空白，已锁定`
-                        }
-                        className={cn(
-                          "px-2 py-1 font-mono text-[11px] transition-colors",
-                          active
-                            ? "bg-[var(--ink-headline)] font-semibold text-canvas"
-                            : allowed
-                              ? "text-[var(--ink-meta)] hover:text-[var(--ink-headline)]"
-                              : "cursor-not-allowed text-[var(--ink-meta)]/25 line-through",
-                        )}
-                      >
-                        {n}
-                      </button>
-                    );
-                  })}
-                </div>
+                {/* 列数与洗牌仅对创作者显示，保持访客界面纯净 */}
+                {isAdmin && (
+                  <div
+                    role="group"
+                    aria-label="每栏列数选择"
+                    className="hidden items-center overflow-hidden rounded-full border border-[var(--ink-rule)] bg-card md:inline-flex"
+                  >
+                    <span className="border-r border-[var(--ink-rule)] px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-meta)]">
+                      COLS
+                    </span>
+                    {DENSITY_OPTIONS.map((n) => {
+                      const active = effectiveDensity === n;
+                      const allowed = allowedDensities.includes(n);
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          disabled={!allowed}
+                          onClick={() => handleDensityChange(n)}
+                          aria-pressed={active}
+                          title={allowed ? `切换为 ${n} 列` : `当前内容不足 ${n} 列`}
+                          className={cn(
+                            "px-2 py-1 font-mono text-[11px] transition-colors",
+                            active
+                              ? "bg-[var(--ink-headline)] font-semibold text-canvas"
+                              : allowed
+                                ? "text-[var(--ink-meta)] hover:text-[var(--ink-headline)]"
+                                : "cursor-not-allowed text-[var(--ink-meta)]/25 line-through",
+                          )}
+                        >
+                          {n}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* 移动端 1 列 / 2 列切换 */}
                 <button
@@ -1111,8 +1127,8 @@ export function MasonryGallery({
                       handleDensityChange(nextTarget);
                     }
                   }}
-                  title={colCount >= 2 ? "切换为单栏阅读" : "切换为双栏密集排布"}
-                  className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--ink-rule)] bg-card px-2.5 py-1.5 text-[12px] text-[var(--ink-headline)] md:hidden"
+                  title={colCount >= 2 ? "切换为单栏阅读" : "切换为双栏排布"}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-rule)] bg-card px-2.5 py-1 text-[12px] text-[var(--ink-headline)] md:hidden"
                 >
                   <Columns2 className="size-3.5 text-[var(--ink-kicker)]" strokeWidth={1.7} />
                   <span>{colCount >= 2 ? "2栏" : "1栏"}</span>
@@ -1120,30 +1136,26 @@ export function MasonryGallery({
               </>
             )}
 
-            {isBroadsheetGridView && orderedKeys.length > 1 && (
+            {isAdmin && isBroadsheetGridView && orderedKeys.length > 1 && (
               <>
                 <button
                   type="button"
                   onClick={handleShuffleCards}
-                  title={
-                    viewMode === "cards"
-                      ? "将所有卡片随机重新洗牌排列"
-                      : "将整张报纸的文章、简讯电报与版画全部随机重新排版"
-                  }
-                  className="group inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--ink-rule)] bg-card px-3 py-1.5 text-[12px] text-[var(--ink-headline)] transition-colors hover:border-[var(--ink-headline)]"
+                  title="重新洗牌排列"
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-rule)] bg-card px-3 py-1 text-[12px] text-[var(--ink-headline)] transition-colors hover:border-[var(--ink-headline)]"
                 >
                   <Dices className="size-3.5 text-[var(--ink-kicker)] transition-transform duration-300 group-hover:rotate-12" strokeWidth={1.7} />
-                  <span>重新排版</span>
+                  <span>重排</span>
                 </button>
                 {hasCustomOrder && (
                   <button
                     type="button"
                     onClick={() => persistOrderForFilter(orderKey, null)}
                     title="恢复默认排列顺序"
-                    className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--ink-kicker)]/50 px-3 py-1.5 text-[12px] text-[var(--ink-kicker)] transition-colors hover:bg-[var(--ink-kicker)] hover:text-canvas"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-kicker)]/50 px-3 py-1 text-[12px] text-[var(--ink-kicker)] transition-colors hover:bg-[var(--ink-kicker)] hover:text-canvas"
                   >
                     <RotateCcw className="size-3" strokeWidth={1.8} />
-                    <span>恢复排列</span>
+                    <span>恢复</span>
                   </button>
                 )}
               </>
@@ -1153,10 +1165,10 @@ export function MasonryGallery({
               <Link
                 href="/admin?collection=photo"
                 title="进入后台批量导入照片或批量编辑摄影属性"
-                className="inline-flex items-center gap-2 rounded-[3px] border border-[var(--ink-kicker)]/50 px-3 py-1.5 text-[12px] text-[var(--ink-kicker)] hover:bg-[var(--ink-kicker)] hover:text-canvas"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--ink-kicker)]/50 px-3 py-1 text-[12px] text-[var(--ink-kicker)] hover:bg-[var(--ink-kicker)] hover:text-canvas"
               >
                 <Feather className="size-3.5" strokeWidth={1.7} />
-                <span>批量导入 / 编辑</span>
+                <span>批量导入</span>
               </Link>
             )}
 
@@ -1165,7 +1177,7 @@ export function MasonryGallery({
                 type="button"
                 onClick={() => setLightboxIndex(0)}
                 title="开启全屏暗房灯箱与 35mm 胶片条浏览"
-                className="inline-flex items-center gap-2 rounded-[3px] border border-[var(--ink-rule)] bg-card px-3 py-1.5 text-[12px] text-[var(--ink-headline)] hover:border-[var(--ink-headline)]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-rule)] bg-card px-3 py-1 text-[12px] text-[var(--ink-headline)] hover:border-[var(--ink-headline)]"
               >
                 <Film className="size-3.5 text-[var(--ink-kicker)]" strokeWidth={1.7} />
                 <span>暗房灯箱</span>
@@ -1177,7 +1189,7 @@ export function MasonryGallery({
                 type="button"
                 onClick={onOpenAskGarden}
                 title="基于你写过的所有随笔与闪念，向过去的自己提问"
-                className="inline-flex items-center gap-2 rounded-[3px] border border-[var(--ink-rule)] bg-card px-3 py-1.5 text-[12px] text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-rule)] bg-card px-3 py-1 text-[12px] text-[var(--ink-meta)] transition-colors hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]"
               >
                 <MessageSquareText className="size-3.5 text-[var(--ink-kicker)]" strokeWidth={1.7} />
                 <span className="hidden sm:inline">问问自己</span>
@@ -1192,111 +1204,164 @@ export function MasonryGallery({
                   if (pick) onSelectEntry(pick);
                 }}
                 title="随机漫步：抽一篇旧作翻开阅读"
-                className="group inline-flex items-center gap-2 rounded-[3px] border border-[var(--ink-rule)] bg-card px-3 py-1.5 text-[12px] text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]"
+                className="group inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-rule)] bg-card px-3 py-1 text-[12px] text-[var(--ink-meta)] transition-colors hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]"
               >
                 <Shuffle className="size-3.5 text-[var(--ink-kicker)] transition-transform duration-300 group-hover:rotate-12" strokeWidth={1.7} />
                 <span className="hidden sm:inline">随机漫步</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={onOpenSearch}
-              className="group flex items-center gap-2 rounded-[3px] border border-[var(--ink-rule)] bg-card px-3 py-1.5 text-[12px] text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              <Search className="size-3.5 transition-colors group-hover:text-[var(--ink-kicker)]" strokeWidth={1.6} />
-              <span className="hidden sm:inline">搜索灵感与文章…</span>
-              <span className="sm:hidden">搜索</span>
-              <kbd className="hidden sm:inline-flex rounded-[2px] border border-[var(--ink-rule)] bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-[var(--ink-meta)]">
-                ⌘K
-              </kbd>
-            </button>
           </div>
         </header>
 
-        {/* 纯净报刊式板块切换条 */}
-        {onFilterChange && (
-          <div className="mobile-scroll-x -mx-3 mb-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:mb-5 sm:flex-wrap sm:px-0 sm:pb-0">
-            <button
-              type="button"
-              onClick={() => onFilterChange("all")}
-              className={cn(
-                "shrink-0 rounded-[2px] border px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.16em] transition-colors",
-                filter === "all"
-                  ? "border-[var(--ink-headline)] bg-[var(--ink-headline)] font-semibold text-canvas"
-                  : "border-[var(--ink-rule)] bg-transparent text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]",
+        {/* 精简双语主导航 + 可展开更多栏目（移动端带右侧渐隐提示，不生硬截断） */}
+        {onFilterChange && (() => {
+          const primaryTabs: { key: GalleryFilter; label: string; dot?: string }[] = [
+            { key: "all", label: "全部" },
+            { key: "essay", label: "随笔", dot: getCollectionInk("essay").kicker },
+            { key: "thought", label: "闪念", dot: getCollectionInk("thought").kicker },
+            { key: "photo", label: "胶片", dot: getCollectionInk("photo").kicker },
+            { key: "bookshelf", label: "藏书" },
+            { key: "music", label: "黑胶" },
+            { key: "community", label: "访客广场" },
+          ];
+          const primaryKeySet = new Set<GalleryFilter>(primaryTabs.map((t) => t.key));
+          const secondaryCollections = COLLECTIONS.filter((c) => !primaryKeySet.has(c.key));
+          const secondaryExtras: { key: GalleryFilter; label: string }[] = [
+            { key: "archive", label: "时间归档" },
+            { key: "graph", label: "知识星图" },
+            { key: "now", label: "此刻的我" },
+            { key: "annual", label: "年度专刊" },
+          ];
+          const isSecondaryActive =
+            secondaryCollections.some((c) => c.key === filter) ||
+            secondaryExtras.some((e) => e.key === filter);
+
+          return (
+            <div className="mb-5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  className="mobile-scroll-x -mx-3 flex flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto px-3 pb-1 pr-8 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 sm:pr-0"
+                  style={{
+                    WebkitMaskImage:
+                      "linear-gradient(90deg, #000 0%, #000 calc(100% - 24px), transparent 100%)",
+                    maskImage:
+                      "linear-gradient(90deg, #000 0%, #000 calc(100% - 24px), transparent 100%)",
+                  }}
+                >
+                  {primaryTabs.map((tab) => {
+                    const active = filter === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => onFilterChange(tab.key)}
+                        className={cn(
+                          "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1 text-[12.5px] transition-colors",
+                          active
+                            ? "border-[var(--ink-headline)] bg-[var(--ink-headline)] font-medium text-canvas"
+                            : "border-[var(--ink-rule)] bg-transparent text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]",
+                        )}
+                      >
+                        {tab.dot && (
+                          <span
+                            aria-hidden
+                            className="size-1.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: active ? "currentColor" : tab.dot }}
+                          />
+                        )}
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowMoreFilters((prev) => !prev)}
+                    aria-expanded={showMoreFilters || isSecondaryActive}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-[12px] transition-colors",
+                      showMoreFilters || isSecondaryActive
+                        ? "border-accent/55 bg-accent/10 text-ink"
+                        : "border-[var(--ink-rule)] text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]",
+                    )}
+                  >
+                    <span>更多栏目</span>
+                    <ChevronDown
+                      className={cn(
+                        "size-3.5 transition-transform duration-200",
+                        (showMoreFilters || isSecondaryActive) && "rotate-180",
+                      )}
+                    />
+                  </button>
+                </div>
+
+                {/* 独立专题入口（弱化为克制的文字链接） */}
+                <nav
+                  aria-label="花园延伸"
+                  className="hidden shrink-0 items-center gap-3 font-serif text-[12px] text-[var(--ink-meta)] lg:flex"
+                >
+                  <a href="/photos" className="transition-colors hover:text-[var(--ink-headline)]">
+                    摄影展 ↗
+                  </a>
+                  <a href="/journeys" className="transition-colors hover:text-[var(--ink-headline)]">
+                    人生地图 ↗
+                  </a>
+                  <a href="/now" className="transition-colors hover:text-[var(--ink-headline)]">
+                    此刻 ↗
+                  </a>
+                </nav>
+              </div>
+
+              {(showMoreFilters || isSecondaryActive) && (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--ink-rule)] bg-card/55 p-2.5">
+                  {secondaryCollections.map((col) => {
+                    const active = filter === col.key;
+                    const ink = getCollectionInk(col.key);
+                    return (
+                      <button
+                        key={col.key}
+                        type="button"
+                        onClick={() => onFilterChange(col.key)}
+                        className={cn(
+                          "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] transition-colors",
+                          active
+                            ? "border-[var(--ink-headline)] bg-[var(--ink-headline)] font-medium text-canvas"
+                            : "border-[var(--ink-rule)] bg-canvas/70 text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]",
+                        )}
+                      >
+                        <span
+                          aria-hidden
+                          className="size-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: active ? "currentColor" : ink.kicker }}
+                        />
+                        <CollectionIcon collection={col.key} className="size-3 opacity-80" strokeWidth={1.6} />
+                        <span>{col.zhHint}</span>
+                      </button>
+                    );
+                  })}
+                  {secondaryExtras.map((tab) => {
+                    const active = filter === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => onFilterChange(tab.key)}
+                        className={cn(
+                          "shrink-0 rounded-full border px-3 py-1 text-[12px] transition-colors",
+                          active
+                            ? "border-[var(--ink-headline)] bg-[var(--ink-headline)] font-medium text-canvas"
+                            : "border-[var(--ink-rule)] bg-canvas/70 text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]",
+                        )}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
-            >
-              ALL
-            </button>
-            {COLLECTIONS.map((col) => {
-              const active = filter === col.key;
-              const ink = getCollectionInk(col.key);
-              return (
-                <button
-                  key={col.key}
-                  type="button"
-                  onClick={() => onFilterChange(col.key)}
-                  title={col.zhHint}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.15em] transition-colors",
-                    active
-                      ? "border-[var(--ink-headline)] bg-[var(--ink-headline)] font-semibold text-canvas"
-                      : "border-[var(--ink-rule)] bg-transparent text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]",
-                  )}
-                >
-                  <span
-                    aria-hidden
-                    className="size-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: active ? "currentColor" : ink.kicker }}
-                  />
-                  <CollectionIcon collection={col.key} className="size-3 opacity-80" strokeWidth={1.6} />
-                  <span>{col.title}</span>
-                </button>
-              );
-            })}
-            {([
-              { key: "bookshelf", label: "EX LIBRIS" },
-              { key: "music", label: "VINYL" },
-              { key: "archive", label: "CHRONICLE" },
-              { key: "graph", label: "GRAPH" },
-              { key: "community", label: "GUESTS" },
-            ] as const).map((tab) => {
-              const active = filter === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => onFilterChange(tab.key)}
-                  className={cn(
-                    "shrink-0 rounded-[2px] border px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.15em] transition-colors",
-                    active
-                      ? "border-[var(--ink-headline)] bg-[var(--ink-headline)] font-semibold text-canvas"
-                      : "border-[var(--ink-rule)] bg-transparent text-[var(--ink-meta)] hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]",
-                  )}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <nav aria-label="花园延伸" className="mb-4 flex flex-wrap gap-2 text-xs text-[var(--ink-meta)]">
-          <a href="/photos" className="rounded-[2px] border border-[var(--ink-rule)] bg-card px-3 py-1 transition-colors hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]">光影摄影展 ↗</a>
-          <a href="/journeys" className="rounded-[2px] border border-[var(--ink-rule)] bg-card px-3 py-1 transition-colors hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]">人生地图 ↗</a>
-          <a href="/now" className="rounded-[2px] border border-[var(--ink-rule)] bg-card px-3 py-1 transition-colors hover:border-[var(--ink-headline)] hover:text-[var(--ink-headline)]">此刻的我 ↗</a>
-        </nav>
-
-        {filter === "all" && (
-          <Edition
-            entries={entries}
-            issueMap={issueMap}
-            initialConfig={profile.edition_config}
-            isAdmin={isAdmin}
-            open={onSelectEntry}
-          />
-        )}
+            </div>
+          );
+        })()}
 
         {/* 真正按行找平的原生 CSS 多栏流动报刊流（column-fill: balance + 跨栏文字流动 + 中段横幅特稿打断竖线） */}
         <div ref={gridRef}>
@@ -1381,24 +1446,62 @@ export function MasonryGallery({
               </div>
             </div>
           ) : viewMode === "cards" ? (
-            <div className="flex w-full items-start gap-3.5 pt-1 sm:gap-4">
-              {cardColumns.map((col, colIdx) => (
-                <div key={colIdx} className="flex min-w-0 flex-1 flex-col gap-3.5 sm:gap-4">
-                  {col.map((block) => renderCardBlock(block))}
+            <>
+              <div className="flex w-full items-start gap-4 pt-1 sm:gap-5">
+                {cardColumns.map((col, colIdx) => (
+                  <div key={colIdx} className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-5">
+                    {col.map((block) => renderCardBlock(block))}
+                  </div>
+                ))}
+              </div>
+              {remainingCount > 0 && (
+                <div className="mt-10 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setVisibleLimits((prev) => ({
+                        ...prev,
+                        [filter]: (prev[filter] ?? (filter === "all" ? 12 : 24)) + 12,
+                      }))
+                    }
+                    className="inline-flex items-center gap-2 rounded-full border border-[var(--ink-rule)] bg-card px-6 py-2.5 font-serif text-[13.5px] text-[var(--ink-headline)] transition-colors hover:border-[var(--ink-headline)] hover:bg-[var(--ink-headline)] hover:text-canvas"
+                  >
+                    <span>展开更多作品（还有 {remainingCount} 项）</span>
+                    <ChevronDown className="size-4" />
+                  </button>
                 </div>
-              ))}
-            </div>
+              )}
+            </>
           ) : (
-            <div
-              style={{
-                columnCount: colCount,
-                columnGap: colCount >= 5 ? "1rem" : "1.35rem",
-                columnFill: "balance",
-              }}
-              className="w-full pt-1"
-            >
-              {orderedBlocks.map((block) => renderFlowBlock(block))}
-            </div>
+            <>
+              <div
+                style={{
+                  columnCount: colCount,
+                  columnGap: colCount >= 5 ? "1rem" : "1.35rem",
+                  columnFill: "balance",
+                }}
+                className="w-full pt-1"
+              >
+                {visibleBlocks.map((block) => renderFlowBlock(block))}
+              </div>
+              {remainingCount > 0 && (
+                <div className="mt-10 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setVisibleLimits((prev) => ({
+                        ...prev,
+                        [filter]: (prev[filter] ?? (filter === "all" ? 12 : 24)) + 12,
+                      }))
+                    }
+                    className="inline-flex items-center gap-2 rounded-full border border-[var(--ink-rule)] bg-card px-6 py-2.5 font-serif text-[13.5px] text-[var(--ink-headline)] transition-colors hover:border-[var(--ink-headline)] hover:bg-[var(--ink-headline)] hover:text-canvas"
+                  >
+                    <span>展开更多作品（还有 {remainingCount} 项）</span>
+                    <ChevronDown className="size-4" />
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -1410,13 +1513,13 @@ export function MasonryGallery({
         />
       </div>
 
-      {/* 桌面端右侧精密列数缩放转盘（自动联动无留白可用栏数，锁定会产生空白的档位） */}
+      {/* 桌面端右侧列数缩放转盘（仅创作者可见，避免干扰访客） */}
       <GalleryZoomDial
         galleryRef={galleryRef}
         density={effectiveDensity}
         allowedDensities={allowedDensities}
         onChange={handleDensityChange}
-        enabled={isBroadsheetGridView}
+        enabled={isAdmin && isBroadsheetGridView}
       />
 
       <BookNotesModal book={activeWeReadBook} onClose={() => setActiveWeReadBook(null)} />

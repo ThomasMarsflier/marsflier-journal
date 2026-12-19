@@ -27,9 +27,20 @@ function isAllowedTarget(target: URL): boolean {
   return false;
 }
 
+function decodeBase64Url(input: string): string {
+  const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
+  const pad = normalized.length % 4 === 0 ? "" : "=".repeat(4 - (normalized.length % 4));
+  const binary = atob(normalized + pad);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 /**
  * 路径式同域图片代理：/api/media-proxy/<base64url>
- * 每张图片拥有完全独立的 URL 路径，彻底避免 Netlify/CDN 忽略 query 参数导致的缓存串图！
+ * 使用纯 Web API 解码与 8 秒超时，兼容 EdgeOne Pages 边缘运行时，避免 Buffer 报错或挂起。
  */
 export async function GET(
   _request: Request,
@@ -42,7 +53,7 @@ export async function GET(
 
   let rawUrl = "";
   try {
-    rawUrl = Buffer.from(encoded, "base64url").toString("utf8").trim();
+    rawUrl = decodeBase64Url(encoded).trim();
   } catch {
     return NextResponse.json({ error: "Invalid base64url" }, { status: 400 });
   }
@@ -64,6 +75,7 @@ export async function GET(
         "User-Agent": "MarsflierMediaProxy/1.0",
         Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
       },
+      signal: AbortSignal.timeout(8000),
       cache: "force-cache",
     });
 

@@ -59,7 +59,7 @@ export function Daylight() {
   return (
     <button
       type="button"
-      className="grid size-9 shrink-0 place-items-center rounded-full border border-subtle bg-glass text-muted backdrop-blur-xl transition-colors hover:border-accent/50 hover:text-ink aria-pressed:border-accent/60 aria-pressed:bg-accent aria-pressed:text-canvas"
+      className="grid size-8 shrink-0 place-items-center rounded-full border border-subtle bg-card text-muted transition-colors hover:border-ink/40 hover:text-ink aria-pressed:border-accent/60 aria-pressed:bg-accent aria-pressed:text-canvas"
       aria-pressed={active}
       aria-label="跟随当地时间切换主题"
       title={active ? "关闭自动光影" : "跟随当地时间切换主题"}
@@ -81,7 +81,7 @@ export function Daylight() {
         );
       }}
     >
-      <Clock3 size={16} />
+      <Clock3 size={14} />
     </button>
   );
 }

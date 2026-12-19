@@ -45,20 +45,20 @@ export function KineticFooterWordmark({
   ];
 
   return (
-    <footer className="mt-24 border-t border-subtle pt-10 pb-8">
+    <footer className="mt-20 border-t border-subtle pt-10 pb-20 md:mt-24 md:pb-12">
       {/* 顶部报刊式版权与快捷索引行 */}
       <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
-        <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-muted">
-          <span className="text-ink">{name}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted">
+          <span className="font-semibold text-ink">{name}</span>
           <span className="opacity-35">/</span>
           <span>INK JOURNAL · EDITION 2026</span>
           <span className="hidden opacity-35 md:inline">/</span>
           <span className="hidden md:inline">WRITTEN BEYOND THE ALGORITHM</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end">
           {onJumpSection && (
-            <div className="mr-2 hidden items-center gap-1 sm:flex">
+            <div className="flex flex-wrap items-center gap-1">
               {quickLinks.map((item) => (
                 <button
                   key={item.filter}
@@ -84,7 +84,7 @@ export function KineticFooterWordmark({
               onScrollToTop();
             }}
             onMouseEnter={() => playSound("hover")}
-            className="magnetic-pill group inline-flex items-center gap-2 rounded-full border border-subtle bg-card py-1.5 pl-4 pr-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-muted transition-colors hover:border-accent/55 hover:text-ink"
+            className="magnetic-pill group inline-flex shrink-0 items-center gap-2 rounded-full border border-subtle bg-card py-1.5 pl-4 pr-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-muted transition-colors hover:border-accent/55 hover:text-ink"
           >
             <span>回到扉页</span>
             <span className="magnetic-pill__badge grid size-6 place-items-center rounded-full bg-ink text-canvas">

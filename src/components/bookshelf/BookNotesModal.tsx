@@ -33,9 +33,13 @@ export function BookNotesModal({
 }) {
   const lenis = useLenis();
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retrySeq, setRetrySeq] = useState(0);
+  const [brokenCoverId, setBrokenCoverId] = useState<string | null>(null);
   const [highlights, setHighlights] = useState<WeReadHighlightItem[]>([]);
   const [reviews, setReviews] = useState<WeReadReviewItem[]>([]);
   const [posterQuote, setPosterQuote] = useState<string | null>(null);
+  const coverBroken = Boolean(book && brokenCoverId === book.bookId);
 
   useEffect(() => {
     if (!book) return;
@@ -52,10 +56,18 @@ export function BookNotesModal({
     window.addEventListener("keydown", onKeyDown);
 
     let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 6000);
+
     const load = async () => {
       setLoading(true);
+      setLoadFailed(false);
       try {
-        const res = await fetch(`/api/weread/notes?bookId=${encodeURIComponent(book.bookId)}`);
+        const res = await fetch(
+          `/api/weread/notes?bookId=${encodeURIComponent(book.bookId)}`,
+          { signal: controller.signal },
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as {
           highlights?: WeReadHighlightItem[];
           reviews?: WeReadReviewItem[];
@@ -68,8 +80,10 @@ export function BookNotesModal({
         if (!cancelled) {
           setHighlights([]);
           setReviews([]);
+          setLoadFailed(true);
         }
       } finally {
+        window.clearTimeout(timeoutId);
         if (!cancelled) setLoading(false);
       }
     };
@@ -77,11 +91,13 @@ export function BookNotesModal({
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
+      controller.abort();
       window.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = prevOverflow;
       lenis?.start();
     };
-  }, [book, lenis, onClose, posterQuote]);
+  }, [book, lenis, onClose, posterQuote, retrySeq]);
 
   const readerHref = book?.readerLink || book?.deepLink || null;
 
@@ -117,9 +133,19 @@ export function BookNotesModal({
             {/* 顶栏 */}
             <header className="flex shrink-0 items-center justify-between gap-3 border-b border-subtle bg-card/75 px-5 py-4 backdrop-blur-xl sm:px-7">
               <div className="flex min-w-0 items-center gap-3.5">
-                <div className="aspect-[3/4] w-10 shrink-0 overflow-hidden rounded-[8px] border border-subtle">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={book.cover} alt={book.title} className="size-full object-cover" />
+                <div className="flex aspect-[3/4] w-10 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-subtle bg-card">
+                  {book.cover && !coverBroken ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={book.cover}
+                      alt={book.title}
+                      referrerPolicy="no-referrer"
+                      onError={() => setBrokenCoverId(book.bookId)}
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <BookOpen className="size-4 text-accent/70" strokeWidth={1.6} />
+                  )}
                 </div>
                 <div className="min-w-0">
                   <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-accent">
@@ -164,6 +190,23 @@ export function BookNotesModal({
                   <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.22em]">
                     Syncing WeRead Notes…
                   </p>
+                </div>
+              ) : loadFailed ? (
+                <div className="flex flex-col items-center justify-center rounded-[20px] border border-dashed border-subtle bg-card/50 px-6 py-16 text-center">
+                  <Quote className="size-7 text-accent/65" strokeWidth={1.4} />
+                  <p className="mt-4 font-serif text-lg font-semibold text-ink">
+                    暂时未能同步微信读书笔记
+                  </p>
+                  <p className="mt-1.5 max-w-md text-[13px] text-muted">
+                    微信读书接口响应较慢或暂不可用，你可以稍后重试，或直接打开原书阅读。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setRetrySeq((n) => n + 1)}
+                    className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-subtle bg-card px-4 py-1.5 text-[12.5px] font-medium text-ink transition-colors hover:border-accent/55 hover:text-accent"
+                  >
+                    重新同步
+                  </button>
                 </div>
               ) : highlights.length === 0 && reviews.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-[20px] border border-dashed border-subtle bg-card/50 px-6 py-16 text-center">

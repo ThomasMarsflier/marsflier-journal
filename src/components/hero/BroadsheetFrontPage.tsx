@@ -264,9 +264,9 @@ export function BroadsheetFrontPage({
       className="relative flex flex-col bg-canvas text-[var(--ink-headline)]"
     >
       {/* 1. 顶部紧凑报眉工具带 */}
-      <header className="px-3 pt-2.5 sm:px-5 sm:pt-3 md:px-7">
+      <header className="px-3.5 pt-2.5 sm:px-6 sm:pt-3.5 md:px-8">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink-rule)] pb-2">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[9.5px] uppercase tracking-[0.2em] text-[var(--ink-meta)]">
+          <div className="hidden flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[9.5px] uppercase tracking-[0.2em] text-[var(--ink-meta)] sm:flex">
             <span className="font-semibold text-[var(--ink-vermilion)]">
               VOL. I · NO. {String(Math.max(1, totalWorks)).padStart(3, "0")}
             </span>
@@ -274,8 +274,8 @@ export function BroadsheetFrontPage({
             <span className="text-[var(--ink-ochre)]">{dateLine}</span>
             {profile.status?.label && (
               <>
-                <span aria-hidden className="hidden opacity-35 sm:inline">/</span>
-                <span className="hidden items-center gap-1.5 sm:inline-flex">
+                <span aria-hidden className="opacity-35">/</span>
+                <span className="inline-flex items-center gap-1.5">
                   <span className="size-1.5 rounded-full bg-[var(--ink-sage)]" />
                   <span className="text-[var(--ink-sage)]">{profile.status.label}</span>
                 </span>
@@ -283,23 +283,40 @@ export function BroadsheetFrontPage({
             )}
           </div>
 
+          <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-vermilion)] sm:hidden">
+            VOL. I · NO. {String(Math.max(1, totalWorks)).padStart(3, "0")}
+          </span>
+
           <div className="flex flex-wrap items-center gap-1.5">
-            {mode==="报刊"&&<Density mode={mode} select={select}/>}
-            {mode!=="报刊"&&<Link href="/topics" className="inline-flex items-center gap-1 whitespace-nowrap px-1.5 py-1 font-serif text-[11.5px] font-semibold text-[var(--ink-vermilion)] underline decoration-current/30 underline-offset-4 hover:decoration-current">每周议题 <ArrowUpRight className="size-3" aria-hidden="true"/></Link>}
+            {mode === "报刊" && (
+              <div className="hidden md:block">
+                <Density mode={mode} select={select} />
+              </div>
+            )}
+            {mode !== "报刊" && (
+              <Link
+                href="/topics"
+                className="inline-flex items-center gap-1 whitespace-nowrap px-1.5 py-1 font-serif text-[11.5px] font-semibold text-[var(--ink-vermilion)] underline decoration-current/30 underline-offset-4 hover:decoration-current"
+              >
+                每周议题 <ArrowUpRight className="size-3" aria-hidden="true" />
+              </Link>
+            )}
             {rightHeaderSlot}
           </div>
         </div>
 
         {/* 2. 宏大报刊主报头；速览直接进入目录 */}
-        {mode!=="速览"&&<div className="border-b-2 border-[var(--ink-headline)]/85 py-3 text-center sm:py-4 md:py-5">
-          <p className="font-mono text-[9px] uppercase tracking-[0.38em] text-[var(--ink-indigo)]">
-            THE PERSONAL BROADSHEET · DIGITAL GARDEN &amp; ARCHIVE
-          </p>
+        {mode !== "速览" && (
+          <div className="border-b-2 border-[var(--ink-headline)]/85 py-4 text-center sm:py-6 md:py-7">
+            <p className="font-mono text-[8.5px] uppercase tracking-[0.34em] text-[var(--ink-indigo)] sm:text-[9px] sm:tracking-[0.38em]">
+              THE PERSONAL BROADSHEET · DIGITAL GARDEN &amp; ARCHIVE
+            </p>
 
-          <h1 className="mt-1 flex items-baseline justify-center gap-2">
-            <Nameplate name={profile.name}/>
-          </h1>
-        </div>}
+            <h1 className="mt-1.5 flex items-baseline justify-center gap-2">
+              <Nameplate name={profile.name} />
+            </h1>
+          </div>
+        )}
 
         {mode==="报刊"&&<>
         {/* 报头下紧凑元信息条 */}
@@ -553,13 +570,7 @@ export function BroadsheetFrontPage({
                   {leadParagraphs.length > 0 && (
                     <div className="space-y-2 text-justify font-serif text-[13px] leading-[1.62] text-[var(--ink-body-warm)]">
                       {leadParagraphs.map((para, i) => (
-                        <p
-                          key={i}
-                          className={cn(
-                            i === 0 &&
-                              "first-letter:float-left first-letter:mr-1.5 first-letter:mt-0.5 first-letter:font-serif first-letter:text-[2.15rem] first-letter:font-bold first-letter:leading-[0.82] first-letter:text-[var(--ink-vermilion)]",
-                          )}
-                        >
+                        <p key={i} className={cn(i === 0 && "font-medium text-[var(--ink-headline)]/90")}>
                           {para}
                         </p>
                       ))}

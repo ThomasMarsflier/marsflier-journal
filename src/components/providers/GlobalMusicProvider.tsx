@@ -248,7 +248,7 @@ export function GlobalMusicProvider({ children }: { children: ReactNode }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.92 }}
             transition={{ duration: 0.38, ease: EASE }}
-            className="fixed bottom-5 right-5 z-40 max-w-[calc(100vw-2.5rem)]"
+            className="fixed bottom-[76px] right-4 z-40 max-w-[calc(100vw-2rem)] md:bottom-12 md:right-5"
           >
             {miniExpanded ? (
               <div className="liquid-glass-surface flex items-center gap-3 rounded-full py-2 pl-2.5 pr-3.5 shadow-2xl">

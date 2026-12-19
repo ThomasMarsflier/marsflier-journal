@@ -28,11 +28,14 @@ export function ReadingBrief({entries,initialTopic="",select,onSelectEntry,onOpe
   const [limit,setLimit]=useState(14);
   useEffect(()=>{
     let current=true;
-    fetch("/api/reading-brief",{credentials:"omit"})
+    const controller=new AbortController();
+    const timer=window.setTimeout(()=>controller.abort(),6000);
+    fetch("/api/reading-brief",{credentials:"omit",signal:controller.signal})
       .then(async r=>{if(!r.ok)throw new Error("读取失败");return r.json() as Promise<{questions:BriefQuestion[]}>})
       .then(data=>{if(current)setState({status:"ready",questions:data.questions})})
-      .catch(()=>{if(current)setState({status:"error",questions:[]})});
-    return ()=>{current=false};
+      .catch(()=>{if(current)setState({status:"error",questions:[]})})
+      .finally(()=>window.clearTimeout(timer));
+    return ()=>{current=false;window.clearTimeout(timer);controller.abort()};
   },[attempt]);
   const articles=useMemo(()=>discover(entries.filter(e=>e.type==="essay")),[entries]);
   const rows=useMemo(()=>{
